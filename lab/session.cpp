@@ -1,6 +1,20 @@
 #include "../lib/Voice.h"
 #include <memory>
 using namespace sotto;
+extern "C" void sweep(const double *p,int n,float *out){
+    auto v=std::make_unique<Voice>();
+    for(int k=0;k<count;k++)v->target.set(k,p[k]);
+    v->control();
+    auto &s=v->s;
+    for(int i=-5000;i<n;i++){
+        s.cup.prepare(s.pipe.input());
+        double a=s.pipe.send(s.cup.tick(i==0?1e-10:0));
+        if(i>=0){
+            *out++=float(s.cup.pc*1e10);
+            *out++=float(a*1e10);
+        }
+    }
+}
 // 1 ms target values. Optional half-rate phase space capture.
 extern "C" void run(const double* presets,int n,float *out,float *diag,uint32_t seed){
     auto v=std::make_unique<Voice>();

@@ -64,20 +64,31 @@ struct Body {
     double neck=.015;
     double loss=1;
     double nonlinearity=1;
+    bool horn=false;
+    double profile[12]={.002,.00402,.00479,.00522,.00605,.00724,.00931,.01101,.01383,.0175,.03166,.0615};
+    double extra[3]={.179,.087,.276};
+    double valves[3]={};
 };
+#include "Horn.h"
 struct Pipe {
+    Horn horn;
+    bool flared=false;
+    double inletZ{},straightBack{};
     Delay<2048> forward,back;
     Loss fp,bp;
     Radiation rad;
     double delay{},z{},outFlow{},lastFlow{},incident{},returning{};
     double targetDelay{},warp{},fBias{},bBias{};
     void set(const Body &b){
-        targetDelay=b.length*rate/c;
+        flared=b.horn;
+        if(flared)horn.set(b);
+        targetDelay=fmax(.018,b.length-(flared?Horn::fixed:0))*rate/c;
         if(!delay)delay=targetDelay;
         warp=b.nonlinearity*1.2/bulk;
         z=rho*c/area(b.radius);
-        fp.set(b.length,b.radius,b.loss);bp.set(b.length,b.radius,b.loss);
-        rad.set(b.radius);
+        inletZ=flared?horn.entrance:z;
+        fp.set(targetDelay*c/rate,b.radius,b.loss);bp.set(targetDelay*c/rate,b.radius,b.loss);
+        rad.set(flared?horn.flare.last:b.radius);
     }
     // First-order simple-wave speed, separately for each travelling wave.
     // Trace the retarded time back twice, before applying the wall filter.
@@ -93,14 +104,20 @@ struct Pipe {
     double input(){
         delay+=.012*(targetDelay-delay);
         incident=fp.process(advect(forward,fBias));
-        double reflection=rad.process(incident);
-        outFlow=(incident-reflection)/z;
-        returning=bp.process(advect(back,bBias));
+        double reflection;
+        if(flared)reflection=horn.prepare(incident,rad,outFlow);
+        else {
+            reflection=rad.process(incident);
+            outFlow=(incident-reflection)/z;
+        }
+        straightBack=bp.process(advect(back,bBias));
+        returning=flared?horn.returning:straightBack;
         back.write(reflection);
         return returning;
     }
     double send(double flow){
-        forward.write(returning+flow*z);
+        double f=returning+flow*inletZ;
+        forward.write(flared?horn.send(f,straightBack):f);
         // Exterior monopole pressure at 1 m. Flow at the actual opening.
         double p=(outFlow-lastFlow)*rate*rho/(4*pi);
         lastFlow=outFlow;

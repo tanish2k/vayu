@@ -101,7 +101,7 @@ struct Solver {
     Pipe pipe;
     void set(const Body &body){
         pipe.set(body);
-        cup.set(body,pipe.z);
+        cup.set(body,pipe.inletZ);
     }
     double tick(double air,const Embouchure &e){
         tract.prepare(air);

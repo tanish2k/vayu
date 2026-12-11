@@ -131,7 +131,12 @@ struct Voice {
         current.follow(target);
         auto v=current.v;
         human.command(v);
-        s.set({v[length]*.001,v[radius]*.001,v[cup]*1e-6,v[throat]*.001,v[neck]*.001,v[loss]});
+        Body b={v[length]*.001,v[radius]*.001,v[cup]*1e-6,v[throat]*.001,v[neck]*.001,v[loss],v[warp],v[horn]>.5};
+        if(b.horn){
+            for(int j=0;j<12;j++)b.profile[j]=v[b0+j]*.001;
+            for(int j=0;j<3;j++){b.extra[j]=v[loop1+j]*.001;b.valves[j]=v[valve1+j];}
+        }
+        s.set(b);
         s.tract.set(v[mouth],v[tongue],sq(1-v[seal]));
     }
     void tick(float *pair){
