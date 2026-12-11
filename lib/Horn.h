@@ -81,7 +81,7 @@ struct Horn {
     Mesh<80,2> flare;
     Loss leadF,leadB,flareF,flareB;
     Valve valves[3];
-    double rl{},rb{},entrance{},bellZ{},straightIn{},leadEnd{},reflected{},returning{};
+    double rl{},rb{},entrance{},bellZ{},straightIn{},leadEnd{},reflected{},returning{},dipole{};
     static constexpr double fixed=241*c/rate;
     void set(const Body &b){
         const double p[]={0,12,26,46,60};
@@ -103,6 +103,9 @@ struct Horn {
         double end=flare.toRight();
         reflected=rad.process(end);
         exitFlow=(end-reflected)/bellZ;
+        // Kirchhoff aperture approximation, axial pressure-gradient term.
+        // The sum of the two waves represents pressure, the difference velocity.
+        dipole=(end+reflected)/bellZ;
         flare.tick(flareF.process(s+delta),reflected);
         valves[2].tick(valves[1].toRight,t+delta);
         valves[1].tick(valves[0].toRight,valves[2].toLeft);

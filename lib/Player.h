@@ -38,6 +38,7 @@ struct Tract {
 struct Embouchure {
     double hz=225,relax=.06,lean=1.0,width=7.,thick=2.,quality=3.,weight=1.;
     double symmetry=.10,depth=4.;
+    double arch=0,stretch=1,pivot=1,contact=1;
 };
 struct Lip {
     // Tip coordinates in metres. Lower lip uses a reflected local vertical axis.
@@ -52,14 +53,14 @@ struct Lip {
         double drag=omega/e.quality;
         double collision=limit(-contact*25000,0,1);
         double ax=inv*l*pressure-k*(x-e.lean*.001);
-        double ay=inv*(x*pressure+e.thick*.001*channel)-k*(y-e.relax*.0005+3.*(contact<0?contact:0.));
+        double ay=inv*(x*pressure+e.thick*.001*channel)-k*(sq(e.stretch)*(y-e.relax*.0005)+3.*e.contact*(contact<0?contact:0.));
         vx=(vx+dt*ax)/(1+dt*(drag+.1*collision*omega));
-        vy=(vy+dt*ay)/(1+dt*(drag+1.75*collision*omega));
+        vy=(vy+dt*ay)/(1+dt*(e.stretch*drag+1.75*collision*omega*sqrt(e.contact)));
         // End stops outside the normal motion range.
         vx=limit(vx,-12.,12.);vy=limit(vy,-12.,12.);
         x=limit(x+dt*vx,-.0035,.0065);
         y=limit(y+dt*vy,-.002,.0035);
-        return .5*b*(x*vy+l*vx);
+        return .5*b*(x*vy+l*vx)*e.pivot;
     }
 };
 struct Generator {
@@ -72,6 +73,11 @@ struct Generator {
               +bottom.step(drop,channel,e,1+e.symmetry*.6,lastgap);
         gap=top.y+bottom.y;
         slit=e.width*.001*limit(gap,0.,.005);
+        // Integral of a parabolic gap profile, clipped by the mouth corners.
+        if(e.arch>0&&slit>0){
+            double sag=e.arch*.001;
+            slit*=gap<sag?(2./3.)*sqrt(gap/sag):1-sag/(3*gap);
+        }
         double upstream=tr.p0-cu.p0;
         double impedance=tr.res+cu.res;
         double h=e.thick*.001;

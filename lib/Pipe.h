@@ -119,8 +119,9 @@ struct Pipe {
         double f=returning+flow*inletZ;
         forward.write(flared?horn.send(f,straightBack):f);
         // Exterior monopole pressure at 1 m. Flow at the actual opening.
-        double p=(outFlow-lastFlow)*rate*rho/(4*pi);
-        lastFlow=outFlow;
+        double radiation=outFlow+(flared?horn.dipole:0);
+        double p=(radiation-lastFlow)*rate*rho/(4*pi);
+        lastFlow=radiation;
         return p;
     }
 };

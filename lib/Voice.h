@@ -77,6 +77,7 @@ struct Human {
         fDiff=(fTarget-emb.hz)/96.;gDiff=(gTarget-emb.relax)/96.;
         emb.lean=v[lean];emb.width=v[width];emb.thick=v[thick];
         emb.quality=v[quality];emb.weight=v[weight];emb.symmetry=v[asym];emb.depth=v[depth];
+        emb.arch=v[arch];emb.stretch=v[stretch];emb.pivot=v[pivot];emb.contact=v[contact];
         // Inhalation passes outside the cup. A corner leak vents a small
         // fraction of the flow into the room as a weak, broad jet source.
         leak=v[air]*1.9e-7*sqrt(2*pTarget/rho);
