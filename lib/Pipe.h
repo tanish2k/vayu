@@ -63,23 +63,39 @@ struct Body {
     double throat=.00186;
     double neck=.015;
     double loss=1;
+    double nonlinearity=1;
 };
 struct Pipe {
     Delay<2048> forward,back;
     Loss fp,bp;
     Radiation rad;
     double delay{},z{},outFlow{},lastFlow{},incident{},returning{};
+    double targetDelay{},warp{},fBias{},bBias{};
     void set(const Body &b){
-        delay=b.length*rate/c;
+        targetDelay=b.length*rate/c;
+        if(!delay)delay=targetDelay;
+        warp=b.nonlinearity*1.2/bulk;
         z=rho*c/area(b.radius);
         fp.set(b.length,b.radius,b.loss);bp.set(b.length,b.radius,b.loss);
         rad.set(b.radius);
     }
+    // First-order simple-wave speed, separately for each travelling wave.
+    // Trace the retarded time back twice, before applying the wall filter.
+    double advect(const Delay<2048> &line,double &bias){
+        double v=line.read(delay);
+        bias+=.00091*(v-bias);
+        if(warp==0.)return v;
+        double a=limit(warp*(v-bias),-.06,.06);
+        double w=line.read(delay*(1.-a));
+        double b=limit(warp*(w-bias),-.06,.06);
+        return line.read(delay*(1.-.25*a-.75*b));
+    }
     double input(){
-        incident=fp.process(forward.read(delay));
+        delay+=.012*(targetDelay-delay);
+        incident=fp.process(advect(forward,fBias));
         double reflection=rad.process(incident);
         outFlow=(incident-reflection)/z;
-        returning=bp.process(back.read(delay));
+        returning=bp.process(advect(back,bBias));
         back.write(reflection);
         return returning;
     }
