@@ -1,0 +1,23 @@
+#include "../lib/Voice.h"
+#include <memory>
+using namespace sotto;
+// 1 ms target values. Optional half-rate phase space capture.
+extern "C" void run(const double* presets,int n,float *out,float *diag,uint32_t seed){
+    auto v=std::make_unique<Voice>();
+    v->human.rng.seed=seed|1u;
+    for(int i=0;i<n;i++){
+        for(int k=0;k<count;k++)v->target.set(k,*presets++);
+        for(int j=0;j<48;j++){
+            v->tick(out);out+=2;
+            if(diag){
+                auto &a=*v;
+                double z[]={a.raw,a.breathP,a.human.drive,a.s.tract.mouth,a.s.cup.pc,
+                    a.s.lips.gap*1000,a.s.lips.top.x*1000,a.s.lips.bottom.x*1000,
+                    a.s.lips.sweep*1000,a.s.lips.jet*1000,a.s.lips.speed,
+                    a.s.pipe.outFlow*1000,a.human.volume,a.human.emb.hz,a.studio.peak,
+                    a.s.tract.inlet*1000};
+                for(double d:z)*diag++=(float)d;
+            }
+        }
+    }
+}

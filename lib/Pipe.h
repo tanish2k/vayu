@@ -95,7 +95,10 @@ struct Pipe {
 // The throat fluid has inertia and loses energy in the constriction.
 struct Cup {
     double M{},R{},L{},Z{},h{},u{},p{},p0{},res{},a{},beta{},pc{},ut{};
+    bool bypass=false;
     void set(const Body &b,double z){
+        bypass=b.cup<=0;
+        if(bypass){Z=z;return;}
         double A=area(b.throat);
         h=bulk*dt/(2*b.cup);
         M=2*rate*rho*b.neck/A;
@@ -104,6 +107,7 @@ struct Cup {
         Z=z;
     }
     void prepare(double back){
+        if(bypass){p0=2*back;res=Z;return;}
         beta=1/(M+R+Z+L*fabs(ut));
         a=(M*u-2*back)*beta;
         res=h/(1+h*beta);
@@ -111,6 +115,7 @@ struct Cup {
     }
     double tick(double q){
         pc=p0+res*q;
+        if(bypass)return ut=q;
         ut=a+beta*pc;
         p=2*pc-p;
         u=2*ut-u;

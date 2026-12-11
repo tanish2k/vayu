@@ -1,0 +1,148 @@
+#pragma once
+#include "Player.h"
+#include "Studio.h"
+namespace sotto {
+enum Index {
+#define PARAM(name, v, lo, hi, ms) name,
+#include "Controls.def"
+#undef PARAM
+    count
+};
+struct Controls {
+    double v[count]={
+#define PARAM(name, v, lo, hi, ms) v,
+#include "Controls.def"
+#undef PARAM
+    };
+    void set(int i,double x){
+        static constexpr double lo[]={
+#define PARAM(name, v, lo, hi, ms) lo,
+#include "Controls.def"
+#undef PARAM
+        },hi[]={
+#define PARAM(name, v, lo, hi, ms) hi,
+#include "Controls.def"
+#undef PARAM
+        };
+        if(i>=0&&i<count&&isfinite(x))v[i]=limit(x,lo[i],hi[i]);
+    }
+    void follow(const Controls &dest){
+        // 1 kHz motor control rate
+        static constexpr double alpha[]={
+#define PARAM(name, v, lo, hi, ms) 1./(ms+.5),
+#include "Controls.def"
+#undef PARAM
+        };
+        for(int i=0;i<count;i++) v[i]+=alpha[i]*(dest.v[i]-v[i]);
+    }
+};
+struct Human {
+    RNG rng;
+    Drift motor[10];
+    double phase{},pulsePhase{},pTarget{},fTarget{},gTarget{};
+    double drive{},volume=3.25,fill{},leak{},turb{},tubeAir{},jetForce{},lipLevel{},flowMean{};
+    double pDiff{},fDiff{},gDiff{};
+    double intake1{},intake2{},intake3{},mouthShift{};
+    Tone low,mid,upper,breeze,edge;
+    Embouchure emb;
+    void init(const Controls &ct){
+        emb.hz=ct.v[hz];emb.relax=ct.v[gap];
+        low.set(547,2.3);mid.set(1500,4.25);
+        upper.set(2740,4.4);breeze.set(4170,3.2);edge.set(3850,1.);
+    }
+    void command(const double *v){
+        // Control noise uses normalized Ornstein-Uhlenbeck processes.
+        double a=motor[0].step(.0028,rng),b=motor[1].step(.016,rng),c0=motor[2].step(.073,rng);
+        double d=motor[3].step(.0041,rng),e=motor[4].step(.027,rng),j=motor[5].step(.13,rng);
+        double k=motor[6].step(.003,rng),l=motor[7].step(.018,rng);
+        double m=v[motion];
+        phase+=.001*(v[pulse]+m*(.24*k+.11*b));if(phase>=1.)phase-=1.;
+        pulsePhase+=.001*(1.12+.054*k); if(pulsePhase>=1.)pulsePhase-=1.;
+        double wiggle=v[vibrato]*(1+.14*m*l);
+        double wave=sin(2*pi*phase);
+        double breathPulse=sin(2*pi*pulsePhase)+.3*sin(4*pi*pulsePhase);
+        double muscle=m*(.018*a+.009*b+.004*c0+.005*breathPulse);
+        double tremor=m*(.0062*d+.0035*e+.0017*j+.0015*breathPulse);
+        fill=v[inhale]*limit(1.45*(v[capacity]-volume),0.,1.);
+        // A separate, open oral tract during inspiration.
+        mouthShift+=.026*(fill-mouthShift);
+        low.set(395+230*mouthShift+48*(1-v[tongue]),2.7);
+        mid.set(1270+280*mouthShift+215*v[tongue]+24*m*k,4.95);
+        upper.set(2480+540*v[tongue]+110*mouthShift,4.1);
+        double available=smooth(volume/.42);
+        pTarget=v[pressure]*(1+muscle+.102*wave*wiggle)*available*(1-fill);
+        fTarget=v[hz]*(1+tremor+.044*wiggle*sin(2*pi*phase-.72));
+        gTarget=v[gap]+m*(.015*k+.009*l+.003*j)+.049*wiggle*wave;
+        pDiff=(pTarget-drive)/96.;
+        fDiff=(fTarget-emb.hz)/96.;gDiff=(gTarget-emb.relax)/96.;
+        emb.lean=v[lean];emb.width=v[width];emb.thick=v[thick];
+        emb.quality=v[quality];emb.weight=v[weight];emb.symmetry=v[asym];emb.depth=v[depth];
+        // Inhalation passes outside the cup. A corner leak vents a small
+        // fraction of the flow into the room as a weak, broad jet source.
+        leak=v[air]*1.9e-7*sqrt(2*pTarget/rho);
+        volume=limit(volume,0.,v[capacity]);
+    }
+    double push(Solver &s,double amount){
+        drive+=pDiff;emb.hz+=fDiff;emb.relax+=gDiff;
+        // Reynolds proxy of the moving slit; noise is pressure in the channel,
+        // thus the tract, lips and air column all respond.
+        double u=fmin(fabs(s.lips.speed),140.);
+        double transition=smooth((u*fmax(0.,s.lips.gap)*125000.-350.)/1700.);
+        double force=amount*transition*sq(u)*.0065;
+        turb+=.30*(rng.white()-turb);
+        jetForce+=.18*(force-jetForce);
+        s.lips.noiseForce=turb*jetForce;
+        double out=s.tick(drive,emb);
+        volume+=dt*(1.16*fill-1000.*(s.tract.inlet+leak));
+        flowMean+=.001*(fabs(s.lips.jet)*1000.-flowMean);
+        return out;
+    }
+    double radiate(const Solver &s,double amount){
+        // Turbulent aspiration source with a finite spectral corner.
+        double noise=rng.white();
+        intake1+=.312*(noise-intake1);
+        intake2+=.312*(intake1-intake2);
+        intake3+=.312*(intake2-intake3);
+        double dust=low.band(intake3), throat=mid.band(intake3), palate=upper.band(intake3), mouth=breeze.band(intake3);
+        double intake=.017*fill*(.57+.7*fill)*(1.+.12*motor[4].x);
+        double exhale=amount*.0024*limit(drive*.0005,0,2)*sqrt(limit(flowMean/.16,0.,1.));
+        lipLevel+=.008*(exhale-lipLevel);
+        return intake*(.275*dust+throat+.35*palate+.31*mouth)+lipLevel*(.51*dust+1.7*throat+2.1*palate+1.1*mouth)+edge.band(turb)*jetForce*.000011;
+    }
+};
+struct Voice {
+    Solver s;
+    Human human;
+    Controls target,current;
+    Studio studio;
+    HalfBand decimate;
+    bool fresh=true;
+    int clock=0;
+    double raw{},breathP{};
+    void control(){
+        if(fresh){
+            current=target;
+            current.v[pressure]=0;current.v[inhale]=0;
+            human.init(current);
+            s.lips.top.x=s.lips.bottom.x=current.v[lean]*.001;
+            s.lips.top.y=s.lips.bottom.y=current.v[gap]*.0005;
+            fresh=false;
+        }
+        current.follow(target);
+        auto v=current.v;
+        human.command(v);
+        s.set({v[length]*.001,v[radius]*.001,v[cup]*1e-6,v[throat]*.001,v[neck]*.001,v[loss]});
+        s.tract.set(v[mouth],v[tongue],sq(1-v[seal]));
+    }
+    void tick(float *pair){
+        if(clock==0)control();
+        if(++clock==48)clock=0;
+        auto v=current.v;
+        double a=human.push(s,v[air]);
+        double b=human.push(s,v[air]);
+        raw=decimate.tick(a,b);
+        breathP=human.radiate(s,v[air]);
+        studio.tick(raw,breathP,v[distance],v[room],v[gain],pair);
+    }
+};
+} // namespace sotto
