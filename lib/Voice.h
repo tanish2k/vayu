@@ -253,7 +253,7 @@ struct Voice {
             double cc=mix(v[mouth],53.+5.*human.inPose-.88*shift,relax*.72);
             human.articulate(cc,limit(dorsum,0.,1.),limit(place,0.,1.),v[seal]*(1.-a.lift));
             a.set(human.cavity,human.archHeight,sq(1.-human.tipSeal),
-                  mix(v[glottis],125.+102.*h,a.lift),v[tractLength],human.placement,v[wallMass]);
+                  mix(v[glottis],(125.+102.*h)*(v[drawArea]/227.),a.lift),v[tractLength],human.placement,v[wallMass]);
         }
         else s.tract.set(v[mouth],v[tongue],sq(1-v[seal]),v[glottis]);
     }

@@ -21,7 +21,7 @@ function notice(msg:string){
 let patch=patches[0], v:Pose={...defaults,...patch.body}
 let mode:View='body',tab='body',style=1,note=58,octave=0
 let latch=false,held=false,inspired=false,playing=false,frozen=false
-let take=pieces[0],started=false
+let take=pieces.find(e=>e.id===patch.phrase)??pieces[0],started=false
 let padX=0,padY=0,bend=0,midiAir=1,midiVib=0
 let seed=4677
 let animateUntil=0,lastMeter=0,lastRedraw=0,lastPeak=0,dirty=true

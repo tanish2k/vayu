@@ -7,6 +7,22 @@ struct Chest {
     double volume=3.25, fill{}, intakeRate{}, recoil{}, exertion{}, alveolar{};
     double regulator{}, overload{}, target{}, demand{};
     bool awake=false;
+    double supportLimit(double p,double capacity) const{
+        // Compute the pressure available at the *compressed* volume.
+        // Close to residual volume the explicit update can alternately
+        // exhaust and refill this supply. The scalar relation is monotone.
+        if(p<=0.)return 0.;
+        const double tail=.104*capacity;
+        const double room=101325.*volume;
+        if((room-1.25*p)>=(101325.+p)*tail)return p;
+        double lo=0.,hi=p;
+        for(int i=0;i<23;i++){
+            const double q=.5*(lo+hi);
+            double v=(room-1.25*q)/(101325.+q);
+            if(q>p*smooth(v/tail))hi=q;else lo=q;
+        }
+        return lo;
+    }
     void breathe(double capacity,double glottalArea,double strength,double command,
                  double inhale,double support,double effort,double shimmer){
         volume=limit(volume,0.,capacity);
@@ -20,7 +36,6 @@ struct Chest {
         regulator+=.0082*(recoil-regulator);
         // The performer can oppose recoil with inspiratory muscles, including
         // when playing softly. Reduce this compensation for an unsteady player.
-        double available=smooth(volume/(.104*capacity));
         double active=limit(command/850.,0.,1.);
         double balance=active*support;
         double correction=recoil*(1.-active)+balance*(.96*recoil+.04*regulator);
@@ -42,8 +57,7 @@ struct Chest {
         // The lips leave the rim on inspiration. Close the path toward the
         // mouthpiece before drawing in air. At rest the glottis holds pressure.
         double seal=1.-smooth(inhale/.43);
-        target=fmax(0.,recoil+muscle)*available*seal;
-        if(command<1.e-6)target=0.;
+        target=command<1.e-6?0.:supportLimit((recoil+muscle)*seal,capacity);
         alveolar=target-suction;
         exertion=alveolar-recoil;
     }

@@ -211,3 +211,5 @@ PARAM(bodySound, .68, 0, 1, 21)
 // Nasal participation during intake, residual velopharyngeal area (mm²).
 PARAM(nasal, .24, 0, 1, 28)
 PARAM(palate, 0, 0, 180, 13)
+// Glottal area at full inspiration. Exhalation uses glottis.
+PARAM(drawArea, 227, 32, 280, 24)

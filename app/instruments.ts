@@ -3,6 +3,8 @@ import gentle from '../data/keymap0.json'
 import normal from '../data/keymap1.json'
 import bright from '../data/keymap2.json'
 import willow from '../data/willow.json'
+import players from '../data/players.json'
+import faces from '../data/embouchures.json'
 import compositions from '../data/etudes.json'
 import type {Pose,Piece} from './sound'
 export const pieces=compositions as unknown as Piece[]
@@ -61,12 +63,14 @@ export function fitBoard(p:Pose){
 }
 export type Patch={keyboard?:[number,number],id:string,name:string,type:string,phrase:string,body:Pose,color:string}
 export const patches:Patch[]=[
-  {id:'line',name:'Straight tube',type:'LIP · CYLINDER',phrase:'light',color:'#d9984f',body:{
-    length:1053,radius:6.15,cup:2.26,throat:2.46,neck:4.71,mouth:33,tongue:.70,hz:249,gap:.107,lean:1.11,width:7.69,thick:2.405,
-    quality:2.99,weight:1.147,asym:.147,pressure:2270,room:.36,gain:2.45,air:1.03,motion:.86,vibrato:.134}},
+  {id:'line',name:'Straight tube',type:'LIP · CYLINDER',phrase:'threshold',color:'#d9984f',body:{
+    ...players[0],pressure:2190,room:.33,distance:.914,decay:.49,gain:2.72,air:.96,motion:1.,vibrato:.134,
+    attack:144,release:655,voiceOn:.67,tonguing:.26,beginGap:.183,beginHz:-.044,beginQ:-.12,
+    endHzA:.007,endHzB:-.041,endQ:.02,endStretch:.015,endLean:.034,endGapA:.041,endGapB:.127,taper:.72}},
   {id:'copper',name:'Wide bore',type:'LIP · CYLINDER',phrase:'air',color:'#c87653',body:{
-    length:1060,radius:6.49,cup:2,throat:2.59,neck:4.8,mouth:39,tongue:.33,hz:230,gap:.076,lean:1.18,width:7.13,thick:2.4,
-    quality:3.16,weight:.926,asym:.108,pressure:2100,room:.32,gain:2.42,air:.87,motion:.82,vibrato:.11}},
+    ...faces[11],pressure:2110,room:.32,distance:.91,decay:.52,gain:2.31,air:.87,motion:.94,vibrato:.11,
+    attack:116,release:578,tonguing:.29,beginGap:.134,beginHz:-.026,
+    endHzA:.01,endHzB:-.032,endQ:.013,endStretch:.011,endLean:.034,endGapA:.067,endGapB:.126,taper:.63}},
   {id:'bb',keyboard:[52,82],name:'B♭ trumpet',type:'LIP · THREE VALVES',phrase:'blue',color:'#e3b558',body:{...bb,...normal[6].settings,room:.36,motion:.59,air:.9,vibrato:.077}},
   {id:'willow',keyboard:[50,82],name:'Willow',type:'SINGLE REED · 19 HOLES',phrase:'leaf',color:'#715340',body:{
     ...reedBody,...reedPose(58,1,1),motion:.66,air:1.02,vibrato:.031,room:.35}},

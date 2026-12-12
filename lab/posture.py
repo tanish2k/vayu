@@ -3,8 +3,8 @@ from surface import *
 from scipy.spatial.distance import cdist
 def save(file,group,m):
     np.savez('build/'+file+'.npz',cfg=np.arange(len(group)),rows=m,poses=json.dumps(group))
-def keep(group,m,take=12,radius=1.05,**kw):
-    cost=merit(m,**kw)
+def keep(group,m,take=12,radius=1.05,criterion=merit,**kw):
+    cost=criterion(m,**kw)
     order=np.argsort(cost)
     v=np.array([[group[j][k] for k in axes] for j in order])
     v/=np.diff(np.array(list(axes.values())),axis=1).T
@@ -15,9 +15,9 @@ def keep(group,m,take=12,radius=1.05,**kw):
         if len(chosen)==take:break
     ids=order[chosen]
     return [group[i] for i in ids],m[ids]
-def evolve(source,dest,ngen=21,lines=13,size=37,rand=610,**kw):
+def evolve(source,dest,ngen=21,lines=13,size=37,rand=610,criterion=merit,**kw):
     rng=np.random.default_rng(rand)
-    a,m=keep(*unpack(source),take=lines,**kw)
+    a,m=keep(*unpack(source),take=lines,criterion=criterion,**kw)
     lo,hi=np.array(list(axes.values())).T
     s=hi-lo
     start=perf_counter()
@@ -51,10 +51,10 @@ def evolve(source,dest,ngen=21,lines=13,size=37,rand=610,**kw):
                 if not keepers:continue
                 v=[a[i]]+[pool_in[j] for j in keepers]
                 met=np.vstack([m[i]]+[out[j] for j in keepers])
-                order=np.argsort(merit(met,**kw))
+                order=np.argsort(criterion(met,**kw))
                 m[i]=met[order[0]];a[i]=v[order[0]]
                 stock[i]=[v[j] for j in order[:5]]
-            sc=merit(m,**kw)
+            sc=criterion(m,**kw)
             histories.append(sc.copy())
             print(n, round(perf_counter()-start,2),np.round(np.sort(sc)[:7],2),flush=True)
             save(dest,a,m)

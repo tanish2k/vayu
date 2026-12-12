@@ -117,11 +117,14 @@ test('Generated stereo WAV uses interleaved 24-bit PCM',async()=>{
  assert.equal(v.getUint8(49),128)
 })
 
-test('Elastic recoil, active effort and glottal resistance are independent',()=>{
+// Fixed historical geometry. These two regressions check the original
+// two-volume player independently of the instrument selected at startup.
+const simpleTube={length:1053,radius:6.15,cup:2.26,throat:2.46,neck:4.71,mouth:33,tongue:.70,hz:249,gap:.107,lean:1.11,width:7.69,thick:2.405,quality:2.99,weight:1.147,asym:.147,glottis:85,tissue:0,airway:0,arch:0,depth:4,pivot:1,contact:1,stretch:1,room:.36,gain:2.45,air:1.03,motion:.86,vibrato:.134}
+test('Lumped tract keeps the Rohrer relation separate from recoil and effort',()=>{
  const k=160+keys.length
  const probe=(p={})=>{
    const v=instrument()
-   live(v,'line',{pressure:0,inhale:.78,capacity:5,air:0,motion:0,vibrato:0,...p})
+   live(v,'line',{...simpleTube,pressure:0,inhale:.78,capacity:5,air:0,motion:0,vibrato:0,...p})
    const out=sustain(v,.65).m
    assert.ok(Math.abs(out[k+4]+out[k+5]-out[k+6])<.001)
    return out
@@ -142,7 +145,7 @@ test('Elastic recoil, active effort and glottal resistance are independent',()=>
 })
 test('Air is finite even if a key stays held. Inhaling can restart the note.',()=>{
  const v=instrument()
- live(v,'line',{pressure:3400,motion:0,vibrato:0,capacity:1.5})
+ live(v,'line',{...simpleTube,pressure:3400,motion:0,vibrato:0,capacity:1.5})
  const a=sustain(v,1.2)
  assert.ok(a.m[3]<1.45&&a.hz>210)
  stream(v,48000*15)
@@ -154,4 +157,41 @@ test('Air is finite even if a key stays held. Inhaling can restart the note.',()
  v.event({type:'pose',values:{inhale:0,pressure:2350},initial:true,touch:-1})
  const d=sustain(v,.58)
  assert.ok(d.hz>210&&d.rms>.035&&d.m[3]<c.m[3]+.015)
+})
+
+test('Intake through the branching airway responds to glottis and soft palate',()=>{
+ const k=160+keys.length
+ function probe(p){
+   const v=instrument()
+   live(v,'line',{airway:1,tissue:1,pressure:0,inhale:.78,capacity:5,air:0,motion:0,vibrato:0,...p})
+   const r=sustain(v,.65)
+   const m=r.m
+   assert.equal(m[22],0)
+   assert.ok(m[1]<-15&&m[k+6]<-500)
+   assert.ok(Math.abs(m[k+7]+m[29])<.002,'smoothed inspiration agrees with signed flow')
+   assert.ok(Math.abs(m[k+4]+m[k+5]-m[k+6])<.002)
+   return m
+ }
+ const both=probe({nasal:.24}),mouth=probe({nasal:0}),nose=probe({nasal:1}),small=probe({nasal:.24,drawArea:32})
+ assert.ok(both[k+7]>mouth[k+7]&&both[k+7]>nose[k+7])
+ assert.ok(both[3]>4.0&&small[3]<3.7)
+ assert.ok(both[k+7]>2*small[k+7]&&Math.abs(both[k+6]-small[k+6])<.01)
+})
+test('A tight lip seal can retain pressure after oscillation stops. Continued leakage drains it.',()=>{
+ const v=instrument()
+ live(v,'line',{pressure:3400,motion:0,vibrato:0,capacity:1.5})
+ const a=sustain(v,1.2)
+ assert.ok(a.m[3]<1.45&&a.hz>210)
+ stream(v,48000*15)
+ const b=sustain(v,.085)
+ assert.ok(b.m[3]<.07&&b.m[0]<600&&b.rms<.0001&&b.m[4]<.004)
+ stream(v,48000*9)
+ const end=sustain(v,.085)
+ assert.ok(end.m[3]<b.m[3]&&end.m[0]<360&&end.rms<.0001)
+ v.event({type:'pose',values:{inhale:1,pressure:0},touch:-2})
+ const c=sustain(v,1.22)
+ assert.ok(c.m[3]>1.1&&c.m[3]<=1.5)
+ v.event({type:'pose',values:{inhale:0,pressure:2350},initial:true,touch:-1})
+ const d=sustain(v,.58)
+ assert.ok(d.hz>210&&d.rms>.035&&d.m[3]<c.m[3]+.015&&d.m[22]===0)
 })
