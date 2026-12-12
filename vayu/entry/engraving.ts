@@ -1,5 +1,5 @@
 // Built once, from the same model as the player. The little horn follows
-// valve 3, the centre bypass, valve 1 and the bell return, in that order.
+// the third slide, open centre, first slide, rear bow and bell in order.
 import {foldedTrumpet,center,type Path} from '../../engine/brass/layout'
 import {trumpet} from '../../engine/hands'
 const horn=foldedTrumpet(trumpet.base)

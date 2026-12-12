@@ -1,4 +1,4 @@
-type FileSpec={id:string,url:string,mime:string,size:number,hash:string}
+type FileSpec={id:string,url:string,mime:string,size:number,hash:string,compressed:boolean}
 type StageResources={assets:FileSpec[],code:string,integrity:string}
 declare const PLAN:StageResources|null
 export type Door={
@@ -110,7 +110,10 @@ async function gather(plan:StageResources){
          const hash='sha256-'+btoa(String.fromCharCode(...new Uint8Array(digest)))
          if(hash!==spec.hash)throw Error('Changed resource '+spec.url)
       }
-      bytes[spec.id]=spec.mime?URL.createObjectURL(new Blob([result],{type:spec.mime})):result
+      if(spec.compressed){
+         const stream=new Blob([result]).stream().pipeThrough(new DecompressionStream('gzip'))
+         bytes[spec.id]=new Uint8Array(await new Response(stream).arrayBuffer())
+      }else bytes[spec.id]=spec.mime?URL.createObjectURL(new Blob([result],{type:spec.mime})):result
    }))
    stage(.61,'Fitting the instrument')
    await next()

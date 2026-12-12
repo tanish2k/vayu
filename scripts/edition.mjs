@@ -1,5 +1,6 @@
 import {build} from 'esbuild'
 import {createHash} from 'node:crypto'
+import {gzipSync} from 'node:zlib'
 import {readFileSync,writeFileSync,mkdirSync,cpSync,existsSync} from 'node:fs'
 import {join,basename} from 'node:path'
 import {bundle} from './engine.mjs'
@@ -25,23 +26,37 @@ export async function frame(mark,styles,script='',plan=null){
    const boot='<script>'+safe(front)+'</script>'
    const extra=plan?' <link rel="preload" href="'+plan.code+'" as="script" integrity="'+plan.integrity+'" crossorigin="anonymous">':''
    let page=text('vayu/index.html').replace('/*STYLES*/',()=>styles+text('vayu/entry/threshold.css'))
-   page=fill(page,'META',extra)
+   const badge=plan?base+'/mark.svg':'data:image/svg+xml;base64,'+readFileSync('vayu/public/mark.svg').toString('base64')
+   page=fill(page,'MARK','<link rel="icon" type="image/svg+xml" href="'+badge+'">')
+   page=fill(page,'META',(plan?'<link rel="canonical" href="https://www.playtime.sh/vayu">':'')+extra)
    page=fill(page,'BOOT',mark+boot)
    return fill(page,'APP',script?'<script>'+safe(script)+'</script>':'')
 }
 export async function hosted(mark,styles,define){
    mkdirSync(join(dir,file),{recursive:true})
    const assets=[]
+   // Preserve the original textures for local renders. Keep the web
+   // resolution, and retain 4:4:4 sampling on both tangent-space normals.
+   const {default:sharp}=await import('sharp')
    const plugin={
       name:'vayu-parts',
       setup(api){
-         api.onLoad({filter:/\.(gz|wasm|jpg|webp)$/},args=>{
-            const data=readFileSync(args.path)
-            const mime=/\.jpg$/.test(args.path)?'image/jpeg':/\.webp$/.test(args.path)?'image/webp':''
+         api.onLoad({filter:/\.(gz|wasm|jpg|webp)$/},async args=>{
+            let data=readFileSync(args.path)
+            let mime=/\.webp$/.test(args.path)?'image/webp':''
+            const compressed=args.path.endsWith('.wasm')&&data.length>4096
+            if(args.path.endsWith('.jpg')){
+               const normal=args.path.includes('_nor_')
+               const buf=sharp(data)
+               data=await (normal?
+                  buf.jpeg({quality:93,chromaSubsampling:'4:4:4',mozjpeg:true}):
+                  buf.webp({quality:89,effort:5,smartSubsample:true})).toBuffer()
+               mime=normal?'image/jpeg':'image/webp'
+            }else if(compressed)data=gzipSync(data,{level:9})
             const key=id(data)
             const name=basename(args.path).split('.')[0]+'-'+key+'.bin'
             writeFileSync(path(name),data)
-            assets.push({id:key,url:url(name),size:data.length,mime,hash:hash(data)})
+            assets.push({id:key,url:url(name),size:data.length,mime,compressed,hash:hash(data)})
             return {contents:'export default window.intake.bytes["'+key+'"]',loader:'js'}
          })
       }
@@ -51,7 +66,7 @@ export async function hosted(mark,styles,define){
       loader:{'.glsl':'text'},legalComments:'none'})).outputFiles[0].contents
    const name='play-'+id(mod)+'.js'
    writeFileSync(path(name),mod)
-   assets.sort((p,q)=>q.size-p.size)
+   assets.sort((p,q)=>q.size-p.size||p.id.localeCompare(q.id))
    const plan={assets,code:url(name),integrity:hash(mod)}
    const html=await frame(mark,styles,'',plan)
    const live=[name,...assets.map(a=>basename(a.url))]
@@ -61,5 +76,5 @@ export async function hosted(mark,styles,define){
       if(existsSync('vayu/public/'+k))cpSync('vayu/public/'+k,join(dir,k))
    }
    cpSync('vayu/vercel.json','build/web/vercel.json')
-   console.log('Web edition',Math.round(Buffer.byteLength(html)/1024),'KiB entry,',Math.round(mod.length/1024),'KiB script,',assets.length,'parts')
+   console.log('Web edition',Math.round(Buffer.byteLength(html)/1024),'KiB entry,',Math.round(mod.length/1024),'KiB script,',assets.length,'parts,',Math.round(assets.reduce((n,a)=>n+a.size,0)/1024),'KiB assets')
 }

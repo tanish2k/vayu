@@ -13,7 +13,10 @@
     "web": "node scripts/vayu.mjs --hosted",
     "preview": "node scripts/show.mjs",
     "verify:wind": "node scripts/engine.mjs && node --test tests/wind/*.mjs",
-    "release": "node scripts/vayu.mjs --all"
+    "release": "node scripts/vayu.mjs --all",
+    "stage": "npm run web && node scripts/stage.mjs",
+    "verify:book": "node vayu/tools/journal.mjs",
+    "cards": "node vayu/tools/publicity.mjs"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "5.3.2",
@@ -27,6 +30,7 @@
     "esbuild": "0.28.2",
     "markdown-it": "15.0.3",
     "playwright": "1.66.0",
+    "sharp": "0.35.6",
     "three-mesh-bvh": "0.10.1",
     "typescript": "7.0.2"
   }
