@@ -92,12 +92,32 @@ struct LimitStereo {
         stereo[1]=float(b.tap(49)*m);
     }
 };
+// An extended vibrating area. A one-pole approximation to the spread
+// of travel times across each surface attenuates the shortest wavelengths.
+struct SurfacePath {
+    Delay<4096> wave;
+    Path front,floor;
+    double spread{};
+    void locate(Ray center,Ray axis,double radius,bool initial){
+        front.set(center,axis,radius,1.,1.,initial);
+        center.y=-2.32-center.y;
+        floor.set(center,axis,radius,.62,.49,initial);
+    }
+    void emit(double a,double b,double &l,double &r,double &e,double &f){
+        // Forgetting time about 33 microseconds, one centimetre of travel.
+        spread+=.268*(a-spread);spread+=.268*(b-spread);
+        wave.write(spread);
+        front.tick(wave);floor.tick(wave);
+        l+=front.l;r+=front.r;e+=floor.l;f+=floor.r;
+    }
+};
 struct Studio {
     Delay<4096> bell,breath,chassis,directional;
     Delay<4096> field[8];
     double damp[8]{},g[8]{},peak{};
     Path direct,mouth,metal,early[8],airReturn[3],metalReturn;
     LimitStereo safety;
+    SurfacePath cheeks,neck;
     double hp{},axisHP{},motion1{},motion2{},motion3{};
     double sourceAngle{},radius{},directMetres{},mouthMetres{};
     bool initial=true;
@@ -122,6 +142,8 @@ struct Studio {
         directMetres=s.norm();mouthMetres=human.norm();
         direct.set(s,axis,aperture,1.,1.,initial);
         mouth.set(human,axis,.009,1.49,1.,initial);
+        cheeks.locate(human+axis*(-.049),axis,.049,initial);
+        neck.locate(human+axis*(-.093)+Ray{0,-.091,0},axis,.06,initial);
         Ray frame=s+axis*(-.47*foldedLength);
         metal.set(frame,axis,.0018,1.,1.,initial);
         // Image sources. The listener looks along +Z, X points to the right.
@@ -156,7 +178,7 @@ struct Studio {
         image(airReturn[2],human,2,.61,.48,.009);
         initial=false;
     }
-    void tick(double sound,double air,double distance,double wet,double level,float *stereo,double mechanism=0.,bool custom=false,double toListener=0.){
+    void tick(double sound,double air,double distance,double wet,double level,float *stereo,double mechanism=0.,bool custom=false,double toListener=0.,double c1=0.,double c2=0.,double n1=0.,double n2=0.){
         // Direct air and aperture radiation are spatially separate sources.
         hp+=.0049*(sound-hp);
         bell.write(sound-hp);breath.write(air);
@@ -172,6 +194,7 @@ struct Studio {
         metal.tick(chassis);metalReturn.tick(chassis);
         double l=direct.l+mouth.l+metal.l,r=direct.r+mouth.r+metal.r;
         double a=metalReturn.l,b=metalReturn.r,sum=0;
+        cheeks.emit(c1,c2,l,r,a,b);neck.emit(n1,n2,l,r,a,b);
         double in[8];
         for(int j=0;j<8;j++){
             auto &h=early[j];h.tick(bell);

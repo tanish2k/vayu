@@ -206,3 +206,5 @@ PARAM(wet, .41, 0, 2, 22)
 PARAM(recruit, 1.3, 0, 9, 22)
 PARAM(channelArea, 1., .05, 1.5, 18)
 PARAM(contraction, .91, .55, 1, 24)
+// Fraction of the compliant wall's displaced air radiated by the player.
+PARAM(bodySound, .68, 0, 1, 21)

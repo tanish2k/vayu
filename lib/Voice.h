@@ -257,13 +257,17 @@ struct Voice {
         auto &h=s.pipe.horn;
         bool field=s.pipe.flared&&h.exterior;
         double x=h.bell.observer;
+        auto &tract=s.tract.air;
+        double skin=s.tract.distributed?v[bodySound]:0.;
+        double c1=tract.cheek,n1=tract.throat;
         double b=human.push(s,v[air]);
         if(field)listenerWave=angular.tick(x,h.bell.observer);
         raw=decimate.tick(a,b);
         breathP=human.radiate(s,v[air]);
         double metal=s.pipe.flared?keys.tick(s.pipe.horn.valves)*v[hardware]:0.;
         if(s.pipe.ported)metal+=levers.tick(s.pipe.board)*v[hardware];
-        studio.tick(raw,breathP,v[distance],v[room],v[gain],pair,metal,field,listenerWave);
+        studio.tick(raw,breathP,v[distance],v[room],v[gain],pair,metal,field,listenerWave,
+                    skin*c1,skin*tract.cheek,skin*n1,skin*tract.throat);
     }
 };
 } // namespace sotto

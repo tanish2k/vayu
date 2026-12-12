@@ -39,7 +39,7 @@ struct Airway {
         double mass{},conduct{},loss{},quadratic{};
         double spring{},body{},surface{},yield{};
         double p0{},res{},q0{},admit{},w0{},p{},q{},areaMM{};
-        double fraction{},drive{};
+        double fraction{},drive{},acceleration{};
         void set(double areaMM2,double dx,double multiplicity,double massBefore,
                  double wall,double damping,double branch,double linear,double extra){
             const double S=areaMM2*1.e-6;
@@ -73,6 +73,7 @@ struct Airway {
             q=q0-admit*p;
             const double w=w0+yield*p;
             P+=inv*(p-P);U+=inv*(q-U);
+            acceleration=(w-W)/d;
             D+=dt*w;W+=inv*(w-W);
             return q;
         }
@@ -86,6 +87,7 @@ struct Airway {
     JetNoise glottal,tongual,incisors;
     double noise{},noiseG{},noiseT{},lift{},relax{};
     double trachealR=115000.;
+    double cheek{},throat{};
     // The first ten generations of Weibel A with identical daughters in
     // parallel. Split long sections to keep axial dispersion small.
     void set(double cc,double tongue,double seal,double glottisMM,
@@ -205,7 +207,19 @@ struct Airway {
     }
     void tick(double flow){
         flow=vent.deliver(flow);
-        for(int i=N-1;i>=0;i--)flow=node[i].solve(flow);
+        double face=0.,neck=0.;
+        for(int i=N-1;i>=lower+oral/2;i--){
+            auto &x=node[i];flow=x.solve(flow);
+            face+=x.surface*x.acceleration;
+        }
+        for(int i=lower+oral/2-1;i>=lower;i--){
+            auto &x=node[i];flow=x.solve(flow);
+            neck+=x.surface*x.acceleration;
+        }
+        for(int i=lower-1;i>=0;i--)flow=node[i].solve(flow);
+        // Acoustic volume acceleration driven by local pressure. Exclude
+        // changes in inner area commanded by the player's tongue and jaw.
+        cheek=face*rho/(4.*pi);throat=neck*rho/(4.*pi);
         double p=(capacity/d*terminal-flow)/(capacity/d+1./trachealR);
         terminal+=inv*(p-terminal);
         inlet=flow;
