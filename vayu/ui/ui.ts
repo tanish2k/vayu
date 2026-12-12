@@ -3,6 +3,7 @@ import {Gestures,type Shell} from './gestures'
 import {Gauges,duration} from './gauges'
 import {Rack} from './rack'
 import {Study} from './study'
+import {Replay} from './replay'
 import {Hover} from './hover'
 import {el,txt,active,icon,img,bind} from './icons'
 import {Director,type Mode} from '../stage/director'
@@ -17,6 +18,7 @@ export class UI implements Shell{
   study:Study
   gauge:Gauges
   bubble:Hover
+  replay:Replay
   hud:HTMLElement
   manual:HTMLDialogElement
   clock=0
@@ -37,8 +39,7 @@ export class UI implements Shell{
      this.bubble=new Hover(audio,d,this.pad)
      audio.onUpdate=()=>this.view()
      audio.onError=why=>this.show(why)
-     audio.onSave=()=>{this.show('Performance saved to Replay');this.view()}
-     audio.onStop=()=>this.view()
+     this.replay=new Replay(d,audio,this.pad,()=>this.view(),text=>this.show(text))
      bind('skip',()=>{this.skip();void audio.unlock()})
      tabs.forEach(k=>bind(k,()=>this.mode(k)))
      const buttons={controls:'KeyC',capture:'Record',help:'Slash',fullscreen:'KeyF',audio:'KeyM',home:'KeyR',speed:'KeyT',hint:'Slash'}
@@ -57,7 +58,7 @@ export class UI implements Shell{
     for(const tab of tabs)active(el(tab),d.mode===tab)
     el('controls').setAttribute('aria-expanded',String(this.rack))
     el('rack').hidden=!this.rack
-    el('takes').hidden=d.mode!=='replay'
+    this.replay.view()
     el('inspectUI').hidden=!d.studying
     el('capture').classList.toggle('taking',a.recording)
     el('capture').title=a.recording?'Stop recording':'Record a performance'
@@ -110,6 +111,7 @@ export class UI implements Shell{
     if(this.manual.open){this.manual.close();return true}
     const {d}=this
     if(!d.entered){this.skip();return true}
+    if(this.replay.dismiss())return true
     if(this.rack){this.rack=false;this.view();return true}
     this.bubble.close()
     this.pad.release()
@@ -146,6 +148,7 @@ export class UI implements Shell{
   paint(dt=.016){
     this.clock=dt
     const {d,audio:a,hud}=this,ms=performance.now()
+    if(el('room').dataset.mode!==d.mode)this.view()
     const shown=d.hud&&d.opacity>.001
     if(hud.classList.contains('hidden')===shown){
        hud.classList.toggle('hidden',!shown)
@@ -165,6 +168,7 @@ export class UI implements Shell{
     el('home').hidden=!d.detached
     txt(el('recordClock'),a.recording?duration(a.elapsed/rate):'')
     this.gauge.paint(this.rack)
+    this.replay.paint()
     if(d.studying&&!this.rack)this.study.paint()
     if(this.rack)this.controls.paint()
     this.bubble.paint()

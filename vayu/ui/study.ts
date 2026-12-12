@@ -21,6 +21,7 @@ export class Study{
            <button type="button" id="nextValve" title="Next piston">${icon('right')}</button>
         </div>`
       el('study').innerHTML=`
+        <button id="inspectPlay" type="button" hidden></button>
         <button id="overview" title="Return to the full view" aria-label="Return to the full view">${icon('left')}</button>
         <div id="studySelect">
           <select id="object" aria-label="Inspect a component">

@@ -186,3 +186,27 @@ footer{bottom:0;align-items:flex-end;padding:0 var(--right) calc(var(--lower) + 
 #tumble:active{cursor:grabbing}
 #room[data-mode=inspect] #stage{cursor:grab}
 #room[data-mode=inspect] #stage:active{cursor:grabbing}
+
+#takes{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--lower) + (var(--foot) - var(--col))*.5);height:var(--col);z-index:5;font-size:var(--small)}
+#transport{display:flex;align-items:center;gap:.47em;height:100%;width:max-content;max-width:calc(100vw - 34em)}
+#transport>.tool,#inspectPlay{flex:none;width:2.28em;height:2.28em;transition:background-color .2s,color .25s;border-radius:50%}
+#transport>.tool:hover,#inspectPlay:hover,#options button:hover{background-color:#fff3e517}
+#transport .icon{width:1.27em;height:1.27em}
+#piece{display:flex;align-items:center;height:2.32em;position:relative;max-width:12.6em;flex:none;gap:.83em;background:#160d07b0;border:1px solid #ffebd754;border-radius:2em;padding:0 1em}
+#piece .icon{width:1em;height:1em;transform:rotate(180deg)}
+#title{font-weight:475;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#take{position:absolute;inset:0;opacity:0;width:100%;max-width:100%;height:100%}
+#piece:has(:focus-visible){outline:1px solid var(--aqua)}
+#transport #listen,#inspectPlay{background-color:var(--milk);color:var(--ink);margin:0 .21em 0 0;width:2.55em;height:2.55em}
+#transport #listen:hover,#inspectPlay:hover{background:var(--light);box-shadow:0 0 13px #00f7ff63}
+:is(#listen,#inspectPlay) .icon{fill:currentColor;stroke:none}
+#progress{position:relative;height:2px;width:9vw;flex:1 2 auto;min-width:2em;background:#fff5eb61;margin:0 .67em}
+#progress>div{position:absolute;inset:0;width:var(--played);background:var(--aqua)}
+#progress>div::after{content:"";position:absolute;right:0;top:50%;transform:translate(50%,-50%);width:.5em;height:.5em;border-radius:50%;background:#edffff;filter:var(--shine)}
+#elapsed{font:400 .81em Plex,monospace;white-space:nowrap;flex:none;opacity:.89}
+#transport #print{font-variant-numeric:tabular-nums;min-width:2.28em;width:auto}
+#again[aria-pressed=true],#more[aria-expanded=true]{color:var(--aqua)}
+#options{position:absolute;right:0;bottom:calc(100% + .57em);padding:.41em;display:grid;grid-template-columns:1fr;gap:.16em;border-color:#f4e8cd44}
+#options button{justify-content:flex-start;white-space:nowrap;padding:.61em 1.06em;border-radius:.55em}
+#remove{color:#ffae86}
+#room[data-mode=replay] #hint{display:none}

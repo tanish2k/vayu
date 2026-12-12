@@ -69,6 +69,7 @@ export class Gestures{
   update(){
     const h=this.audio.hands
     if(h.effort>0){this.ui.sound();this.played=true}
+    if(this.d.mode==='replay'&&!this.audio.replay)this.d.switch('play')
     this.audio.controls.update()
   }
   tick(ms:number){

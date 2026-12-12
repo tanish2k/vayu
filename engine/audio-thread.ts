@@ -38,6 +38,12 @@ class Musician extends AudioWorkletProcessor{
    const p=params.processorOptions
    const voice=this.model=new Session(p.module)
    voice.send({type:'reset',seed:p.seed,values:p.values})
+   // Enter the DSP and projection code once, before releasing the audio
+   // clock. No preview samples or previous random state survive this.
+   voice.render(this.l,this.r)
+   voice.read()
+   voice.v.active=false
+   voice.send({type:'reset',seed:p.seed,values:p.values})
    this.port.onmessage=({data:q}:{data:(Message|Note)&{epoch?:number}})=>{
       if(q.epoch!==undefined)this.epoch=q.epoch
       if(q.type==='listen'){

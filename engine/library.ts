@@ -15,6 +15,7 @@ export {PlayerControls,command,hands,registerPosition,centers,defaults,trumpet} 
 export {Session,rate} from './session'
 export {Score} from './score'
 export {wave} from './wave'
+export {storeScore,readScore} from './recording'
 export {foldedTrumpet,openingsAt} from './brass/layout'
 export {probe,passages,regionLengths,travelling,sectionRadius} from './brass/field'
 export type {Leg,Location,Layout,Reading} from './brass/field'

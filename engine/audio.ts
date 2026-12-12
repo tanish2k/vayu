@@ -20,6 +20,7 @@ export class Engine{
   private wasm:Promise<WebAssembly.Module>
   private source=seed()
   private epoch=0
+  private building=false
   private onHold=false
   ready=false
   failed=false
@@ -80,6 +81,7 @@ export class Engine{
     void this.standby()
   }
   private async open(){
+    this.building=true
     let c:AudioContext
     try{c=new AudioContext({sampleRate:48000,latencyHint:.008})}
     catch{c=new AudioContext({latencyHint:.008})}
@@ -88,17 +90,20 @@ export class Engine{
     const file=location.protocol==='file:'
     const path=file?'data:text/javascript;charset=utf-8,'+encodeURIComponent(WIND_WORKLET):script(WIND_WORKLET)
     try{
-       const [module]=await Promise.all([this.wasm,c.audioWorklet.addModule(path),c.resume()])
+       const [module]=await Promise.all([this.wasm,c.audioWorklet.addModule(path),c.suspend()])
        if(c!==this.context)return
        this.stopWorker()
        const node=this.node=new AudioWorkletNode(c,'sotto-wind',{
           numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2],
           processorOptions:{module,seed:this.source,values:this.controls.base()}
        })
+       let signal:()=>void
+       const initialized=new Promise<void>(resolve=>signal=resolve)
        node.onprocessorerror=()=>this.error('Audio stopped. Press the instrument to reconnect.')
        node.port.onmessage=({data})=>{
          if(node!==this.node)return
-         if(data.sensors)this.observe(data)
+         if(data.ready)signal()
+         else if(data.sensors)this.observe(data)
          else if(data.score){
            this.recording=false;this.last=data.score;this.onSave(data.score)
          }
@@ -110,8 +115,16 @@ export class Engine{
        node.port.postMessage({type:'view',value:this.motion})
        for(const e of this.queue)node.port.postMessage(e)
        this.queue=[]
-       this.ready=true;this.trying=false
        node.connect(c.destination)
+       // Creating the WASM instance copies its constants and clears its
+       // delay lines. Do that before the first audio deadline. Some
+       // browsers construct the node only after the context is resumed.
+       await Promise.race([initialized,new Promise(resolve=>setTimeout(resolve,48))])
+       if(c!==this.context)return
+       this.building=false
+       await c.resume()
+       if(c!==this.context)return
+       this.ready=true;this.trying=false
        this.onUpdate()
     }finally{if(!file)URL.revokeObjectURL(path)}
   }
@@ -131,7 +144,7 @@ export class Engine{
     if(!this.loading){
       this.trying=true;this.failed=false
       this.loading=this.open().catch(e=>this.error(e.message))
-    }else if(this.context?.state!=='running')void this.context?.resume().catch(()=>{})
+    }else if(!this.building&&this.context?.state!=='running')void this.context?.resume().catch(()=>{})
     return this.loading
   }
   send(m:Message|Note){
