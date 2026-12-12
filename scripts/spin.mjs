@@ -10,7 +10,8 @@ const path='engine/native/Spun.inc'
 const {exports:e}=new WebAssembly.Instance(new WebAssembly.Module(readFileSync('engine/native/radiation.wasm')))
 const wall=JSON.parse(readFileSync('engine/bell/spun.json'))
 const profile=[7.5,...stations.map(x=>ordinate(wall,x*1e3))]
-const f=field(e,profile.slice(1),.8,588,0,1,wall)
+const f=field(e,profile.slice(1),.765,588,0,1,wall,.49)
+check.ok(e.precision,'Rebuild engine/native/radiation.wasm with sh vayu/tools/flare.sh freeze')
 const {out,peak}=resolve(f,profile)
 check.equal(out.length,measured)
 check.ok(maximum(out)<1)

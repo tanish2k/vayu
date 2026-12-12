@@ -2,6 +2,7 @@ import {triangulate,nominal,mm,step} from './mesh.ts'
 import type {Meridian} from './meridian.ts'
 export interface FieldEngine {
  memory:WebAssembly.Memory
+ precision?:(weight:number,locate:number)=>void
  sensors():number
  coords():number
  triangles():number
@@ -9,7 +10,7 @@ export interface FieldEngine {
  info():number
  solve(...args:number[]):number
 }
-export function field(engine:FieldEngine,profile=nominal,size=2.5,ticks=640,L=0,minimum=1,turn?:Meridian){
+export function field(engine:FieldEngine,profile=nominal,size=2.5,ticks=640,L=0,minimum=1,turn?:Meridian,blend?:number){
  const grid=triangulate(profile,size*mm,0,.54*mm,turn)
  const {R,points,tri,inlet,rim,dome}=grid
  if(!L)L=Math.min(78,Math.ceil(7+R*2*Math.PI*14500/346.2))
@@ -29,6 +30,7 @@ export function field(engine:FieldEngine,profile=nominal,size=2.5,ticks=640,L=0,
   }
   probes[p]=at
  }
+ engine.precision?.(blend??0,+(blend!==undefined))
  const sub=engine.solve(points.length,tri.length/3,inlet[0],inlet.length,rim.length,dome[0],dome.length,L,R,ticks,minimum)
  if(sub<0)throw Error('Unsupported field mesh '+sub)
  const info=new Float64Array(buffer,engine.info(),12)

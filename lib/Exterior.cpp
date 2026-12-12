@@ -185,6 +185,7 @@ int rimSize;
 int probes[pins];
 #ifdef SOTTO_FLUX
 #include "Sections.inc"
+#include "Redistribute.inc"
 constexpr int width=orders+3+2*pins;
 #else
 constexpr int width=orders+3+pins;
@@ -198,6 +199,9 @@ void advance(double incident,double *out){
         for(int i=0;i<r.count;i++)x+=r.w[i]*potential[r.index[i]];
         work[j]=x;
     }
+#ifdef SOTTO_FLUX
+    if(redistribution.alpha)redistribution.apply();
+#endif
     const double reflected=source.drive(incident);
     *out++=reflected;
     sphere.apply();
@@ -210,6 +214,12 @@ void advance(double incident,double *out){
     }
     *out++=force/(1.176*c);
     for(int n=0;n<sphere.L;n++)*out++=sphere.far[n];
+#ifdef SOTTO_FLUX
+    if(redistribution.locate){
+        redistribution.read(out);
+        out+=pins;
+    }else
+#endif
     for(int j=0;j<pins;j++)*out++=speed[probes[j]]+.5*work[probes[j]];
 #ifdef SOTTO_FLUX
     const double inletR=pts[source.start+source.count-1].r;
@@ -245,6 +255,9 @@ int matrices(double maxDistance,int minimum){
             for(int j=0;j<3;j++)if(i!=j){
                 const double s=-measure*(z[i]*z[j]+y[i]*y[j]);
                 if(!row.edge(idx[j],s))return -2;
+#ifdef SOTTO_FLUX
+                redistribution.edge(row,idx[i],idx[j],A,sum);
+#endif
                 if(interior&&!lip[idx[i]].edge(idx[j],s))return -2;
                 row.diagonal-=s;
             }
@@ -260,6 +273,12 @@ int matrices(double maxDistance,int minimum){
         if(mass[i]<=0)return -3;
         if(s/mass[i]>bound){bound=s/mass[i];worst=i;}
     }
+#ifdef SOTTO_FLUX
+    if(redistribution.alpha){
+        redistribution.normalize();
+        bound*=1.+redistribution.alpha;
+    }
+#endif
     int oversample=int(ceil(maxDistance*sqrt(bound)/1.94));
     if(oversample<minimum)oversample=minimum;
     properties[10]=worst;
@@ -274,6 +293,12 @@ int matrices(double maxDistance,int minimum){
     return oversample;
 }
 }
+#ifdef SOTTO_FLUX
+API(precision) void precision(double w,int locate){
+    redistribution.alpha=(w>0.&&w<=1.)?w:0.;
+    redistribution.locate=locate!=0;
+}
+#endif
 API(sensors) int *sensors(){return probes;}
 API(coords) Vertex *coords(){return pts;}
 API(triangles) Triplet *triangles(){return t;}
@@ -284,6 +309,9 @@ API(solve) int solve(int n,int m,int inlet,int length,int rim,int ring,int count
     if(n<=0||n>nodes||m<=0||m>2*nodes||length>shell||rim>shell||count>shell||L<1||L>orders)return -4;
     if(inlet<0||ring<0||inlet+length>n||ring+count>n||rim>n||ticks<1)return -5;
     nverts=n;ntri=m;rimSize=rim;
+#ifdef SOTTO_FLUX
+    redistribution.init(inlet,length,ring,count);
+#endif
     int factor=matrices(c/96000.,minimum);
     if(factor<0)return factor;
     if(factor*ticks>maxSteps)return -6;
