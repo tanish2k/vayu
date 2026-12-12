@@ -1,0 +1,641 @@
+import {AudioBus,download,type Packet} from './audio'
+import {icon,mark} from './icons'
+import {Sculpture,type View} from './scene'
+import panel from './generated/controls.json'
+import {patches,pieces,idx,defaults,clamp,shapeKeys,positions,keyName,maps,fromMap,bound,type Patch} from './instruments'
+import type {Pose,Piece,Event as AudioEvent} from './sound'
+
+const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id)! as T
+const button=(id:string)=>el<HTMLButtonElement>(id)
+const $=(s:string)=>Array.from(document.querySelectorAll<HTMLElement>(s))
+const show=(id:string,v=true)=>el(id).hidden=!v
+const text=(id:string,v:string)=>{if(el(id).textContent!==v)el(id).textContent=v}
+const click=(id:string,f:()=>void)=>el(id).addEventListener('click',f)
+const dialog=el<HTMLDialogElement>('dialog')
+$('[data-icon]').forEach(e=>e.innerHTML=icon(e.dataset.icon!))
+let toastTime=0
+function notice(msg:string){
+ text('toast',msg);show('toast');clearTimeout(toastTime)
+ toastTime=window.setTimeout(()=>show('toast',false),3600)
+}
+let patch=patches[0], v:Pose={...defaults,...patch.body}
+let mode:View='body',tab='body',style=1,note=58,octave=0
+let latch=false,held=false,inspired=false,playing=false,frozen=false
+let take=pieces[0],started=false
+let padX=0,padY=0,bend=0,midiAir=1,midiVib=0
+let seed=4677
+let lastMeter=0,lastRedraw=0,lastPeak=0,dirty=true
+let overrides:Pose={}
+const heldNotes:number[]=[]
+const heldValves=new Set<number>()
+const bus=new AudioBus(updateMeters,notice,()=>{recordingUI(false);notice('Recording saved as a 24-bit WAV.')})
+let scene:Sculpture|undefined
+try{scene=new Sculpture(el<HTMLCanvasElement>('model'))}catch(error){
+ console.warn('Using a flat acoustic section. WebGL 2 was unavailable.',error)
+ show('model',false);show('fallback');notice('WebGL unavailable. Showing a flat bore section.')
+}
+function unlock(){started=true;void bus.enable()}
+function send(x:AudioEvent){bus.send(x)}
+function state(x:string,active=false){text('status',x);el('status').parentElement!.classList.toggle('on',active)}
+const applied=()=>{
+ const a={...v}
+ a.hz=bound('hz',v.hz*(1+padX*.175+bend*.09))
+ a.pressure=held&&!inspired?bound('pressure',v.pressure*(1+padY*.78)*midiAir):0
+ a.inhale=inspired?.98:0
+ a.vibrato=clamp(a.vibrato+midiVib)
+ for(const i of heldValves)a['valve'+i]=1
+ return a
+}
+function sync(initial=false){
+ if(playing)return
+ send({type:'pose',values:applied(),initial})
+}
+function clearHands(){
+  heldNotes.length=0;heldValves.clear();held=inspired=false;padX=padY=bend=0;midiAir=1
+  button('blow').classList.remove('active');button('inhale').classList.remove('active')
+  $('.key.active,.touch.active,#preview.active').forEach(x=>x.classList.remove('active'))
+  markPad()
+}
+function gate(on:boolean){
+ if(on){unlock();if(playing)stopTake()}
+ const fresh=on&&!held
+ held=on
+ button('blow').classList.toggle('active',on)
+ sync(fresh)
+}
+function blow(on:boolean){
+ if(latch&&!on)return
+ gate(latch?!held:on)
+}
+function inhale(on:boolean){
+ if(on){unlock();if(playing)stopTake()}
+ inspired=on
+ button('inhale').classList.toggle('active',on)
+ sync()
+}
+function panic(){
+ if(playing)stopTake()
+ clearHands()
+ if(started)send({type:'reset',values:applied(),seed:++seed})
+ state('Ready')
+}
+function bindPad(id:string,cb:(d:boolean,e:PointerEvent)=>void){
+ const t=el(id)
+ let p=-1
+ t.onpointerdown=e=>{
+   if(p!==-1||e.button>0)return
+   e.preventDefault();t.setPointerCapture(p=e.pointerId);cb(true,e)
+ }
+ const end=(e:PointerEvent)=>{if(p===e.pointerId){p=-1;cb(false,e)}}
+ t.onlostpointercapture=end;t.onpointerup=end;t.onpointercancel=end
+ t.oncontextmenu=e=>e.preventDefault()
+ t.onkeydown=e=>{if(e.code==='Enter'&&!e.repeat){e.preventDefault();cb(true,e as unknown as PointerEvent)}}
+ t.onkeyup=e=>{if(e.code==='Enter'){e.preventDefault();cb(false,e as unknown as PointerEvent)}}
+}
+bindPad('blow',blow);bindPad('inhale',inhale)
+bindPad('preview',on=>{el('preview').classList.toggle('active',on);gate(on)})
+click('latch',()=>{latch=!latch;el('latch').classList.toggle('on',latch);button('latch').setAttribute('aria-pressed',String(latch));if(!latch)gate(false)})
+function showTake(){
+ text('pieceTitle',take.title)
+ text('trackNo',String(pieces.indexOf(take)+1).padStart(2,'0'))
+ button('listen').innerHTML=icon(playing?'stop':'play')
+ button('listen').setAttribute('aria-label',playing?'Stop étude':'Play étude')
+ button('listen').title=playing?'Stop':('Play '+take.title)
+ if(!playing)el('progress').style.width='0'
+}
+function playTake(next=take){
+ unlock()
+ if(playing)stopTake()
+ if(next.patch!==patch.id)selectPatch(patches.find(p=>p.id===next.patch)!)
+ clearHands()
+ take=next;playing=true
+ sceneDirty()
+ showTake()
+ state('Performing',true)
+ send({type:'take',piece:take})
+}
+function stopTake(){
+ if(!playing)return
+ playing=false
+ send({type:'leave'})
+ send({type:'reset',values:applied(),seed:++seed})
+ showTake();refresh();sceneDirty()
+}
+click('listen',()=>playing?stopTake():playTake())
+click('next',()=>playTake(pieces[(pieces.indexOf(take)+1)%pieces.length]))
+function selectPatch(p:Patch,values?:Pose){
+ if(playing)stopTake()
+ patch=p
+ v={...defaults,...patch.body,...values}
+ overrides=values?{loop3:values.loop3}:{} 
+ note=58;style=1;octave=0
+ clearHands()
+ take=pieces.find(d=>d.id===p.phrase)??pieces[0]
+ if(mode==='profile'&&!p.body.horn)view('body')
+ send({type:'reset',values:applied(),seed:++seed})
+ text('instrumentNo','Instrument '+String(patches.indexOf(patch)+1).padStart(2,'0'))
+ el('engrave').innerHTML=mark(p.id)
+ text('presetName',patch.name)
+ showTake();renderPlay();buildEditor();refresh();sceneDirty(true)
+}
+function open(title:string,html:string){
+ text('dialogTitle',title);el('content').innerHTML=html
+ if(!dialog.open)dialog.showModal()
+}
+function list(title:string,items:{label:string,caption:string,active:boolean,graphic?:string}[],pick:(i:number)=>void){
+ open(title,items.map((x,i)=>'<button class="list '+(x.active?'on':'')+'"><span class="minor">'+(x.graphic??String(i+1).padStart(2,'0'))+'</span><span class="major"><strong>'+x.label+'</strong><span class="minor">'+x.caption+'</span></span>'+icon(x.active?'check':'play',17)+'</button>').join(''))
+ $('#content .list').forEach((b,i)=>b.onclick=()=>{dialog.close();pick(i)})
+}
+click('choose',()=>list('Instrument',patches.map(p=>({label:p.name,caption:p.type,active:p.id===patch.id,graphic:mark(p.id)})),i=>selectPatch(patches[i])))
+click('bank',()=>list('Études',pieces.map(d=>({label:d.title,caption:d.subtitle+'  ·  '+(d.duration*.001).toFixed(1)+' s',active:take===d})),i=>playTake(pieces[i])))
+click('close',()=>dialog.close())
+dialog.onclick=e=>{if(e.target===dialog){
+ const b=dialog.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)dialog.close()
+}}
+click('reset',()=>selectPatch(patch))
+click('help',()=>open('Playing Sotto',`
+<p>Choose an étude and press the orange play button. Each performance runs the physical model live. Use headphones at a low volume.</p>
+<h3>Play by hand</h3>
+<p>Hold <strong>Space</strong> to blow. Hold <strong>Shift</strong> to inhale. Use <strong>Latch</strong> to keep blowing while you adjust a control. Press <strong>Esc</strong> to stop.</p>
+<p>Drag any knob vertically. Double-click to restore its default. On a pipe, move across the pad to change lip tension. Move up to add air. Some settings give only breath.</p>
+<h3>Play a B♭ trumpet</h3>
+<p>Choose B♭ trumpet. Play the keys with <strong>A W S E D F T G Y H U J K</strong>. Use Z and X to shift the keyboard. The keys show concert pitch. Use <strong>1, 2, 3</strong> to press valves. Drag a held note vertically to shape its pressure. Press another key for a slur.</p>
+<p>Each note selects a tested lip posture and valve combination. Selecting another note restores its own player settings. Changes to the instrument remain in effect. The pitch may change or the lips may stop vibrating.</p>
+<h3>See inside</h3>
+<p>Drag the model to orbit. Use + or − to zoom. Double-click to restore the view. Pause freezes the display alone. In Section, warmer colors indicate compression. Blue indicates rarefaction. Profile edits the bore.</p>
+<p>Lengths and radii use different display scales. The lips are a schematic. The display samples rapid motion and can appear to move backwards.</p>
+<h3>Record and connect</h3>
+<p>Record captures stereo output. Press again to save a WAV. Save setup stores the current physical settings. MIDI uses concert notes, pitch bend, breath (CC2) and vibrato (CC1). MIDI needs a compatible browser.</p>
+<p>The studies use their own settings. Stop playback before editing. This is a reduced physical model of the player, air column and room.</p>`))
+function recordingUI(on:boolean){
+ const rec=button('rec')
+ rec.classList.toggle('on',on);rec.querySelector('span')!.textContent=on?'Stop':'Record'
+ rec.setAttribute('aria-label',on?'Stop recording':'Record a WAV')
+}
+click('rec',()=>{unlock();bus.record(!bus.active);recordingUI(bus.active)})
+const vol=el<HTMLInputElement>('volume')
+vol.oninput=()=>{vol.style.setProperty('--amount',vol.value+'%');send({type:'volume',value:+vol.value/100})}
+function save(){
+ const data={version:1,instrument:patch.id,properties:v}
+ download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'Sotto - '+patch.name+'.json')
+}
+click('save',save);click('store',save)
+const file=el<HTMLInputElement>('file')
+click('load',()=>file.click())
+file.onchange=async()=>{
+ try{
+  if(!file.files?.[0])return
+  const a=JSON.parse(await file.files[0].text())
+  const patch=patches.find(p=>p.id===a.instrument)
+  if(!patch||a.version!==1||!a.properties)throw Error()
+  const pose:Pose={}
+  for(const k of Object.keys(defaults)){
+    const f=a.properties[k]
+    if(typeof f!=='number'||!Number.isFinite(f))throw Error()
+    pose[k]=bound(k,f)
+  }
+  pose.horn=patch.body.horn??0
+  if(pose.horn)pose.length=Math.max(920,pose.length)
+  selectPatch(patch,pose);notice('Setup loaded')
+ }catch{notice('Choose a Sotto setup file.')}
+ finally{file.value=''}
+}
+
+// Physical controls
+const labels:Record<string,string>={
+ pressure:'Breath',hz:'Lip tension',gap:'Opening',tongue:'Tongue',air:'Air noise',motion:'Motion',vibrato:'Vibrato',room:'Room',
+ lean:'Lip offset',thick:'Lip thickness',quality:'Lip Q',weight:'Moving mass',asym:'Asymmetry',depth:'Lip depth',width:'Lip width',
+ seal:'Tongue seal',capacity:'Lung capacity',mouth:'Oral volume',pulse:'Vibrato rate',length:'Length',radius:'Bore radius',cup:'Cup volume',
+ throat:'Throat radius',neck:'Throat length',loss:'Wall losses',distance:'Distance',gain:'Mic gain',warp:'Wave steepening',arch:'Lip curvature',
+ stretch:'Vertical stiffness',pivot:'Swept volume',contact:'Contact stiffness',loop1:'Loop 1',loop2:'Loop 2',loop3:'Loop 3',valve1:'Valve 1',valve2:'Valve 2',valve3:'Valve 3'
+}
+const front=['pressure','hz','gap','tongue','air','motion','vibrato','room']
+const shapeSet=new Set([...shapeKeys,'length','cup','throat','neck','horn','loop1','loop2','loop3'])
+const percent=['tongue','seal','motion','air','vibrato','room','valve1','valve2','valve3']
+const mm=['gap','lean','thick','depth','width','arch','length','radius','throat','neck','loop1','loop2','loop3',...shapeKeys]
+const units=(k:string)=>k==='pressure'?'kPa':k==='hz'||k==='pulse'?'Hz':k==='mouth'||k==='cup'?'cm³':k==='capacity'?'L':k==='distance'?'m':percent.includes(k)?'%':mm.includes(k)?'mm':''
+const factor=(k:string)=>k==='pressure'?.001:percent.includes(k)?100:1
+const decimals=(k:string)=>percent.includes(k)||['length','mouth','loop1','loop2','loop3'].includes(k)?0:k==='gap'?3:k==='hz'?1:2
+const fmt=(k:string,x:number)=> (x*factor(k)).toFixed(decimals(k))+(units(k)?(units(k)==='%'?'':' ')+units(k):'')
+function limits(k:string){
+ let {min:lo,max:hi}=panel[idx[k]]
+ if(k==='length'&&v.horn)lo=920
+ return [lo,hi]
+}
+function range(k:string,x:number,editor=false){
+ const [lo,hi]=limits(k)
+ if(!editor&&k==='hz')return clamp(Math.log(x/lo)/Math.log(hi/lo))
+ return clamp((x-lo)/(hi-lo))
+}
+function unrange(k:string,x:number,editor=false){
+ const [lo,hi]=limits(k)
+ return !editor&&k==='hz'?lo*(hi/lo)**clamp(x):lo+(hi-lo)*clamp(x)
+}
+function control(k:string,x:number){
+ if(playing)stopTake()
+ const [lo,hi]=limits(k)
+ v[k]=clamp(x,lo,hi)
+ if(k==='loop3')overrides[k]=v[k]
+ if(shapeSet.has(k)||k==='tongue'&&mode==='lips')sceneDirty()
+ sync();refreshKnob(k);editorValue(k);footer()
+}
+const dialTicks=Array.from({length:31},(_,j)=>{
+ const b=j%5===0
+ return '<path transform="rotate('+(-140+280*j/30)+' 50 50)" d="M50 3v'+(b?8:4)+'" stroke="'+(b?'#696b62':'#aeaea6')+'" stroke-width="'+(b?1.6:1.2)+'"/>'
+}).join('')
+function makeDials(){
+ el('knobs').innerHTML=front.map((k,i)=>'<div class="knob '+(i===0?'accent':i===1||i===7?'dim':'')+'"><label>'+labels[k]+'</label><div class="dial" id="dial-'+k+'" role="slider" tabindex="0" aria-label="'+labels[k]+'" title="Drag vertically. Double-click to reset."><svg viewBox="0 0 100 100">'+dialTicks+'</svg><div class="cap"><div class="pointer"></div></div></div><output id="out-'+k+'"></output></div>').join('')
+ for(const k of front){
+   const d=el('dial-'+k)
+   let prev=0,pos=0
+   const [lo,hi]=limits(k)
+   d.setAttribute('aria-valuemin',''+lo);d.setAttribute('aria-valuemax',''+hi)
+   d.onpointerdown=e=>{if(e.button>0)return;d.setPointerCapture(e.pointerId);prev=e.clientY;pos=range(k,v[k]);e.preventDefault()}
+   d.onpointermove=e=>{
+     if(!d.hasPointerCapture(e.pointerId))return
+     pos=clamp(pos+(prev-e.clientY)/(e.altKey?1190:k==='pressure'||k==='hz'?430:202));prev=e.clientY
+     control(k,unrange(k,pos))
+   }
+   d.ondblclick=()=>control(k,patch.body[k]??defaults[k])
+   d.onkeydown=e=>{
+     if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(e.code))return
+     e.preventDefault();control(k,unrange(k,e.code==='Home'?0:e.code==='End'?1:range(k,v[k])+(e.code==='ArrowUp'||e.code==='ArrowRight'?1:-1)*(e.altKey?.001:.009)))
+   }
+   d.onwheel=e=>{if(!e.altKey)return;e.preventDefault();control(k,unrange(k,range(k,v[k])-e.deltaY*.0003))}
+ }
+}
+function refreshKnob(k:string,a=v[k]){
+ if(!front.includes(k))return
+ const d=el('dial-'+k)
+ d.style.setProperty('--angle',(range(k,a)*280-140)+'deg')
+ d.setAttribute('aria-valuenow',String(a));d.setAttribute('aria-valuetext',fmt(k,a))
+ text('out-'+k,fmt(k,a))
+}
+function refresh(){for(const k of front)refreshKnob(k);for(const k in v)editorValue(k);footer()}
+function footer(){
+ text('readout',Math.round(v.length)+' mm   ·   Ø '+(v.radius*2).toFixed(2)+' mm   ·   '+v.cup.toFixed(2)+' cm³ cup')
+}
+function editorValue(k:string){
+ const slider=el<HTMLInputElement>('r-'+k)
+ if(!slider)return
+ const f=range(k,v[k],true)
+ slider.value=''+f;slider.style.setProperty('--amount',f*100+'%')
+ const entry=el<HTMLInputElement>('in-'+k)
+ if(document.activeElement!==entry)entry.value=fmt(k,v[k])
+}
+function buildEditor(){
+ const area=el('controls')
+ const group=(name:string,ks:string[])=>'<h3>'+name+'</h3>'+ks.map(k=>'<div class="row"><label for="r-'+k+'">'+(labels[k]||('Radius '+k.substring(1)))+'</label><input id="r-'+k+'" type="range" min="0" max="1" step="any"><input type="text" inputmode="decimal" class="value" aria-label="'+(labels[k]||k)+' value" id="in-'+k+'"></div>').join('')
+ const tract=group('Breathing',['pressure','capacity','mouth','tongue','seal','air'])+
+   group('Embouchure',['hz','gap','width','thick','lean','depth','weight','quality','asym','arch','stretch','contact','pivot'])+
+   group('Expression',['motion','vibrato','pulse'])
+ area.innerHTML=tab==='player'?tract:tab==='body'?
+ group('Tube',['length','radius','loss','warp'])+group('Mouthpiece',['cup','throat','neck'])+
+ (v.horn?group('Valves',['valve1','valve2','valve3','loop1','loop2','loop3'])+group('Bore profile',shapeKeys.filter(k=>k!=='radius')):'<p>Choose a flared instrument to edit the full bore and valve loops.</p>'):
+ group('Listening position',['distance','room','gain'])+'<p>Distance changes the direct sound and the balance of reflections. Gain acts on the microphone. It leaves the pressure inside the bore unchanged.</p>'
+ for(const n of $('.pages button'))n.classList.toggle('on',n.dataset.tab===tab)
+ for(const input of area.querySelectorAll<HTMLInputElement>('input[type=range]')){
+  const k=input.id.slice(2)
+  const entry=el<HTMLInputElement>('in-'+k)
+  input.oninput=()=>control(k,unrange(k,+input.value,true))
+  input.ondblclick=()=>control(k,patch.body[k]??defaults[k])
+  entry.onfocus=()=>{entry.value=String(+((v[k]*factor(k)).toFixed(5)));entry.select()}
+  entry.onblur=()=>{const val=parseFloat(entry.value);if(Number.isFinite(val))control(k,val/factor(k));editorValue(k)}
+  entry.onkeydown=e=>{if(e.key==='Enter')entry.blur()}
+  editorValue(k)
+ }
+}
+$('.pages button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab!;buildEditor();el('controls').scrollTop=0})
+click('settings',()=>{show('editor',!!el('editor').hidden);buildEditor()})
+click('hide',()=>show('editor',false))
+
+// Performance controls
+const codeKeys=['KeyA','KeyW','KeyS','KeyE','KeyD','KeyF','KeyT','KeyG','KeyY','KeyH','KeyU','KeyJ','KeyK','KeyO','KeyL','KeyP','Semicolon']
+const byCode=new Map<string,number>()
+const firstNote=()=>60+octave*12
+function markPad(){
+ const dot=document.querySelector<HTMLElement>('.touch i')
+ if(dot){dot.style.left=(50+padX*48)+'%';dot.style.top=(50-padY*46)+'%'}
+}
+function renderPlay(){
+ const trumpet=patch.id==='bb'
+ text('zoneTitle',trumpet?'Concert pitch':'Expression')
+ text('how',trumpet?'Z / X   octave':'Drag up for more air · right for more tension')
+ el('modeRow').innerHTML=trumpet?['Soft','Open','Bright'].map((s,i)=>'<button class="'+(style===i?'on':'')+'">'+s+'</button>').join(''):''
+ $('#modeRow button').forEach((b,i)=>b.onclick=()=>{style=i;renderPlay();playRecipe(note,1.)})
+ const area=el('playing')
+ if(trumpet){
+   let html='',white=0
+   const black=(n:number)=>[1,3,6,8,10].includes(n%12)
+   const total=Array.from({length:31},(_,i)=>i+52).filter(n=>!black(n)).length
+   for(let n=52;n<=82;n++){
+     const label=codeKeys[n-firstNote()]?.replace('Key','').replace('Semicolon',';')||''
+     html+='<button data-n="'+n+'" class="key '+(black(n)?'black':'')+'" style="'+(black(n)?'left:'+white*100/total+'%;width:'+62/total+'%':'')+'" title="'+keyName(n)+'" aria-label="'+keyName(n)+'">'+label+'</button>'
+     if(!black(n))white++
+   }
+   area.innerHTML='<div class="keyboard">'+html+'</div>'
+   const kb=area.firstElementChild as HTMLElement
+   const pointers=new Map<number,{n:number,y:number}>()
+   kb.onpointerdown=e=>{
+     const k=(e.target as HTMLElement).closest<HTMLElement>('.key')
+     if(!k||e.button>0)return
+     kb.setPointerCapture(e.pointerId);e.preventDefault()
+     const n=+k.dataset.n!;pointers.set(e.pointerId,{n,y:e.clientY})
+     keyDown(n)
+   }
+   kb.onpointermove=e=>{
+     const p=pointers.get(e.pointerId);if(!p)return
+     const n=Number(document.elementFromPoint(e.clientX,e.clientY)?.closest<HTMLElement>('.key')?.dataset.n)
+     if(n&&p.n!==n){keyDown(n);keyUp(p.n);p.n=n}
+     padY=clamp((p.y-e.clientY)/172,-.45,.52);sync()
+   }
+   kb.onlostpointercapture=e=>{
+     const p=pointers.get(e.pointerId)
+     if(p){pointers.delete(e.pointerId);padY=0;keyUp(p.n)}
+   }
+   $('.key').forEach(b=>{b.onkeydown=e=>{if(e.code==='Enter'&&!e.repeat)keyDown(+b.dataset.n!)};b.onkeyup=e=>{if(e.code==='Enter')keyUp(+b.dataset.n!)}})
+ }else{
+   area.innerHTML='<div class="touch" role="button" aria-label="Pressure and lip tension pad" tabindex="0" id="pad"><label>↑ Pressure</label><i></i><label>Tension →</label></div>'
+   const pad=el('pad')
+   const move=(e:PointerEvent)=>{
+     if(!Number.isFinite(e.clientX))return
+     const a=pad.getBoundingClientRect()
+     padX=clamp((e.clientX-a.left)/a.width)*2-1;padY=1-2*clamp((e.clientY-a.top)/a.height)
+     markPad();sync()
+   }
+   bindPad('pad',(down,e)=>{
+     pad.classList.toggle('active',down)
+     if(down){move(e);gate(true)}
+     else{padX=padY=0;markPad();if(!latch)gate(false);else sync()}
+   })
+   pad.onpointermove=e=>{if(pad.hasPointerCapture(e.pointerId))move(e)}
+ }
+}
+function playRecipe(n:number,expression=1.,force?:number){
+ if(playing)stopTake()
+ note=n
+ if(patch.id==='bb'){
+    const d=fromMap(n,force??style,expression)
+    const offset=d.loop3-276
+    delete d.loop3
+    d.loop3=clamp((overrides.loop3??276)+offset,25,430)
+    Object.assign(v,d)
+ }else v.hz=bound('hz',(patch.body.hz||232)*2**((n-60)/12))
+ refresh();sync()
+}
+function keyDown(n:number,velocity?:number){
+ if(n<52||n>82)return
+ unlock();if(playing)stopTake()
+ const i=heldNotes.indexOf(n);if(i>=0)heldNotes.splice(i,1)
+ heldNotes.push(n)
+ const dynamic=velocity===undefined?style:velocity<.39?0:velocity<.82?1:2
+ const a=velocity===undefined?1:.92+.15*velocity
+ playRecipe(n,a,dynamic)
+ $('.key[data-n="'+n+'"]').forEach(k=>k.classList.add('active'))
+ gate(true)
+}
+function keyUp(n:number){
+ const i=heldNotes.indexOf(n);if(i<0)return
+ heldNotes.splice(i,1)
+ $('.key[data-n="'+n+'"]').forEach(k=>k.classList.remove('active'))
+ if(heldNotes.length&&note===n)playRecipe(heldNotes.at(-1)!)
+ else if(!heldNotes.length&&!latch)gate(false)
+}
+window.addEventListener('keydown',e=>{
+ if(e.code==='Escape'){if(dialog.open)return;if(!el('editor').hidden)show('editor',false);panic();return}
+ if(dialog.open||e.altKey||e.metaKey||e.ctrlKey||(e.target instanceof HTMLInputElement&&e.target.type==='text'))return
+ const i=codeKeys.indexOf(e.code)
+ if(e.code==='Space'||i!==-1)e.preventDefault()
+ if(e.repeat)return
+ if(e.code==='Space')blow(true)
+ else if(e.key==='Shift')inhale(true)
+ else if(e.code==='KeyZ'||e.code==='KeyX'){octave=clamp(octave+(e.code==='KeyZ'?-1:1),-1,1);renderPlay()}
+ else if(i!==-1){const n=firstNote()+i;byCode.set(e.code,n);keyDown(n)}
+ else if(/^Digit[123]$/.test(e.code)){heldValves.add(+e.code.slice(-1));sync()}
+})
+window.addEventListener('keyup',e=>{
+ if(e.code==='Space'){e.preventDefault();if(held)blow(false)}
+ else if(e.key==='Shift'&&inspired)inhale(false)
+ else if(byCode.has(e.code)){keyUp(byCode.get(e.code)!);byCode.delete(e.code)}
+ else if(/^Digit[123]$/.test(e.code)){heldValves.delete(+e.code.slice(-1));sync()}
+})
+window.addEventListener('blur',()=>{
+ if(playing)return
+ byCode.clear();clearHands();sync()
+})
+let midi:MIDIAccess|undefined
+click('midi',async()=>{
+ if(!navigator.requestMIDIAccess)return notice('MIDI needs Chrome or another Web MIDI browser.')
+ if(midi){
+  for(const input of midi.inputs.values())input.onmidimessage=null
+  midi.onstatechange=null;midi=undefined;el('midi').classList.remove('on')
+  clearHands();sync();notice('MIDI disconnected');return
+ }
+ unlock()
+ try{
+  midi=await navigator.requestMIDIAccess()
+  const connect=()=>{
+   if(!midi)return
+   for(const x of midi.inputs.values())x.onmidimessage=(ev)=>{
+    const [st,n,vel]=ev.data!,msg=st&240
+    if(msg===144&&vel)keyDown(n,vel/127)
+    else if(msg===128||msg===144)keyUp(n)
+    else if(msg===224){bend=((vel<<7)+n-8192)/8192;sync()}
+    else if(msg===176&&(n===2||n===11)){midiAir=vel/105;sync()}
+    else if(msg===176&&n===1){midiVib=vel/145;sync()}
+    else if(msg===176&&(n===123||n===120))panic()
+   }
+   el('midi').classList.toggle('on',!!midi.inputs.size)
+   notice(midi.inputs.size?'MIDI connected. Play E3 through B♭5.':'Waiting for a MIDI input.')
+  }
+  midi.onstatechange=connect;connect()
+ }catch{notice('MIDI access was unavailable. The on-screen keys still work.')}
+})
+
+// Displays use a low-rate copy. The graphics thread never reads audio memory.
+const scope=el<HTMLCanvasElement>('scope')
+const graph=el<HTMLCanvasElement>('graph')
+const ctx=scope.getContext('2d')!
+function waveform(p?:Packet){
+ const w=scope.width,h=scope.height
+ ctx.clearRect(0,0,w,h)
+ ctx.beginPath()
+ let peak=.0001
+ if(p)for(const x of p.trace)peak=Math.max(peak,Math.abs(x))
+ lastPeak=Math.max(.038,peak,lastPeak*.95)
+ for(let j=0;j<512;j++){
+   const x=p?p.trace[(j+p.frames)&511]:0
+   ctx.lineTo(j*w/511,h*(.5-.44*x/lastPeak))
+ }
+ ctx.strokeStyle=peak>.002?'#ff875e':'#777d76'
+ ctx.lineWidth=2.2;ctx.stroke()
+}
+function paper(canvas:HTMLCanvasElement){
+ const w=canvas.clientWidth,h=canvas.clientHeight
+ const d=Math.min(devicePixelRatio||1,2)
+ if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){
+   canvas.width=Math.round(w*d);canvas.height=Math.round(h*d)
+ }
+ const c=canvas.getContext('2d')!
+ c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,w,h)
+ return {w,h,c}
+}
+let grab=-1,graphScale=1,graphMax=1
+let handles:{x:number,y:number,k:string,mm:number}[]=[]
+function drawGraph(){
+ const {w,h,c}=paper(graph)
+ if(w<=0||h<24)return
+ const a=playing?take.base:v
+ const profile=a.horn>.5?shapeKeys:['radius','radius']
+ const mm=a.horn>.5?positions(a):[0,a.length]
+ const left=w<600?38:52,right=w-14,base=h-30
+ if(grab===-1)graphMax=Math.ceil(Math.max(...profile.map(k=>a[k]))*1.33/5)*5
+ graphScale=(base-12)/graphMax
+ handles=mm.map((x,i)=>({x:left+x*(right-left)/a.length,y:base-a[profile[i]]*graphScale,k:profile[i],mm:x}))
+ c.font='10px Plex, monospace';c.textAlign='right'
+ const levels=h<125?2:4
+ for(let i=0;i<=levels;i++){
+   const val=i*graphMax/levels, y=base-val*graphScale
+   c.fillStyle='#acb0a9'
+   c.fillText(String(+val.toFixed(1)),left-12,y+3)
+   c.strokeStyle='#ffffff20';c.beginPath();c.moveTo(left,y);c.lineTo(right,y);c.stroke()
+ }
+ for(let i=0;i<=4;i++){
+   const x=left+i*(right-left)/4
+   c.textAlign=i===0?'left':i===4?'right':'center'
+   c.fillText(String(Math.round(a.length*i/4))+(i===4?' mm':''),x,base+17)
+ }
+ c.beginPath();for(const t of handles)c.lineTo(t.x,t.y)
+ c.strokeStyle='#ffd176';c.lineWidth=1.5;c.stroke()
+ c.lineTo(right,base);c.lineTo(left,base)
+ const fill=c.createLinearGradient(0,0,0,base)
+ fill.addColorStop(0,'#ffbd4f4d');fill.addColorStop(1,'#ffbf4f1a')
+ c.fillStyle=fill;c.fill()
+ handles.forEach(({x,y},i)=>{
+   c.beginPath();c.arc(x,y,grab===i?6.5:4.35,0,2*Math.PI)
+   c.fillStyle=grab===i?'#ff5928':'#ffd48c';c.fill()
+   c.lineWidth=1.5;c.strokeStyle='#2d2f2b';c.stroke()
+ })
+ const t=handles[grab]
+ text('graphInfo',t?'Radius '+fmt(t.k,a[t.k])+' at '+Math.round(t.mm)+' mm':a.horn?'Drag a radius to shape the bore':'Drag to change the tube radius')
+}
+graph.onpointerdown=e=>{
+ if(e.button>0||!handles.length)return
+ if(playing)stopTake()
+ const rect=graph.getBoundingClientRect()
+ const cost=(t:typeof handles[number])=>Math.hypot(t.x+rect.left-e.clientX,t.y+rect.top-e.clientY)
+ grab=handles.reduce((i,t,j)=>cost(t)<cost(handles[i])?j:i,0)
+ graph.setPointerCapture(e.pointerId);e.preventDefault();drawGraph()
+}
+graph.onpointermove=e=>{
+ if(grab<0||!graph.hasPointerCapture(e.pointerId))return
+ control(handles[grab].k,(graph.getBoundingClientRect().bottom-30-e.clientY)/graphScale)
+}
+graph.onlostpointercapture=()=>{grab=-1;drawGraph()}
+function flat(a:Pose,r?:Float32Array){
+ const {w,h,c}=paper(el<HTMLCanvasElement>('fallback'))
+ if(!w||!h)return
+ const x0=w*.085,y0=h*.488,l=w*.83
+ c.lineJoin='round'
+ for(const dir of [-1,1]){
+   c.beginPath()
+   if(mode==='lips'){
+     const sep=dir*(4+Math.max(0,r?.[5]??a.gap)*h*.023)
+     c.moveTo(x0,y0+dir*.16*h);c.bezierCurveTo(w*.41,y0+dir*.28*h,w*.41,y0+sep,w*.5,y0+sep)
+     c.bezierCurveTo(w*.52,y0+sep,w*.57,y0+dir*.22*h,w*.69,y0+dir*.22*h)
+     c.lineWidth=12;c.strokeStyle='#db836a';c.stroke()
+     c.beginPath();c.moveTo(w*.58,y0+dir*.19*h);c.quadraticCurveTo(w*.69,y0+dir*.19*h,w*.73,y0+dir*.032*h)
+     c.lineTo(x0+l,y0+dir*.032*h)
+   }else{
+     c.moveTo(x0,y0+dir*.156*h)
+     c.bezierCurveTo(x0+.06*l,y0+dir*.156*h,x0+.037*l,y0+dir*.05*h,x0+.13*l,y0+dir*.048*h)
+     ;(a.horn?positions(a):[0,a.length]).forEach((mm,i)=>{
+       const rad=a.horn?a[shapeKeys[i]]:a.radius
+       c.lineTo(x0+l*(.13+.87*mm/a.length),y0+dir*h*(.032+rad*.00235))
+     })
+   }
+   c.strokeStyle='#d6ab67';c.lineWidth=4;c.stroke()
+ }
+ c.beginPath()
+ for(let j=0;j<128;j++){
+   const pressure=r?clamp(r[32+j]/Math.max(300,r[13]),-1,1):0
+   c.lineTo(x0+l*(.13+.87*j/127),y0+h*pressure*.042)
+ }
+ c.strokeStyle='#ff8458';c.lineWidth=1.7;c.stroke()
+}
+let redraw=0,resetView=false,lastDisplayed:Packet|undefined
+function paint(){
+ redraw=0
+ if(document.hidden)return
+ const p=playing?take.base:v
+ const wasDirty=dirty
+ if(!frozen)lastDisplayed=bus.info
+ const data=lastDisplayed?.meters
+ if(mode==='profile'){
+    if(dirty)drawGraph()
+ }else if(scene){
+    if(dirty)scene.set(p,mode,resetView,patch.id==='copper')
+    if(dirty||!frozen&&(mode!=='body'||p.horn>.5))scene.update(data)
+ }else flat(p,data)
+ dirty=false;resetView=false
+ if(wasDirty||!frozen)waveform(lastDisplayed)
+ if(mode==='lips')text('legend','Opening '+Math.max(0,data?.[5]??p.gap).toFixed(2)+' mm  ·  sampled')
+}
+function sceneDirty(home=false){
+ dirty=true
+ resetView||=home
+ if(!redraw)redraw=requestAnimationFrame(paint)
+}
+function view(next:View){
+ mode=next
+ for(const btn of $('#views button'))btn.setAttribute('aria-pressed',String(btn.dataset.view===next))
+ show('plot',next==='profile')
+ show('viewport',next!=='profile')
+ for(const id of ['home','minus','plus'])show(id,next!=='profile'&&!!scene)
+ text('legend',next==='section'?'Pressure  ·  blue −   amber +':'')
+ sceneDirty(true)
+}
+$('#views button').forEach(b=>b.onclick=()=>view(b.dataset.view as View))
+click('freeze',()=>{
+ frozen=!frozen
+ button('freeze').innerHTML=icon(frozen?'play':'pause')
+ button('freeze').classList.toggle('on',frozen)
+ button('freeze').setAttribute('aria-pressed',String(frozen))
+ button('freeze').setAttribute('aria-label',frozen?'Resume display':'Freeze display')
+ if(!frozen)paint()
+})
+click('home',()=>scene?.home())
+click('minus',()=>scene?.magnify(1/1.18))
+click('plus',()=>scene?.magnify(1.18))
+new ResizeObserver(()=>{if(mode==='profile'||!scene)sceneDirty()}).observe(el('window'))
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)sceneDirty()})
+function meter(id:string,value:string){
+ const node=el(id).firstChild!
+ if(node.nodeValue!==value)node.nodeValue=value
+}
+function updateMeters(p:Packet){
+ if(playing&&p.ending){stopTake();state('Ready');return}
+ const now=performance.now()
+ if(document.hidden)return
+ if(playing)el('progress').style.width=100*clamp(p.ms/take.duration)+'%'
+ const m=p.meters
+ if(now-lastMeter>84){
+   lastMeter=now
+   const sounding=m[13]>60&&m[15]>0
+   if(!playing)state(inspired?'Inhaling':held?(m[3]<.08?'Inhale':sounding?'Sounding':'Blowing'):sounding?'Release':'Ready',held||inspired||sounding)
+   if(!frozen){
+     meter('pitch',sounding&&m[15]<1700?m[15].toFixed(1):'—')
+     meter('mouthP',(Math.max(0,m[1])*.001).toFixed(2))
+     meter('flow',String(Math.round(m[4]*1000)))
+     meter('lungs',Math.max(0,m[3]).toFixed(2))
+   }
+   if(playing)for(const k of front)refreshKnob(k,m[160+idx[k]])
+ }
+ if(!frozen&&!redraw&&now-lastRedraw>22&&(playing||held||inspired||m[24]>1e-5||m[13]>1||lastPeak>.039)){
+   lastRedraw=now;redraw=requestAnimationFrame(paint)
+ }
+}
+makeDials()
+view('body')
+selectPatch(patches[0])
+send({type:'volume',value:+vol.value/100})

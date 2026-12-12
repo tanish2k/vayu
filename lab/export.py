@@ -22,5 +22,9 @@ def clip(key,title,subtitle,patch,x,seed=45363):
 def tube():
     return [clip('light','First light','A single breath','line',copper_song(warm)),
             clip('air','Held air','A wider bore','copper',copper_song(copper))]
+def performances():
+    from music import blue,arc
+    return tube()+[clip('blue','Blue hour','Trumpet · close','bb',blue()),
+                   clip('arc','Half turn','Trumpet · slurs','bb',arc())]
 if __name__=='__main__':
-    Path('data/etudes.json').write_text(json.dumps(tube(),separators=(',',':')))
+    Path('data/etudes.json').write_text(json.dumps(performances(),separators=(',',':')))
