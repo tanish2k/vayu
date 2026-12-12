@@ -1,4 +1,5 @@
 import {WebGLRenderer,PerspectiveCamera,Scene,Group,ShaderMaterial,Vector3,Vector2,Mesh,Raycaster,Vector4} from 'three'
+import {Cutaway} from './cutaway'
 import {Column} from './column'
 import {glass} from './glass'
 import {Lens} from './optics'
@@ -29,7 +30,7 @@ export function entry(time:number,aspect=16/9){
  const narrow=range(aspect,1.33,.68)
  const wide=framing(V(834.96,322,-58.39),2930*Math.pow(w,.31),4,3,18.5)
  const ready=framing(V(220,539,63),830*Math.pow(w,.67),4.5,4,24)
- const singing=framing(V(291,680-narrow*46,32),554*w,9,4,22.8)
+ const singing=framing(V(276,671-narrow*46,38),552*w,10,.52,21.3)
  const r=clamp(time/introLength)
  const t=range(r,0,1)
  const mid=.744
@@ -58,6 +59,7 @@ export class World{
  bench!:Group
  room!:Room
  horn!:Trumpet
+ cutaway!:Cutaway
  player!:Player
  coat:ShaderMaterial
  width=1
@@ -72,6 +74,7 @@ export class World{
    const [model,stock,machined]=await Promise.all([figure(this.coat),maps(),steel()])
    this.player=model
    this.horn=new Trumpet(machined)
+   this.cutaway=new Cutaway(this.lens,machined)
    this.horn.root.add(this.column.root)
    this.bench=salon(stock)
    this.room=new Room(stock)

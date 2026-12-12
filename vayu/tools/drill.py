@@ -7,7 +7,7 @@ from fast_simplification import simplify
 from pathlib import Path
 import gzip,json,struct
 ART=Path(__file__).resolve().parents[1]/'art'
-preset=np.array([-59.95,-47.223,-49.753,-55.898,-47.11,-30.196,-52.971,-35.023,-61.327,-46.005,-44.508,-42.511,90,90,136.76,138.942,32.575,216.217])
+preset=np.array([-59.95,-47.348,-50.358,-55.896,-56.798,-29.621,-55.373,-28.199,-60.503,-33.324,-48.808,-45.361,91.835,91.25,134.004,136.553,36.785,216.065])
 order=(0,1,1)
 def channels(zz):
     pairs=zz[[0,1,0,2,3,1]].reshape(3,2,3)
@@ -16,14 +16,24 @@ def channels(zz):
 def bevel(a,b,r):
     return np.maximum(a,b)+.25/r*np.maximum(0.,r-np.abs(a-b))**2
 def field(a,b,c,holes):
+    outer=np.hypot(a,c)
+    # Openings are circular on the unwrapped cylinder, matching Valve.overlap.
+    # Blend the inclined passage into two radial ports beneath the surface.
+    p=np.clip((outer-R+3.7)/3.22,0,1)
+    weight=p*p*(3-2*p)
+    def port(f):
+        angle=np.arctan2(a*f[2]-c*f[0],a*f[0]+c*f[2])
+        return np.hypot(angle*R,b-f[1])
     def pipe(endpoints):
         f,g=endpoints
         q=a-f[0];r=b-f[1];s=c-f[2]
         x,y,z=g-f
         h=np.clip((q*x+r*y+s*z)/(x*x+y*y+z*z),0,1)
-        return np.sqrt((q-h*x)**2+(r-h*y)**2+(s-h*z)**2)
+        inner=np.sqrt((q-h*x)**2+(r-h*y)**2+(s-h*z)**2)
+        mouth=np.minimum(port(f),port(g))
+        return inner+weight*(mouth-inner)
     # Offset the outer rim of the tube slightly for a rolled edge.
-    d=bevel(np.hypot(a,c)-R,np.abs(b+35)-32,.67)
+    d=bevel(outer-R,np.abs(b+35)-32,.67)
     for ch in holes:
         d=bevel(d,rad-pipe(ch),.28)
     return d
@@ -37,8 +47,17 @@ def piston(holes,step=.24):
     # Equal-cost collapses can span the entire length of a machined part.
     # Break ties in the error metric with a seeded sub-grid perturbation,
     # then project the retained surface back to the analytical field.
-    v+=np.random.default_rng(398).uniform(-.008,.008,v.shape)
-    v,f=simplify(v,np.array(f,order='C',dtype=np.int32),target_count=19842,agg=7.9)
+    ref=v.copy()
+    original=np.array(f,order='C',dtype=np.int32)
+    for k in range(72):
+        seed=398+17*k
+        data=ref+np.random.default_rng(seed).uniform(-.008,.008,ref.shape)
+        v,f=simplify(data,original,target_count=19842+200*(k//10),agg=7.9)
+        e=np.sort(np.concatenate([f[:,[0,1]],f[:,[1,2]],f[:,[0,2]]]),axis=1)
+        edges,counts=np.unique(e[:,0].astype(np.int64)*len(v)+e[:,1],return_counts=True)
+        if counts.min()==counts.max()==2 and len(v)-len(edges)+len(f)==-4:break
+    else:raise ValueError('No topology-preserving simplification')
+    print('Selected mesh',k)
     def sdf(offset):return field(*(v+offset).T,holes)
     for _ in range(3):
         grad=np.array([sdf(d)-sdf(-d) for d in np.eye(3)*.04]).T

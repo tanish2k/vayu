@@ -107,6 +107,8 @@ export class Lens{
  exit=hdr(true)
  reverse=reverseGlass()
  room=new Scene()
+ insert=new Scene()
+ loupe=new OrthographicCamera(-1,1,1,-1,1,2400)
  backdrop=background()
  gas=airlight(this.backdrop.depthTexture!)
  scattered=hdr()
@@ -198,6 +200,10 @@ export class Lens{
    this.pass(this.plate,this.base,this.film)
    r.clearDepth()
    r.render(this.glass,view)
+   if(this.insert.visible&&this.insert.children.length){
+      r.clearDepth()
+      r.render(this.insert,this.loupe)
+   }
    let prev=this.film
    for(let i=0;i<this.pyramid.length;i++){
       this.low.uniforms.first.value=i===0?1:0

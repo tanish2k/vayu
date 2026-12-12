@@ -1,0 +1,127 @@
+import {type World,type View,entry,introLength,copyView,between} from './world'
+import {mix,clamp,range,soft,deg,V} from './space'
+import {Picker,index,names,anchor,inspect,valve,type Part,type Mark} from './pick'
+
+export type Mode='play'|'inspect'|'replay'
+export class Director{
+  mode:Mode='play'
+  hud=true
+  opacity=1
+  part?:Part
+  mark?:Mark
+  hover?:Mark
+  at=0
+  selector=1
+  glass=0
+  valve=0
+  flow=false
+  speed=1
+  picker:Picker
+  reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+  view:View
+  private from?:View
+  private blend=0
+  private time=0
+  private custom=false
+  private yaw=0
+  private pitch=0
+  private zoom=1
+  private pan=V()
+  private shown=0
+  private dragX=0
+  private dragY=0
+  private dragZ=1
+  constructor(public w:World){
+    this.picker=new Picker(w)
+    this.view=entry(0,w.view.aspect).view
+  }
+  get entered(){return this.at>=introLength}
+  get studying(){return this.mode==='inspect'}
+  get detached(){return !!this.part||this.custom}
+  get key(){return this.part?index(this.part):this.selector}
+  get separated(){return this.studying&&!this.detached}
+  get visible(){return this.hud&&this.opacity>.24}
+  restart(){this.reset();this.mode='play';this.at=0}
+  point(x:number,y:number){return this.entered?this.picker.hit(x,y):undefined}
+  switch(mode:Mode){
+    if(this.mode!==mode||this.detached)this.reset()
+    this.mode=mode
+  }
+  private start(sec:number){
+    this.from=copyView(this.view)
+    this.blend=this.reduced?100:0
+    this.time=sec
+    this.yaw=this.pitch=this.dragX=this.dragY=0
+    this.dragZ=this.zoom=1
+    this.pan.set(0,0,0)
+    this.custom=false
+    this.hover=undefined
+  }
+  reset(){
+    this.start(.76)
+    this.mark=this.part=undefined
+  }
+  focus(p:Part,mark?:Mark){
+    this.start(this.part?.startsWith('valve')&&index(p)>=0?.61:.87)
+    this.mode='inspect'
+    this.part=p
+    this.mark=mark
+    if(index(p)>=0)this.selector=index(p)
+  }
+  rotate(dx:number,dy:number){
+    this.custom=true
+    this.dragX+=dx*182/this.w.height
+    this.dragY=clamp(this.dragY+dy*108/this.w.height,-176,176)
+  }
+  slide(dx:number,dy:number){
+    this.custom=true
+    const {w}=this,c=w.view.matrixWorld.elements,scale=this.view.height/w.height
+    this.pan.addScaledVector(V(c[0],c[1],c[2]),-dx*scale)
+    this.pan.addScaledVector(V(c[4],c[5],c[6]),dy*scale)
+    this.pan.clampLength(0,Math.min(1020,this.view.height*1.6))
+  }
+  scale(factor:number){
+    const base=this.view.height/this.zoom
+    this.custom=true;this.dragZ=clamp(this.dragZ*factor,24/base,3600/base)
+  }
+  advance(t:number,dt:number,cut?:number){
+    const {w}=this
+    this.at=t
+    const e=entry(t,w.view.aspect),s=w.state
+    this.opacity=e.hud
+    s.lift=e.lift
+    s.time=t
+    w.lens.finish.uniforms.fade.value=e.fade
+    const valveCut=this.studying&&(index(this.part)>=0||!this.part||this.part.startsWith('slide'))
+    const a=this.reduced?1:soft(dt,10)
+    this.valve=mix(this.valve,Number(valveCut),a)
+    this.glass=mix(this.glass,Number(this.studying),a)
+    w.pose(dt,cut??this.valve)
+    if(this.studying&&this.flow)w.column.update(s,0,1,true)
+    const k=this.part
+    const b=k?inspect(w,k,this.mark):e.view
+    if(this.custom){
+       const v=this.reduced?1:soft(dt,25)
+       this.yaw=mix(this.yaw,this.dragX,v)
+       this.pitch=mix(this.pitch,this.dragY,v)
+       this.zoom=mix(this.zoom,this.dragZ,v)
+       b.yaw+=this.yaw
+       const clipped=clamp(b.angle+this.pitch,-83,83)
+       this.dragY=clamp(this.dragY,-83-b.angle,83-b.angle)
+       b.angle=clipped
+       b.height=clamp(b.height*this.zoom,20,3600)
+       b.target.add(this.pan)
+    }
+    if(this.from&&this.blend<this.time){
+       this.blend+=dt
+       const a=copyView(this.from)
+       a.yaw+=360*Math.round((b.yaw-a.yaw)/360)
+       this.view=between(a,b,range(this.blend,0,this.time))
+    }else this.view=b
+    const u=w.coat.uniforms
+    this.shown=mix(this.shown,+!!this.hover,a)
+    if(this.hover)u.target.value.copy(this.hover.spot)
+    u.hover.value=this.shown*.45
+    w.aim(this.view)
+  }
+}

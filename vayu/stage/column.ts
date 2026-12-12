@@ -160,9 +160,9 @@ export class Column{
    stream.geometry.setAttribute('run',new Float32BufferAttribute(coords,4))
    stream.renderOrder=7
  }
- update(s:State,cut:number,display=1){
+ update(s:State,cut:number,display=1,trace=false){
    const activity=range(s.pressure,20,420)
-   const light=s.lift**5*display*(.08+.88*Math.max(activity,s.amplitude))*(1-cut*.969)
+   const light=s.lift**5*display*(trace?.95:(.08+.88*Math.max(activity,s.amplitude))*(1-cut*.969))
    this.root.visible=light>.011
    this.mat.uniforms.strength.value=light
    this.mat.uniforms.slide.value=s.slide

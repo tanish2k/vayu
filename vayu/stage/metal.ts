@@ -30,7 +30,8 @@ void main(){
   float cut=step(4.5,kind)*step(kind,5.5);
   float bell=step(5.5,kind)*step(kind,6.5);
   float inner=step(6.5,kind)*step(kind,7.5);
-  float tone=step(7.5,kind);
+  float tone=step(7.5,kind)*step(kind,8.5);
+  float wire=step(8.5,kind);
   vec3 gold=vec3(.93,.503,.19);
   if(kind<.5)gold=vec3(.94,.417,.104);
   gold=mix(gold,vec3(.79,.77,.719),shaft);
@@ -79,6 +80,9 @@ void main(){
   if(shaft>.5){
     float shadow=smoothstep(4.,9.6,info.w);
     col=col*.58*(.11+.89*shadow)+vec3(.17,.14,.123)*(.15+.85*shadow)*(.965+.04*brushing);
+  }
+  if(wire>.5){
+     col=vec3(1.,.846,.72)*(.19+.61*sat(dot(n,normalize(vec3(.62,.85,.54))))+.29*edge)+env*.31;
   }
   if(shell==1){
     float bevel=smoothstep(.18,.67,nv);

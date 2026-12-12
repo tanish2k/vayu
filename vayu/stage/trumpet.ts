@@ -100,34 +100,35 @@ function waterKey(){
 function slide(i:number){
  const o=new Forms(),p=slides[i]
  o.tube(p,6.32,gold,44)
- const h=p[0],j=p.at(-1)!
+ const {offset,turn,radius}=network.routes[i]
+ const h=p[offset],j=p[p.length-1-offset]
  if(i===1){
    for(const a of [h,j]){
     collar(o,a.clone().addScaledVector(Z,5.35),Z,4.15,6.91)
-    collar(o,a.clone().addScaledVector(Z,16.1),Z,8.,7.02)
+    collar(o,a.clone().addScaledVector(Z,turn[2]-a.z-1.7),Z,4.6,6.97)
    }
-   const s=V(234,-44,network.routes[1].turn[2]+8.87)
+   const s=vec(turn).add(V(0,0,radius+5.9))
    o.wheel(s,Z,-.4,3.8,2.21,edge)
    o.wheel(s,Z,3.51,5.1,3.52,edge)
  }else{
    for(const a of [h,j]){
-     const d=i===0?-1:1,L=i===0?41:91
-     o.wheel(a,X,Math.min(d,d*L),Math.max(d,d*L),6.95,gold,40)
-     for(const t of [6,L-4,i===0?63:113]){
+     const d=i===0?-1:1,L=i===0?29:79
+     o.wheel(a,X,Math.min(d,d*L),Math.max(d,d*L),6.95,gold,40,.16,5.825)
+     for(const t of [6,L-4,i===0?48:95]){
        collar(o,a.clone().addScaledVector(X,d*t),X,t===L-4?8.14:4.3,7.)
      }
    }
    if(i===0){
-     const s=braid(arc([181,-26,-13.8],12,X,Y,169,370,30))
+     const s=braid(arc([181,-15,-10.32],12,X,Y,169,370,30))
      o.tube(s,1.74,edge,20)
      o.ball(s[0],1.96,edge).ball(s.at(-1)!,1.96,edge)
-     o.wheel(V(181,-40,-13.8),Y,-.2,2.6,3.4,gold)
+     o.wheel(V(181,-27.4,-10.32),Y,-.2,2.6,3.4,gold)
    }else{
-     o.ring(V(305,-12,-26.48),Z,11.38,1.79,edge,64,18)
-     o.wheel(V(305,-24,-26.48),Y,-1.48,1.64,3.52,gold)
-     for(const x of [335,368])o.wheel(V(x,-46,-26.62),Y,3,12,2.45,edge,24)
-     o.wheel(V(381,-39,-17.82),Y,-11.5,9.11,1.21,nickel,24)
-     o.wheel(V(381,-39,-17.82),X,-51,4,.86,nickel,18)
+     o.ring(V(305,-10.2,-30.2),Z,11.38,1.79,edge,64,18)
+     o.wheel(V(305,-22.5,-30.2),Y,-1.48,1.64,3.52,gold)
+     for(const x of [335,368])o.wheel(V(x,-46,-30.2),Y,-4.9,10.7,2.45,edge,24)
+     o.wheel(V(367,-43,-22.1),Y,-11.5,9.11,1.21,nickel,24)
+     o.wheel(V(367,-43,-22.1),X,-42,4,.86,nickel,18)
    }
  }
  return o

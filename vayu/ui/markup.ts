@@ -1,0 +1,90 @@
+import {icon,action} from './icons'
+import {keys} from '../stage/pick'
+
+const directions=[
+ ['Lift','Let the note fall away'],['Shift','Inhale'],['Space','Touch the tongue to the lips'],
+ ['J K L','Press the three valves'],['1 – 6','Choose a lip register'],['A','Sustain with the keyboard'],
+ ['↑ ↓','Change pressure'],['← →','Change tension'],
+ ['T','Slow the motion'],['C','Open controls'],['H','Hide the display'],['F','Go fullscreen'],
+ ['R','Reset the camera'],['Esc','Leave inspection or stop']
+]
+export function install(){
+ const room=document.getElementById('room')!
+ room.insertAdjacentHTML('beforeend',`
+ <button id="skip" type="button">Skip intro ${icon('skip')}</button>
+ <div id="hud" class="hidden">
+   <header>
+     <div class="logo"><h1>VĀYU</h1><span>B♭ Trumpet</span></div>
+     <nav aria-label="View">
+       <button id="play" type="button" aria-pressed="true">Play</button>
+       <button id="inspect" type="button">Inspect</button>
+       <button id="replay" type="button">Replay</button>
+     </nav>
+   </header>
+   <section id="marks" aria-label="Piston valves">
+      <svg id="stems" aria-hidden="true">${keys.map((_,i)=>`<path id="stem${i}"/><circle id="point${i}" r="2"/>`).join('')}</svg>
+      ${keys.map((s,i)=>`<button class="cap" type="button" id="cap${i}" title="Valve ${i+1} · ${s}" aria-label="Valve ${i+1}" aria-keyshortcuts="${s}"><span>${s}</span></button>`).join('')}
+   </section>
+   <section id="gauge" aria-label="Breath">
+      <svg id="arc" aria-hidden="true" viewBox="-210 -170 250 300">
+        <g id="ticks"></g>
+        <path id="trail"/><path id="level"/><circle id="pearl" r="4.3"/>
+      </svg>
+      <button type="button" id="volume" title="Hold to inhale · Shift">
+         <span>Breath</span><strong id="remaining">—</strong><span id="driving">0.0 kPa</span>
+      </button>
+   </section>
+   <section id="tuning" aria-label="Lip tension and pitch">
+     <div id="ribbon">
+       <label for="tension">Lip tension <output id="tensionText"></output></label>
+       <svg viewBox="0 0 400 80" preserveAspectRatio="none" aria-hidden="true">
+         <defs>
+            <linearGradient id="teal"><stop stop-color="#07faff" stop-opacity="0"/><stop offset=".12" stop-color="#07faff"/><stop offset=".88" stop-color="#07faff"/><stop offset="1" stop-color="#07faff" stop-opacity="0"/></linearGradient>
+         </defs>
+         <path id="guides"/>
+         <path id="curve"/>
+       </svg>
+       <div id="bead"></div>
+       <input id="tension" type="range" min="0" max="1" step=".001" value=".25">
+     </div>
+     <button id="pitch" type="button" title="Written and concert pitch · Tuning in cents">
+        <strong id="written">—</strong><span id="concert">Concert —</span><span id="cents">— ¢</span>
+     </button>
+   </section>
+   <div id="inspectUI" hidden>
+     <div id="study"></div><div id="pistonDetail"></div>
+   </div>
+   <div id="popover" hidden>
+     <svg id="pointerLine" aria-hidden="true"><path id="leader"/></svg>
+     <div id="pivot"><i></i><span></span><b></b></div>
+     <div class="lens" id="bubble"></div>
+   </div>
+   <div id="tooltip" hidden></div>
+   <div id="rack" hidden></div>
+   <div id="takes" hidden></div>
+   <footer>
+     <div class="set left">
+       <button type="button" id="controls" title="Controls · C" aria-expanded="false">${icon('adjust')}<span>Controls</span>${icon('chevron')}</button>
+       <button type="button" id="capture" title="Record a performance" aria-label="Record a performance"><i></i><span id="recordClock"></span></button>
+     </div>
+     <button id="hint" type="button" title="Playing guide · ?">${icon('drag')}<span>Hold and drag to play</span></button>
+     <div class="set right">
+       ${action('home','reset','Reset camera · R',true)}
+       <button type="button" id="speed" title="Slow motion · T" aria-label="Slow motion">1×</button>
+       ${action('audio','volume','Mute sound · M')}
+       ${action('help','keys','Playing guide · ?')}
+       ${action('fullscreen','fullscreen','Fullscreen · F')}
+     </div>
+   </footer>
+   <span id="slowLabel" hidden>Slow motion</span>
+ </div>
+ <p id="notice" role="status" hidden></p>
+ <dialog id="manual" class="lens">
+    ${action('closeHelp','close','Close guide')}
+    <h2>Playing VĀYU</h2>
+    <p>Click once for sound. Slide two fingers up or down to change breath pressure, and left or right to change lip tension. Pinch to adjust the lip aperture.</p>
+    <p>You can also hold and drag with one finger or a mouse. Hover over the mouth or lungs for fine control. Double-click a part to move closer.</p>
+    <div class="directions">${directions.map(([a,b])=>`<div><kbd>${a}</kbd><span>${b}</span></div>`).join('')}</div>
+    <p id="inspectHint">In Inspect, drag to orbit, right-drag to pan and scroll to zoom. Hold A to play while you explore. The large note is written for B♭ trumpet. The smaller note is the sounding pitch.</p>
+ </dialog>`)
+}

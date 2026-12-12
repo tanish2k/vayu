@@ -42,6 +42,9 @@ export class Piston{
  foot:Mesh
  button:Mesh
  spring:Mesh
+ trim:Mesh
+ private wire!:Float32Array
+ private coil=0
  casing:Mesh
  core:Mesh
  sleeve=alloy(true)
@@ -78,25 +81,32 @@ export class Piston{
    const trim=new Forms()
    for(const y of [-87.45,-26.32,11.82])trim.ring(V(0,y,0),Y,y<0?10.74:10.14,.38,1,64,10)
    for(const y of [-85.9,-25,12.96])trim.ring(V(0,y,0),Y,y<0?10.67:9.97,.25,4,64,8)
-   trim.mesh(material,label,this.root)
-   const turns=6.25,steps=180
+   this.trim=trim.mesh(material,label,this.root)
+   const turns=5.25,steps=192
    const coil=Array.from({length:steps+1},(_,i)=>{
      const u=i/steps,a=full*u*turns
-     return V(6.83*Math.cos(a),21.35*u,6.83*Math.sin(a))
+     return V(6.83*Math.cos(a),20.96*u,6.83*Math.sin(a))
    })
-   this.spring=new Forms().tube(coil,.59,2,12).mesh(material,label,this.root)
-   this.spring.position.y=-88.65
+   this.spring=new Forms().tube(coil,.49,9,12).mesh(material,label,this.root)
+   this.wire=new Float32Array(this.spring.geometry.attributes.position.array)
+   this.spring.position.y=-88.44
  }
  update(press:number,reveal=0,separation=0){
    const d=clamp(press)*stroke
    this.moving.position.y=-d
-   this.spring.scale.y=(21.35-d)/21.35
+   // The spacing of the coils changes, the steel wire retains its gauge.
+   if(this.coil!==d){
+      const p=this.spring.geometry.attributes.position as BufferAttribute
+      for(let j=0;j<p.count;j++)p.setY(j,this.wire[3*j+1]-d*Math.floor(j/12)/192)
+      p.needsUpdate=true
+      this.coil=d
+   }
    this.sleeve.depthWrite=reveal<.03
    this.sleeve.uniforms.openShell.value=reveal
-   this.casing.visible=separation<.002
-   this.cap.position.y=separation*37
-   this.button.position.y=separation*58
-   this.spring.position.y=-88.65-separation*17
+   this.casing.visible=this.trim.visible=separation<.002
+   this.cap.position.y=separation*(14-.5*d)
+   this.button.position.y=separation*61
+   this.spring.position.y=-88.44-separation*17
    this.foot.position.y=-separation*32
  }
 }

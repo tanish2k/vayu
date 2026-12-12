@@ -6,7 +6,7 @@ import ports from './ports.json'
 
 export type Point=[number,number,number]
 export type Path=Point[]
-export type Route={index:number,from:Point,to:Point,through:Path,loop:Path,slide:Path,turn:Point,extension:number,link:Path}
+export type Route={index:number,from:Point,to:Point,through:Path,loop:Path,slide:Path,turn:Point,extension:number,link:Path,offset:number,radius:number}
 export const center=(i:number):Point=>[210+24*i,0,-20]
 export const stroke=ports.stroke
 const shift=(p:Point,k:number,x:number):Point=>{
@@ -49,6 +49,23 @@ export function overlap(x:number){
 export function openingsAt(fraction:number,span:number){
  return [overlap(span*fraction),overlap(span*(1-fraction))]
 }
+// Lead away from the angled windows before entering the two long
+// parallel legs. This clears the neighbouring bell and tuning ferrules.
+export function slideRun(c:Point,d:Point,i:number,L:number){
+ const sign=i===0?-1:1
+ if(i===1)return {...turn(c,d,sign,2,L),offset:0}
+ const leg=(end:Point):Path=>{
+    const z=(i===0?-10.32:-30.2)-end[2]
+    const span=10
+    return Array.from({length:9},(_,j)=>{
+        const t=j/8,k=1-t
+        return [end[0]+span*(.76+.24*t)*t,end[1],end[2]+z*(1-k*k*k)] as Point
+    }).map((s:Point)=>[end[0]+sign*(s[0]-end[0]),s[1],s[2]])
+ }
+ const a=leg(c),b=leg(d)
+ const u=turn(a.at(-1)!,b.at(-1)!,sign,0,L-length(a)-length(b))
+ return {...u,line:[...a,...u.line.slice(1,-1),...b.reverse()],offset:a.length-1}
+}
 export function foldedTrumpet(p:Pose){
  const cup=cupSurface(p),shape=pipeSurface(p)
  const depth=cup.at(-1)!.x
@@ -59,8 +76,8 @@ export function foldedTrumpet(p:Pose){
    const extension=p['loop'+(i+1)]
    const through=[a,b]
    const L=length(through)+extension-distance(a,c)-distance(d,b)
-   const u=turn(c,d,i===0?-1:1,i===1?2:0,L)
-   return {index:i,from:a,to:b,through,loop:[a,...u.line,b],slide:u.line,turn:u.turn,extension,
+   const u=slideRun(c,d,i,L)
+   return {index:i,from:a,to:b,through,loop:[a,...u.line,b],slide:u.line,turn:u.turn,extension,offset:u.offset,radius:u.radius,
            link:i>0?[b,openings[i-1][0]]:[]}
  })
  const block=order.reduce((total,i)=>total+length(routes[i].through)+length(routes[i].link),0)
