@@ -1,12 +1,13 @@
 import {clamp,mix} from '../math'
 import {dx,type Point as Radius} from '../geometry'
 import type {State} from '../state'
+import {points,level,meterAt,type Level} from '../meters'
 import {length,foldedTrumpet,type Path} from './layout'
 
 export type Layout=ReturnType<typeof foldedTrumpet>
 export type Leg='cup'|'lead'|'direct'|'loop'|'link'|'rear'
 export type Location={leg:Leg,mm:number,index?:number}
-export type Reading={pressure:number,flow:number|null,opening:number}
+export type Reading={pressure:number,flow:number|null,opening:number,meter?:Level}
 export function sectionRadius(curve:Radius[],x:number){
  let i=0
  while(i<curve.length-1&&x>=curve[i+1].x)i++
@@ -42,11 +43,12 @@ function read(a:Float32Array,x:number){
 // that leg's upstream face. Closed tubes can hold a reflected wave.
 // "opening" is geometric overlap, independent of local particle motion.
 export function probe(g:Layout,s:State,{leg,index=0,mm}:Location):Reading{
- let pressure=0,flow:number|null=0,opening=1
+ let pressure=0,flow:number|null=0,opening=1,meter:Level|undefined
  const j=80*index
  if(leg==='cup'){
    const x=cupStation(g.cup,mm)
    pressure=read(s.bowl,x);flow=read(s.shank,x)
+   meter=meterAt(s,points.cup,x)
  }else if(leg==='lead'||leg==='rear'){
    let x:number
    if(leg==='lead'){
@@ -57,12 +59,14 @@ export function probe(g:Layout,s:State,{leg,index=0,mm}:Location):Reading{
       x=d<=0?72+7*clamp(1+d/Math.max(s.post,.0001)):clamp(80+48*d/160-.5,80,127)
    }
    pressure=read(s.borePressure,x)
+   meter=meterAt(s,points.body,x)
    flow=x<=s.boreFluxSites-1?read(s.boreFlow,x):null
    if(leg==='rear'&&s.boreFluxSites===128){
       // The last mesh tap lies half a station in from the rim. The
       // final observation is the face average at the open disk.
       const rest=(s.post+160)*dx-mm
       const u=rest<1e-4?1:clamp(1-rest*96/(160*dx))
+      if(u>0)meter=level(s,points.body+127,points.rim,u)
       pressure=mix(pressure,s.bellPressure,u)
       if(flow!==null)flow=mix(flow,s.flux,u)
    }
@@ -72,19 +76,22 @@ export function probe(g:Layout,s:State,{leg,index=0,mm}:Location):Reading{
     const f=clamp(mm/length(leg==='direct'?route.through:route[leg]))
     const b=s.branches
     if(leg==='link'){
+       meter=level(s,points.window+2*index+1,points.window+2*index-2,f)
        pressure=mix(b[j+65],b[j-16],f)
        flow=mix(s.commonFlow[2*index+1],s.commonFlow[2*index-2],f)
     }else if(leg==='direct'){
        pressure=read(b,j+72+7*f)
        flow=read(s.shortFlow,index*8+7*f)
        opening=b[j+66]
+       meter=meterAt(s,points.path+40*index+32,7*f)
     }else{
        pressure=read(b,j+31*f)
        flow=read(b,j+32+31*f)
        opening=b[j+67]
+       meter=meterAt(s,points.path+40*index,31*f)
     }
  }
- return {pressure,flow,opening}
+ return {pressure,flow,opening,meter}
 }
 // The piston block is a network while the fingers are moving. Keep
 // branches separate and report both junction flows even during closure.

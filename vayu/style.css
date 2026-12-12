@@ -380,3 +380,36 @@ footer{bottom:0;align-items:flex-end;padding:0 var(--right) calc(var(--lower) + 
  header{font-size:13px}
  #legend{font-size:10px}
 }
+
+#traceLink{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;stroke:var(--aqua);fill:none;stroke-width:1.06px}
+#traceLink path{stroke-opacity:.68}
+#traceLink circle{filter:drop-shadow(0 0 6px #03f5ff);stroke-width:1.46px}
+#traceLink circle:last-child{fill:white;stroke:white}
+#probe{position:absolute;right:var(--right);bottom:calc(var(--lower) + var(--foot) + 2vh);width:min(36vw,29em);min-width:282px;padding:1em 1.17em .72em;font-size:var(--small);border-color:#ffeedb70;border-radius:1.1em}
+.traceTitle{display:flex;align-items:center;justify-content:space-between;gap:.66em}
+.traceTitle label{display:flex;align-items:center;gap:.55em;position:relative;white-space:nowrap;font-size:1.13em}
+.traceTitle .icon{width:.92em;height:.92em;transform:rotate(180deg);color:var(--pale)}
+.traceTitle select{position:absolute;inset:0;width:100%;opacity:0}
+.traceTitle label:focus-within{outline:1px solid var(--aqua);outline-offset:4px;border-radius:.2em}
+#trip,#place{font-size:.91em;color:var(--pale);white-space:nowrap}
+#oscillo{width:100%;height:4.1em;position:relative;margin:.7em 0}
+#oscillo svg,#probePoint{position:absolute;inset:0;width:100%;height:100%;overflow:visible;fill:none}
+#oscillo path{vector-effect:non-scaling-stroke}
+#zero,#nodes{stroke:#fbe0b95c;stroke-width:.79}
+#nodes{stroke-dasharray:1.6 4}
+#traceLevel{stroke:var(--aqua);stroke-width:1.46px;filter:var(--shine)}
+#probeRule{stroke:var(--milk);stroke-width:1px;opacity:.68}
+#probeBead{fill:#efffff;filter:var(--shine)}
+#probePoint{opacity:0;cursor:ew-resize;touch-action:none}
+#oscillo:focus-within{outline:1px solid var(--tint);outline-offset:4px}
+#measured{display:flex;justify-content:space-between}
+#measured div{display:grid;gap:.31em;min-width:25%}
+#measured span{font-size:.86em;color:var(--pale)}
+#measured strong{font:400 .986em Plex,monospace}
+#place{border-top:1px solid #fff2df26;margin-top:.86em;padding-top:.61em;color:#dffffc}
+.compact #probe{right:auto;left:50%;transform:translateX(-50%);bottom:calc(var(--lower) + var(--foot) + 4.46em);width:min(91vw,32em)}
+@media(max-height:585px){
+ #probe{font-size:11px;padding:.73em 1em;bottom:calc(var(--lower) + var(--foot))}
+ #oscillo{height:2.64em;margin:.41em 0}
+ #place{margin-top:.6em;padding-top:.34em}
+}

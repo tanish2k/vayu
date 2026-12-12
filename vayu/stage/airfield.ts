@@ -1,4 +1,5 @@
 import {DataTexture,FloatType,NearestFilter,RGBAFormat,Vector3} from 'three'
+import {points} from '../../engine/meters'
 import {expansion} from '../../engine/biology'
 import {clamp} from './space'
 import type {State} from './state'
@@ -51,6 +52,26 @@ export class AirField{
       f[k+2]=j<32?s.branches[i+32]:j>=72?s.shortFlow[8*n+j-72]:j===65?s.commonFlow[2*n+1]:j===64?s.commonFlow[2*n]:0
       f[k+3]+=clamp(dt*13)*(Math.abs(f[k+2])-f[k+3])
       f[k+1]+=clamp(dt*10)*(Math.abs(f[k])-f[k+1])
+   }
+   const m=s.meters
+   if(m&&!s.slow){
+     // The active measurement pass integrates every four audio frames.
+     // Use its envelopes for the glass, and the raw values for phase mode.
+     const fill=(pixel:number,site:number)=>{
+        const k=pixel*4,h=site*5
+        f[k+1]=m[h+2];f[k+3]=m[h+3]
+     }
+     for(let i=0;i<83;i++){
+        f[4*i+1]=m[5*i+1];f[4*i+3]=m[5*i+3]
+     }
+     for(let i=0;i<17;i++)fill(83+i,points.cup+i)
+     fill(100,points.rim)
+     for(let i=0;i<128;i++)fill(128+i,points.body+i)
+     for(let i=0;i<3;i++){
+        const p=256+80*i
+        for(let j=0;j<40;j++)fill(p+(j>=32?40:0)+j,points.path+i*40+j)
+        for(let j=0;j<2;j++)fill(p+64+j,points.window+i*2+j)
+     }
    }
    this.map.needsUpdate=true
  }

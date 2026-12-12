@@ -96,7 +96,7 @@ export class Tissue{
  private idx!:BufferAttribute
  constructor(parent:Group,mat:ShaderMaterial,public kind:number,public slices=14){
    this.skin=new Mesh(this.geometry,mat)
-   this.skin.name=['lip','lip','tongue','throat','throat','nose'][kind]
+   this.skin.name=['lip','lip','tongue','palate','throat','nose'][kind]
    this.skin.frustumCulled=false
    this.skin.renderOrder=1
    parent.add(this.skin)
@@ -147,6 +147,7 @@ export class Tissue{
    idx.array.fill(0,offset)
    this.geometry.setDrawRange(0,offset)
    this.geometry.computeVertexNormals()
+   this.geometry.boundingSphere=null
    p.needsUpdate=g.needsUpdate=idx.needsUpdate=true
  }
 }

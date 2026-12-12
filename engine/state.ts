@@ -1,6 +1,7 @@
 // Values are in millimetres, litres, pascals, newtons, Hertz and seconds.
 export function initial(){
  return {
+  meters:undefined as Float32Array|undefined,
   time:0,lift:1,instrument:0,effort:0,articulation:0,fatigue:0,press:[0,0,0],
   fill:.72,capacity:4.5,volume:3.25,thorax:4.5,muscle:0,regulation:0,demand:0,
   lungFlow:0,coupling:1,ventSpeed:0,nasalSpeed:0,cheekSound:0,throatSound:0,rimSpeed:0,rimArea:0,

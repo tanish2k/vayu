@@ -44,6 +44,7 @@ struct Branches {
         }
     };
     float x[size];
+    #include "Moments.inc"
     // This read happens after a write. tap(1) is the present sample.
     // At sub-sample delays the centred interpolator would require a
     // future value. Use the closest two samples there.
@@ -183,6 +184,19 @@ static_assert(222+count+Scope::airValues+Branches::size<=sizeof(meter)/sizeof(fl
 EXPORT(both) void both(int active){
     scope.showColumn=scope.showPlayer=active>0;
     scope.motion={};scope.filmLength=scope.airLength=0;
+}
+namespace {
+float levels[Branches::Moments::count];
+}
+EXPORT(metering) int metering(int active){
+    bool on=active!=0;
+    if(on&&!scope.moments.enabled)scope.moments.clear();
+    scope.moments.enabled=on;
+    return Branches::Moments::count;
+}
+EXPORT(measure) float *measure(){
+    scope.moments.write(levels);
+    return levels;
 }
 EXPORT(sensorCount) int sensorCount(){
     return 222+count+Scope::airValues+Branches::size;

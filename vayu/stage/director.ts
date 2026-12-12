@@ -1,6 +1,6 @@
 import {type World,type View,entry,introLength,copyView,between} from './world'
 import {mix,clamp,range,soft,deg,V} from './space'
-import {Picker,index,names,anchor,inspect,valve,type Part,type Mark} from './pick'
+import {Picker,oralParts,index,names,anchor,inspect,valve,type Part,type Mark} from './pick'
 
 export type Mode='play'|'inspect'|'replay'
 export class Director{
@@ -17,7 +17,7 @@ export class Director{
   flow=false
   section=true
   opening=0
-  get oral(){return this.studying&&['lip','throat','mouthpiece','tongue','nose','leadpipe'].includes(this.part??'')}
+  get oral(){return this.studying&&!!this.part&&oralParts.includes(this.part)}
   speed=1
   picker:Picker
   reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -42,7 +42,7 @@ export class Director{
   get studying(){return this.mode==='inspect'}
   get detached(){return !!this.part||this.custom}
   get key(){return this.part?index(this.part):this.selector}
-  get separated(){return this.studying&&!this.detached}
+  get separated(){return this.studying&&!this.detached&&!this.flow}
   get visible(){return this.hud&&this.opacity>.24}
   restart(){this.reset();this.mode='play';this.at=0}
   point(x:number,y:number){return this.entered?this.picker.hit(x,y):undefined}
@@ -99,10 +99,10 @@ export class Director{
     const a=this.reduced?1:soft(dt,10)
     this.valve=mix(this.valve,Number(valveCut),a)
     this.glass=mix(this.glass,Number(this.studying),a)
-    this.opening=mix(this.opening,Number(this.oral&&this.section),this.reduced?1:soft(dt,21))
+    this.opening=mix(this.opening,Number(this.oral&&this.section&&this.part!=='vent'),this.reduced?1:soft(dt,21))
     if(this.opening>.998)this.opening=1
     if(this.opening<.001)this.opening=0
-    w.pose(dt,cut??this.valve,true,this.opening,+this.oral)
+    w.pose(dt,cut??this.valve,true,this.opening,+(this.oral||this.studying&&this.flow))
     if(this.studying)w.column.update(s,0,+this.flow,this.flow)
     const k=this.part
     const b=k?inspect(w,k,this.mark):e.view

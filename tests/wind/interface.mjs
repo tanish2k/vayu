@@ -200,3 +200,50 @@ test('24-bit export preserves timing, level, valve movement and the take’s aut
  assert.ok(peak>.01)
  assert.ok(diff<6e-8)
 })
+
+test('integrated measurements and point probes agree with the sample stream',async()=>{
+ const {BoreTrace,meterAt,points}=await import('../../build/wind.mjs')
+ const s=await Simulation.create({seed:7205})
+ const compare=await Simulation.create({seed:7205})
+ const g=foldedTrumpet(trumpet.base)
+ const path=new BoreTrace(g)
+ s.monitor(true)
+ for(const a of [s,compare])a.motor({effort:.462,valves:[1,0,1]})
+ const clip=s.render(43601)
+ assert.deepEqual(clip.left,compare.render(43601).left)
+ const v=s.state
+ assert.equal(v.meters.length,5*points.count)
+ path.follow(v)
+ assert.ok(Math.abs(path.extent-g.total-463)<1.e-4)
+ assert.ok(path.segments.map(b=>b.leg).join(' ')==='cup lead loop link direct link loop rear')
+ const p=path.at(path.extent)
+ assert.equal(p.leg,'rear')
+ assert.equal(path.read(v,path.extent).flow,v.flux)
+ assert.ok(path.read(v,path.extent).meter.rmsFlow>.1)
+ for(let j=0;j<points.count;j++){
+    const m=meterAt(v,0,j)
+    assert.ok(Math.abs(m.covariance)<=m.rmsPressure*m.rmsFlow*1.000001+.000001)
+    assert.ok(Number.isFinite(m.pressure+m.flow))
+ }
+ for(const b of path.segments){
+    const x=b.offset+.5*b.span
+    const q=path.read(v,x)
+    assert.ok(q.meter.rmsPressure>.01)
+    assert.ok(q.opening>.99)
+    assert.ok(path.point(v,path.at(x)).every(Number.isFinite))
+ }
+ for(const i of [0,1,2]){
+    path.follow(v,i===1?'loop':'direct',i)
+    const q=path.read(v,path.extent*.5)
+    assert.ok(q.opening<.001&&Math.abs(q.meter.flow)<.0001)
+ }
+ s.motor({valves:[.5,.5,.5]})
+ s.render(4995);path.follow(v)
+ assert.equal(path.split,true)
+ s.monitor(false)
+ s.render(20);assert.equal(s.state.meters,undefined)
+ const tube=await Simulation.create({strategy:pair(natural,cylinder())})
+ tube.motor({effort:.375})
+ const human=tube.render(24000).state
+ assert.ok(human.thorax>2&&human.muscle>0&&human.wall.some(a=>a!==0))
+})

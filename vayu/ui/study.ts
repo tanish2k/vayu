@@ -1,3 +1,4 @@
+import {Trace} from './trace'
 import {Director} from '../stage/director'
 import {anchor,valve,names,index,type Part} from '../stage/pick'
 import {V,clamp} from '../stage/space'
@@ -6,8 +7,9 @@ import {stroke} from '../stage/pistons'
 import {el,svg,txt,bind,icon,active} from './icons'
 import {slit} from '../../engine/biology'
 import type {Engine} from '../../engine/audio'
-const order:Part[]=['stage','lungs','throat','lip','mouthpiece','leadpipe','tuning','valve3','slide3','valve2','slide2','valve1','slide1','bell','key','fingers','hand','head','trunk','left','right','suit','chair']
+const order:Part[]=['stage','lungs','throat','glottis','nose','palate','tongue','teeth','vent','lip','mouthpiece','leadpipe','tuning','valve3','slide3','valve2','slide2','valve1','slide1','bell','key','fingers','hand','head','trunk','left','right','suit','chair']
 export class Study{
+   trace:Trace
    choice!:HTMLSelectElement
    ready=''
    active=false
@@ -32,6 +34,7 @@ export class Study{
         <button id="cross" title="Section through the head and mouthpiece">${icon('section')}Section</button>
         <button id="airToggle" title="Trace the air column">${icon('pressure')}Flow</button>
         <output id="studyData"></output>`
+      this.trace=new Trace(d,a)
       this.choice=el<HTMLSelectElement>('object')
       const focus=(p?:Part)=>{
         if(p)this.d.focus(p)
@@ -44,7 +47,7 @@ export class Study{
       bind('prevValve',()=>{d.selector=(d.selector+2)%3})
       bind('nextValve',()=>{d.selector=(d.selector+1)%3})
       bind('cross',()=>{d.section=!d.section})
-      bind('airToggle',()=>{d.flow=!d.flow})
+      bind('airToggle',()=>{d.flow=!d.flow;void a.unlock();this.changed()})
       const button=el('tumble')
       let x=0,t=0
       button.addEventListener('pointerdown',e=>{
@@ -78,6 +81,11 @@ export class Study{
             const mouth=s.open>1e-5?slit(s).gap.toFixed(2)+' mm gap':s.collision>.1?Math.round(s.collision)+' mN contact':'Lips closed'
             return mouth+'　·　'+Math.round(s.tension)+' Hz lips　·　'+s.grip.toFixed(1)+' N rim'
          }
+         case 'tongue':return s.tipArea.toFixed(1)+' mm² at tip　·　'+Math.round(s.articulation*100)+'% closure'
+         case 'palate':return s.palate.toFixed(1)+' mm² nasal port　·　'+flow(s.nasal)
+         case 'nose':return flow(s.nostrils[0])+' left　·　'+flow(s.nostrils[1])+' right'
+         case 'glottis':return s.throat.toFixed(1)+' mm² opening　·　'+flow(s.speed[24])
+         case 'vent':return s.cornerArea.toFixed(2)+' mm² total　·　'+flow(s.vent)
          case 'mouthpiece':return pressure(s.cupPhase)+' cup　·　'+flow(s.jet)
          case 'throat':return pressure(s.mouthPhase)+' mouth　·　'+s.throat.toFixed(1)+' mm² throat'
          case 'lungs':case 'trunk':return s.volume.toFixed(2)+' / '+s.capacity.toFixed(1)+' L　·　'+pressure(s.alveolar)
@@ -94,10 +102,11 @@ export class Study{
       this.choice.value=k||''
       el('overview').hidden=!d.detached
       const measurement=this.measure(k)
-      el('studyData').hidden=!measurement
+      el('studyData').hidden=!measurement||d.flow
+      this.trace.paint()
       if(measurement)txt(el('studyData'),measurement)
       active(el('airToggle'),d.flow)
-      el('cross').hidden=!d.oral
+      el('cross').hidden=!d.oral||k==='vent'
       active(el('cross'),d.section)
       el('pistonDetail').hidden=!d.separated
       if(!d.separated)return

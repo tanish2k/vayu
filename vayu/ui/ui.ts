@@ -78,6 +78,7 @@ export class UI implements Shell{
   reveal(){this.released=performance.now()}
   hover(m?:Mark,x=0,y=0){
     if(this.rack||!this.d.hud)return
+    if(this.d.studying&&this.d.flow&&this.study.trace.seek(x,y)){this.bubble.close();return}
     this.bubble.move(m,x,y)
   }
   focus(m:Mark){
@@ -150,6 +151,7 @@ export class UI implements Shell{
     const {d,audio:a,hud}=this,ms=performance.now()
     if(el('room').dataset.mode!==d.mode)this.view()
     const shown=d.hud&&d.opacity>.001
+    this.study.trace.show(shown&&d.studying&&!this.rack)
     if(hud.classList.contains('hidden')===shown){
        hud.classList.toggle('hidden',!shown)
        this.view()

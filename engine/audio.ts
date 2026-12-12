@@ -31,6 +31,7 @@ export class Engine{
   last?:Reprise
   automatic=true
   motion=false
+  measuring=false
   onUpdate=()=>{}
   onStop=()=>{}
   onError=(reason:string)=>{}
@@ -113,6 +114,7 @@ export class Engine{
        node.port.postMessage({type:'volume',value:this.volume})
        node.port.postMessage({type:'breathe',value:this.automatic})
        node.port.postMessage({type:'view',value:this.motion})
+       node.port.postMessage({type:'monitor',value:this.measuring})
        for(const e of this.queue)node.port.postMessage(e)
        this.queue=[]
        node.connect(c.destination)
@@ -155,6 +157,11 @@ export class Engine{
     // gesture indefinitely if autoplay is blocked.
     if(this.queue.length>480)this.queue=this.queue.slice(-60)
     this.queue.push(structuredClone(data))
+  }
+  monitor(value:boolean){
+    if(this.measuring===value)return
+    this.measuring=value
+    if(this.node)this.send({type:'monitor',value})
   }
   slow(value:boolean){
     this.state.slow=this.motion=value

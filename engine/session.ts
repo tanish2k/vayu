@@ -6,11 +6,13 @@ export type Reprise={
  title:string,seed:number,base:Pose,duration:number,moves:[number,Move][],automatic?:boolean
 }
 export type Message=Move|Extract<Event,{type:'reset'|'volume'}>|
-  {type:'view',value:boolean}|{type:'play',score:Reprise}|
+  {type:'view',value:boolean}|{type:'monitor',value:boolean}|{type:'play',score:Reprise}|
   {type:'pause',value:boolean}|{type:'breathe',value:boolean}
 export interface Sensor extends WasmVoice{
  both(active:number):void
  sensorCount():number
+ metering(active:number):number
+ measure():number
 }
 export const rate=48000
 const clamp=(x:number)=>Math.max(0,Math.min(1,x))
@@ -47,6 +49,7 @@ export class Session{
   private gain=1
   private target=1
   private current:Pose={}
+  private points=0
   private pending:Move[]=[]
   private scriptedBreath?:boolean
   private period=0
@@ -60,6 +63,10 @@ export class Session{
   get time(){return this.v.modelTime}
   get ended(){return !!this.score&&!this.v.holding&&this.time>=this.stopAt}
   read(){return this.v.read()}
+  measures(){
+    if(!this.points)return
+    return new Float32Array(this.e.memory.buffer,this.e.measure(),this.points).slice()
+  }
   send(m:Message){
     if(m.type==='play'){
        const b=m.score
@@ -69,7 +76,10 @@ export class Session{
        this.score=b
        this.stopAt=b.duration
     }else if(m.type==='view')this.e.both(+m.value)
-    else if(m.type==='volume')this.v.event(m)
+    else if(m.type==='monitor'){
+       const n=this.e.metering(+m.value)
+       this.points=m.value?n:0
+    }else if(m.type==='volume')this.v.event(m)
     else if(m.type==='breathe'){
        this.automatic=m.value
        if(!m.value&&this.resting)this.normal()

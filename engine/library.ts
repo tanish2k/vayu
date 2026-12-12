@@ -16,12 +16,16 @@ export {Session,rate} from './session'
 export {Score} from './score'
 export {wave} from './wave'
 export {storeScore,readScore} from './recording'
+export {BoreTrace} from './brass/trace'
+export type {Segment,Selector,Station} from './brass/trace'
 export {foldedTrumpet,openingsAt} from './brass/layout'
 export {probe,passages,regionLengths,travelling,sectionRadius} from './brass/field'
 export type {Leg,Location,Layout,Reading} from './brass/field'
 export {cupSurface,pipeSurface,dx} from './geometry'
 export {ranges}
-export {aperture,slit,profileAt,airway,sinuses,conductingTree,respiration,oralSection,sectionLength,ellipse,expansion} from './biology'
+export {level,points,meterAt} from './meters'
+export type {Level} from './meters'
+export {aperture,slit,profileAt,sampleAirway,airway,sinuses,conductingTree,respiration,oralSection,sectionLength,ellipse,expansion} from './biology'
 export type {State} from './state'
 export type {Message,Reprise,FrameData,Hands,Pose,Strategy}
 export interface Biology{
@@ -90,6 +94,7 @@ export class Simulation{
     this.session.send({type:'breathe',value:automatic})
     this.motion(slow)
   }
+  monitor(value:boolean){this.session.send({type:'monitor',value})}
   motion(value:boolean){
     this.session.send({type:'view',value})
     this.telemetry.live.slow=this.telemetry.state.slow=value
@@ -111,7 +116,7 @@ export class Simulation{
      const m=this.session
      const data=m.read().slice()
      if(data[22]>0)throw Error('Solver reset')
-     this.telemetry.accept({frames:m.time,sensors:data,drops:0,end:m.ended,replay:!!m.score,held:m.paused})
+     this.telemetry.accept({frames:m.time,sensors:data,meters:m.measures(),drops:0,end:m.ended,replay:!!m.score,held:m.paused})
      const dt=clamp(this.time-this.last,0,.25)
      this.last=this.time
      this.telemetry.live.time=this.telemetry.state.time=this.last

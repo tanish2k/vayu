@@ -1,4 +1,5 @@
 import type {State} from './state'
+import {meterAt} from './meters'
 import {clamp,range,mix} from './math'
 
 // Mirror lib/Membrane.inc. The flow area is evaluated at the integration
@@ -26,6 +27,10 @@ export function profileAt(s:State,at:number){
  const v=clamp(at-i)
  const sample=(a:Float32Array)=>a[i]+v*(a[n]-a[i])
  return {area:sample(s.areas),pressure:sample(s.tract),flow:sample(s.speed)}
+}
+export function sampleAirway(s:State,at:number){
+ const x=clamp(at,0,airway.count-1)
+ return {...profileAt(s,x),meter:meterAt(s,0,x)}
 }
 
 // Cell order and units follow the acoustic ODE, including the two parallel

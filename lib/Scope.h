@@ -7,6 +7,7 @@ namespace sotto {
 struct Scope {
 #ifdef SOTTO_OBSERVER
     SOTTO_OBSERVER::Motion motion;
+    SOTTO_OBSERVER::Moments moments;
     static constexpr int N=SOTTO_OBSERVER::Motion::N;
 #else
     static constexpr int N=1024;
@@ -130,7 +131,7 @@ struct Scope {
     double period=0,confidence=0;
     void reset(){
 #ifdef SOTTO_OBSERVER
-        motion={};
+        motion={};moments.clear();
 #endif
         ptr=samples=filmLength=airLength=0;period=confidence=0;
     }
@@ -151,6 +152,13 @@ struct Scope {
                 f.player(v);
                 if(airLength<N)airLength++;
             }else airLength=0;
+#ifdef SOTTO_OBSERVER
+            if(moments.enabled){
+                if(!showColumn)f.observer.sample(v);
+                if(!showPlayer)f.player(v);
+                moments.update(f.observer,f.air+header);
+            }
+#endif
         }
         if(samples>=48000000)samples=480000;
     }

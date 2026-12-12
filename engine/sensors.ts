@@ -7,6 +7,7 @@ export interface FrameData{
  frames:number
  drops:number
  epoch?:number
+ meters?:Float32Array
  replay:boolean
  end:boolean
  held:boolean
@@ -43,6 +44,7 @@ export class Telemetry{
     const s=this.live
     const b=gauges.body
     if(m.length!==gauges.count)throw Error('Sensor format mismatch')
+    s.meters=packet.meters
     s.pressure=m[0];s.mouth=m[1];s.cup=m[2];s.volume=m[3];s.capacity=m[idx.capacity]
     s.peak=m[13];s.level=m[14]
     s.flow=m[4];s.jet=m[23];s.flux=m[taps+244];s.vent=m[air+7]
@@ -113,6 +115,7 @@ export class Telemetry{
     for(const k of detail)to[k]=to.slow?s[k]:mix(to[k],s[k],fixed)
     for(const k of instant)to[k]=s[k]
     for(let j=0;j<3;j++)to.press[j]=s.press[j]
+    to.meters=s.meters
     to.locked=s.locked;to.instrument=s.instrument;to.boreFluxSites=s.boreFluxSites
     to.nostrils[0]=s.nostrils[0];to.nostrils[1]=s.nostrils[1]
     to.borePressure.set(s.borePressure);to.boreFlow.set(s.boreFlow)

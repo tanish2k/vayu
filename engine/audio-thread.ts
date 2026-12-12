@@ -113,7 +113,9 @@ class Musician extends AudioWorkletProcessor{
      if(!v.v.holding){
        const sensors=v.read().slice()
        const packet:FrameData={epoch:this.epoch,sensors,frames:v.time,drops:this.drops,replay:!!v.score,end:v.ended,held:v.paused}
-       this.port.postMessage(packet,[sensors.buffer])
+       const meters=v.measures()
+       if(meters)packet.meters=meters
+       this.port.postMessage(packet,meters?[sensors.buffer,meters.buffer]:[sensors.buffer])
      }
    }
    return true
