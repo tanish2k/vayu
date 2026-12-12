@@ -171,7 +171,10 @@ struct Voice {
         const double axial=b.horn?.48+.08*(b.length-1.355):b.length+.064;
         studio.pose(v[distance],endRadius,axial,v[azimuth],v[aim],v[sway],
                     human.motor[3].x,human.motor[0].x,v[space],v[decay]);
-        s.tract.set(v[mouth],v[tongue],sq(1-v[seal]),v[glottis]);
+        s.tract.distributed=v[airway]>.5;
+        if(s.tract.distributed)s.tract.air.set(v[mouth],v[tongue],sq(1-v[seal]),v[glottis],
+                                 v[tractLength],v[tonguePlace],v[wallMass]);
+        else s.tract.set(v[mouth],v[tongue],sq(1-v[seal]),v[glottis]);
     }
     void tick(float *pair){
         if(clock==0)control();

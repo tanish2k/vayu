@@ -1,0 +1,144 @@
+#pragma once
+#include "Pipe.h"
+namespace sotto {
+// Distributed acoustic load upstream of the lip or reed. SI throughout.
+// Follow the air from the smaller bronchi to the player's teeth.
+// Each finite volume stores gas compression and radial motion of soft tissue.
+// A series inertance on each interface stores the axial momentum.
+// A slightly damped midpoint rule keeps long runs free of Nyquist modes.
+struct Airway {
+    static constexpr double theta=.504;
+    static constexpr double d=dt*theta,inv=1./theta;
+    static constexpr int lower=24, oral=28, N=lower+oral;
+    struct Cell {
+        double P{},U{},W{},D{}; // pressure, flow through inlet, wall speed, dilation
+        double mass{},conduct{},loss{},quadratic{};
+        double spring{},body{},surface{},yield{};
+        double p0{},res{},q0{},admit{},w0{},p{},q{},areaMM{};
+        double kinetic{},drive{};
+        void set(double areaMM2,double dx,double multiplicity,double massBefore,
+                 double wall,double damping,double branch,double linear,double extra){
+            const double S=areaMM2*1.e-6;
+            areaMM=areaMM2;
+            const double volume=S*dx;
+            conduct=volume/(bulk*d);
+            // The other half of this slug is in the next interface.
+            mass=(massBefore+.5*rho*dx/S+extra)/d;
+            surface=2*sqrt(pi*S*multiplicity)*dx;
+            // Units of the tissue coefficients are per square metre.
+            spring=branch?3.35e6:1.27e6;
+            body=wall/d;
+            yield=1./(body+damping+d*spring);
+            // Tube friction and a mean viscothermal resistance near 1 kHz.
+            const double drag=8*pi*1.854e-5*dx*multiplicity/sq(S);
+            loss=drag+.66*rho*c*dx/S*sqrt(multiplicity*1.e-4/S)+linear;
+            quadratic=0.;
+        }
+        // Thevenin reduction, advancing one branch towards the lips.
+        void reduce(double head,double z){
+            double r=loss+quadratic*fabs(q);
+            admit=1./(z+mass+r);
+            q0=admit*(head+drive+mass*U);
+            w0=yield*(body*W-spring*D);
+            res=1./(conduct+admit+surface*yield);
+            p0=res*(conduct*P+q0-surface*w0);
+        }
+        // Continuity, from the end of the mouth back to the lungs.
+        double solve(double u){
+            p=p0-res*u;
+            q=q0-admit*p;
+            const double w=w0+yield*p;
+            P+=inv*(p-P);U+=inv*(q-U);
+            D+=dt*w;W+=inv*(w-W);
+            return q;
+        }
+    };
+    Cell node[N];
+    double p0{},res{},mouth{},inlet{},pastTongue{},rearP{};
+    double terminal{},glottisArea{},oralVolume{},tissue{},outArea{};
+    int dorsum=0,tip=0;
+    double trachealR=115000.;
+    // The first ten generations of Weibel A with identical daughters in
+    // parallel. Split long sections to keep axial dispersion small.
+    void set(double cc,double tongue,double seal,double glottisMM,
+             double lengthMM,double forward,double wallScale){
+        constexpr double radiusMM[]={9.,6.10,4.15,2.80,2.25,1.75,1.40,1.15,.93,.77};
+        constexpr double lengths[]={120.,47.6,19.,7.6,12.7,10.7,9.,7.6,6.4,5.4};
+        constexpr int count[]={10,4,2,1,2,1,1,1,1,1};
+        double previous=0.;
+        int j=0;
+        for(int g=9;g>=0;g--){
+            const double ducts=1<<g,S=area(radiusMM[g])*ducts;
+            const double dx=lengths[g]*.001/count[g];
+            for(int k=0;k<count[g];k++){
+                node[j++].set(S,dx,ducts,previous,25.,21300.,1.,0.,0.);
+                previous=.5*rho*dx/(S*1.e-6);
+            }
+        }
+        // Cross sections in mm², indexed at fractions of the distance FROM
+        // the lips. Idealized profiles informed by Kaburagi et al. (2013).
+        // The posterior chamber expands when the anterior tongue rises.
+        constexpr double low[]={225,515,436,317,196,141,127,151,231,329,418,449,428,273,154};
+        constexpr double mid[]={196,348,306,245,161,103,82,113,183,246,285,275,260,234,142};
+        constexpr double high[]={111,164,131,94,46,31,59,115,254,356,473,581,545,330,164};
+        double section[oral]{};
+        double dx=.001*lengthMM/oral;
+        double sum=0.,small=1.e9;
+        tissue=wallScale;
+        for(int i=0;i<oral;i++){
+            const double r=(i+.5)/oral;
+            const double x=limit((r+(.32*forward-.16)*4.*r*(1.-r))*14,0.,13.999);
+            int k=(int)x;
+            auto sample=[&](const double *q){return mix(q[k],q[k+1],x-k);};
+            double v=tongue<.5?mix(sample(low),sample(mid),2.*tongue)
+                                :mix(sample(mid),sample(high),2.*tongue-1.);
+            if(x>2.4&&x<7.35&&v<small){dorsum=N-1-i;small=v;}
+            section[i]=v;sum+=v;
+        }
+        tip=N-1-2;
+        oralVolume=0.;
+        for(int i=oral-1;i>=0;i--){
+            const int k=N-1-i;
+            double S=section[i]*cc*1000./(sum*dx*1000.);
+            if(k==tip||k==tip-1)S=fmax(.92,S*seal);
+            else if(k==tip+1||k==tip-2)S*=.5+.5*seal;
+            double h=dx*(i==0||i==oral-1?.52:1.037);
+            oralVolume+=S*h;
+            double extra=0.,linear=0.;
+            if(k==lower){
+                glottisArea=glottisMM*1.e-6;
+                // Air in a short glottis and the spreading flow on both ends.
+                extra=rho*(.0012+1.61*sqrt(glottisArea/pi))/glottisArea;
+                linear=.026*rho*c/glottisArea;
+            }
+            node[k].set(S,h,1.,previous,16.*wallScale,13800.*sqrt(wallScale),0.,linear,extra);
+            previous=.5*rho*h/(S*1.e-6);
+        }
+        node[lower].quadratic=.59*rho/sq(glottisArea);
+        node[dorsum].quadratic=.44*rho/sq(node[dorsum].areaMM*1.e-6);
+        node[tip].quadratic=.47*rho/sq(node[tip].areaMM*1.e-6)*(1.-seal);
+        outArea=node[N-1].areaMM;
+    }
+    // Terminal reservoir has a small acoustic compliance in parallel with
+    // the DC resistance. Muscular pressure acts behind it.
+    static constexpr double capacity=.00050/bulk;
+    void prepare(double lungs){
+        double q=capacity/d;
+        res=1./(q+1./trachealR);
+        p0=lungs+terminal*q*res;
+        for(auto &cell:node){
+            cell.reduce(p0,res);
+            p0=cell.p0;res=cell.res;
+        }
+    }
+    void tick(double flow){
+        for(int i=N-1;i>=0;i--)flow=node[i].solve(flow);
+        double p=(capacity/d*terminal-flow)/(capacity/d+1./trachealR);
+        terminal+=inv*(p-terminal);
+        inlet=flow;
+        pastTongue=node[dorsum].q;
+        rearP=node[lower].p;
+        mouth=node[N-1].p;
+    }
+};
+} // namespace sotto

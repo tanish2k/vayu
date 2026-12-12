@@ -186,3 +186,8 @@ PARAM(flexion, 1, 0, 1, 1)
 PARAM(freeSpan, 25, 16, 33, 14)
 PARAM(facing, 1.2558, .44, 2.1, 35)
 PARAM(adhesion, .57, 0, 1, 8)
+// Optional distributed airway. Effective length in mm.
+PARAM(airway, 0, 0, 1, 1)
+PARAM(tractLength, 170, 132, 207, 62)
+PARAM(tonguePlace, .5, 0, 1, 22)
+PARAM(wallMass, 1., .6, 3, 48)

@@ -1,7 +1,10 @@
 #pragma once
 #include "Pipe.h"
+#include "Airway.h"
 namespace sotto {
 struct Tract {
+    Airway air;
+    bool distributed=false;
     // Rear pharynx and oral cavity. Two compliances with lossy airways.
     double rear{},front{},ug{},ut{},inlet{},pastTongue{},rearP{},mouth{};
     double p0{},res{},g{},g0{},r{},r0{},t{},t0{};
@@ -17,6 +20,7 @@ struct Tract {
         kg=.5*rho/sq(throat);kt=.5*rho/sq(constriction);
     }
     void prepare(double lungs){
+        if(distributed){air.prepare(lungs);p0=air.p0;res=air.res;return;}
         g=1/(mg+rg+kg*fabs(inlet));
         g0=(lungs+mg*ug)*g;
         r=h1/(1+h1*g);
@@ -27,6 +31,10 @@ struct Tract {
         p0=(front+h2*t0)/(1+h2*t);
     }
     void tick(double q){
+        if(distributed){
+            air.tick(q);mouth=air.mouth;rearP=air.rearP;inlet=air.inlet;pastTongue=air.pastTongue;
+            return;
+        }
         mouth=p0-res*q;
         pastTongue=t0-t*mouth;
         rearP=r0-r*pastTongue;
