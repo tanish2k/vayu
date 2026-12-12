@@ -4,7 +4,7 @@ import {Forms,arc,curve,braid,full,type Profile} from './forms'
 import {alloy} from './metal'
 import {socket} from './casing'
 import {Piston,steel,valveCenter,holes} from './pistons'
-import {setup,mouth,network,bendX,bendY,shellCenter,end,bellR,slides,lead,tail,profile,bellAt,shank,rearRadius,radiusAtExit} from './bore'
+import {setup,mouth,network,bendX,bendY,shellCenter,end,bellR,slides,lead,tail,profile,shell,bellAt,shank,rearRadius,radiusAtExit} from './bore'
 import type {State} from './state'
 
 const O=V()
@@ -52,9 +52,8 @@ function bell(){
  o.tube(points,inner.map(r=>r+.54),gold,64,false,{from:socket(0)})
  o.tube(points,inner,7,64,true,{from:socket(0)})
  // Separate inside and outside retain the edge profile when seen head-on.
- const outer:Profile=profile.map(([x,r])=>[x,r+.54])
- o.turn(shellCenter,X,outer,6,128)
- o.turn(shellCenter,X,profile.slice().reverse(),7,128)
+ o.turn(shellCenter,X,shell,6,192)
+ o.turn(shellCenter,X,profile.slice().reverse(),7,192)
  o.ring(bellAt(end),X,bellR+.14,1.21,edge,140,16)
  o.ring(bellAt(end-1.12),X,radiusAtExit(end-1.12)+.5,.26,gold,144,9)
  for(const x of [131,369]){

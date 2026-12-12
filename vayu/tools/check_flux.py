@@ -14,9 +14,23 @@ from time import perf_counter
 import numpy as np
 from exterior import Mesh, z0, r0, pi, rho, c
 
+def path(suffix):
+    name=os.environ.get('WALL','')
+    tag=os.environ.get('SCALE','')
+    return Path('build/vayu/flow-field'+('-'+name if name else '')+tag+'.'+suffix)
 def begin(size):
     global field, gradient, last
-    g=field=Mesh(z=z0[3:],r=r0[3:],h=size*.001,R=.11671)
+    name=os.environ.get('WALL','')
+    if name:
+        line=json.loads(Path('build/vayu/turn-'+name+'.json').read_text())
+        x,y=np.array(line).T
+        # Tangents independent of the transient discretization.
+        m=np.arctan(np.gradient(y,x))
+        xo,yo=x-.54*np.sin(m),y+.54*np.cos(m)
+        outer=(np.r_[xo,0.]*.001,np.r_[yo,y[-1]+.54]*.001)
+        g=field=Mesh(z=x*.001,r=y*.001,h=size*.001,R=.11671,outer=outer)
+    else:
+        g=field=Mesh(z=z0[3:],r=r0[3:],h=size*.001,R=.11671)
     t=g.t[np.max(g.t,axis=1)<g.dome[0]]
     r=g.xy[t,1]
     z=g.xy[t,0]
@@ -72,7 +86,11 @@ def match(f):
     a=.5*(p+z*vol)
     axis=np.flatnonzero(field.xy[:,1]==0.)
     probes=[axis[abs(field.xy[axis,0]-x).argmin()] for x in np.linspace(z0[3],0,12)]
-    return np.r_[start[::-1],1.,u,unit,pressures[::-1],wave.pressure[probes]]/a
+    axial=wave.pressure[probes]
+    if os.environ.get('CENTER'):
+        q=axis[np.argsort(field.xy[axis,0])]
+        axial=np.interp(np.linspace(z0[3],0,12),field.xy[q,0],wave.pressure[q])
+    return np.r_[start[::-1],1.,u,unit,pressures[::-1],axial]/a
 
 def run(size=.9):
     start=perf_counter()
@@ -80,13 +98,17 @@ def run(size=.9):
     kernel=Path('engine/native/ConcertFlow.inc').read_text().splitlines()[1:]
     taps=np.array([float(k[:-1]) for k in ''.join(kernel).split(',') if k],dtype='float32').reshape(20,-1)[4:]
     extra=np.array([float(k[:-1]) for k in ''.join(kernel).split(',') if k],dtype='float32').reshape(20,-1)[:4]
-    path=Path('lib/Concert.inc').read_text().splitlines()[2:]
-    pressure=np.array([float(k[:-1]) for k in ''.join(path).split(',') if k],dtype='float32')[640:].reshape(-1,448)
+    lines=Path('lib/Concert.inc').read_text().splitlines()[2:]
+    pressure=np.array([float(k[:-1]) for k in ''.join(lines).split(',') if k],dtype='float32')[640:].reshape(-1,448)
+    name=os.environ.get('WALL','')
+    if name:
+        a=np.fromfile('build/vayu/turn-'+name+'.dat',dtype='<f4')[640:].reshape(-1,448)
+        pressure=a[:43];extra=a[43:47];taps=a[47:63]
     data=np.fft.rfft(np.r_[taps,extra,pressure[29:41]],n=96000,axis=-1)[:,freq.astype(int)].T
     if os.environ.get('CACHED'):
-        reference=np.load('build/vayu/flow-field.npz')['harmonic']
+        reference=np.load(path('npz'))['harmonic']
     else:
-        with ProcessPoolExecutor(4,initializer=begin,initargs=(size,)) as pool:
+        with ProcessPoolExecutor(int(os.environ.get('PARALLEL',4)),initializer=begin,initargs=(size,)) as pool:
             reference=np.array(list(pool.map(match,freq,chunksize=2)))
     def metrics(keep,region):
        q,r=data[keep,region],reference[keep,region]
@@ -108,9 +130,9 @@ def run(size=.9):
           error=np.linalg.norm(data[mask]-reference[mask],axis=0)/np.linalg.norm(reference[mask],axis=0)
           print('by disk',np.round(error*100,3))
     print('seconds',round(perf_counter()-start,2))
-    np.savez('build/vayu/flow-field.npz',f=freq,observed=data,harmonic=reference)
-    Path('build/vayu/flow-field.json').write_text(json.dumps(results,indent=2)+'\n')
+    np.savez(path('npz'),f=freq,observed=data,harmonic=reference)
+    path('json').write_text(json.dumps(results,indent=2)+'\n')
     for m in list(results.values())[:3]:
         assert m['flow']['error']<.006
         assert m['pressure']['error']<.015
-if __name__=='__main__':run()
+if __name__=='__main__':run(float(os.environ.get('HARMONIC','.9')))

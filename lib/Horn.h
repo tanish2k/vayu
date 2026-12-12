@@ -85,7 +85,11 @@ struct Horn {
 #endif
     void set(const Body &b){
         exterior=b.exterior;lined=b.lining&&exterior;
+#ifdef SOTTO_TURNED
+        if(exterior)bell.reference(b.profile+5,fresh);
+#else
         if(exterior)bell.reference(b.profile[5],fresh);
+#endif
 #ifdef SOTTO_DRILLED
         for(int j=0;j<2;j++)links[j].set(j,b.radius,b.loss);
 #endif

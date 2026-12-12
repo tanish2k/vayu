@@ -1,4 +1,5 @@
 import {body} from '../concert'
+import {studio} from '../bell/shapes'
 import {dx,lined} from '../geometry'
 import type {Pose} from '../sound'
 
@@ -16,5 +17,5 @@ export function pull(p:Pose,amount:number):Pose{
 // Static seating for this instrument only. vayu/tools/tuning.mjs and
 // seat.py measure slide sensitivity at fixed respiratory and lip commands.
 export const brass:Pose={
-  ...body,...pull(body,.3),loop1:body.loop1-1.2,loop2:body.loop2-1.5,loop3:body.loop3-.45
+  ...body,...studio,...pull(body,.3),loop1:body.loop1-1.2,loop2:body.loop2-1.5,loop3:body.loop3-.45
 }

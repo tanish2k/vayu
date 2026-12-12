@@ -40,7 +40,7 @@ def grid(x1,x2,R,h):
     return np.stack([Z.ravel(),r.ravel()],axis=-1)
 
 class Mesh:
-    def __init__(self,z=z0,r=r0,h=.0025,R=.145,wall_mm=.54):
+    def __init__(self,z=z0,r=r0,h=.0025,R=.145,wall_mm=.54,outer=None):
         assert z[-1]==0. and z[0]<-R and np.all(np.diff(z)>0)
         self.z=z;self.r=r;self.h=h; self.R=R
         pts=[];tri=[]
@@ -72,8 +72,10 @@ class Mesh:
             return (x<0)&(x>z[0])&(y>0)&(y<np.interp(x,z,r))
         fill(np.r_[rim,inlet,bore,axis],interior,grid(z[0],0.,a,h))
 
-        ro=r+wall_mm*mm
-        tail=brentq(lambda x:x*x+np.interp(x,z,ro)**2-R*R,-R,-.1*R)
+        # Optional second meridian for a wall with normal thickness.
+        zo,ro=(z,r+wall_mm*mm) if outer is None else outer
+        assert zo[-1]==0. and zo[0]<-R and np.all(np.diff(zo)>0)
+        tail=brentq(lambda x:x*x+np.interp(x,zo,ro)**2-R*R,-R,-.1*R)
         last=np.arccos(tail/R)
         half=int(np.ceil(R*pi/(2*h)))
         self.angles=np.r_[np.linspace(0,pi/2,half+1),np.linspace(pi/2,last,half+1)[1:]]
@@ -81,11 +83,11 @@ class Mesh:
         shell=R*np.stack([np.cos(theta),np.sin(theta)],-1)
         shell[half]=[0,R]
         dome=push(shell)
-        outside=push(wall(z,ro,h,tail,0)[1:])
+        outside=push(wall(zo,ro,h,tail,0)[1:])
         ahead=push(line((0.,0.),(R,0.),h)[1:-1])
         divider=push(line((0.,ro[-1]),(0.,R),h)[1:-1])
         def rear(x,y):
-            return (x<0)&(x*x+y*y<R*R)&(y>np.interp(x,z,ro))
+            return (x<0)&(x*x+y*y<R*R)&(y>np.interp(x,zo,ro))
         def front(x,y):
             return (x>0)&(x*x+y*y<R*R)&(y>0)
         fill(np.r_[dome[half:],outside,divider],rear,grid(-R,0.,R,h))

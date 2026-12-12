@@ -2,6 +2,7 @@
 // read-only observations. No renderer or wall clock enters this module.
 #ifndef COMPARE_STRAIGHT
 #define SOTTO_RETURN_LEAD
+#define SOTTO_TURNED
 #ifndef COMPARE_LUMPED
 #define SOTTO_DRILLED
 #endif

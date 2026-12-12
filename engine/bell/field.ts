@@ -1,4 +1,5 @@
 import {triangulate,nominal,mm,step} from './mesh.ts'
+import type {Meridian} from './meridian.ts'
 export interface FieldEngine {
  memory:WebAssembly.Memory
  sensors():number
@@ -8,8 +9,8 @@ export interface FieldEngine {
  info():number
  solve(...args:number[]):number
 }
-export function field(engine:FieldEngine,profile=nominal,size=2.5,ticks=640,L=0,minimum=1){
- const grid=triangulate(profile,size*mm)
+export function field(engine:FieldEngine,profile=nominal,size=2.5,ticks=640,L=0,minimum=1,turn?:Meridian){
+ const grid=triangulate(profile,size*mm,0,.54*mm,turn)
  const {R,points,tri,inlet,rim,dome}=grid
  if(!L)L=Math.min(78,Math.ceil(7+R*2*Math.PI*14500/346.2))
  const buffer=engine.memory.buffer

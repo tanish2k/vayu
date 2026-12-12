@@ -21,6 +21,9 @@ struct Bell {
         #include "ConcertFlow.inc"
 #endif
     };
+#ifdef SOTTO_TURNED
+    #include "Spun.inc"
+#endif
     // Mirror the ring to give the dot products a contiguous recent history.
     alignas(16) float input[2048]{};
     int head=0;
@@ -35,6 +38,19 @@ struct Bell {
     // Custom profiles use a new field from the worker. While it is being
     // solved, retain the most recently installed load.
     const float *preset=standard;
+#ifdef SOTTO_TURNED
+    void reference(const double *r,bool fresh){
+        if(!custom()){
+           bool match=true;
+           for(int i=0;i<7;i++)match=match&&fabs(r[i]-turned[i])<1.e-9;
+           if(match)preset=spun;
+           else preset=fabs(r[0]-.0075)<1.e-9?concert:standard;
+           install(preset);
+           if(fresh)portion=1.;
+        }
+    }
+    bool custom() const {return now!=standard&&now!=concert&&now!=spun;}
+#else
     void reference(double b5,bool fresh){
         if(fabs(b5-.0075)<1e-9)preset=concert;
         else if(fabs(b5-.00724)<1e-9)preset=standard;
@@ -42,6 +58,7 @@ struct Bell {
         install(preset);
         if(fresh)portion=1.;
     }
+#endif
     void look(double cosine){
         sight=acos(limit(cosine,-1.,1.))*(views-1)/pi;
     }

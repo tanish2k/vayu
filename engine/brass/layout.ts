@@ -2,6 +2,8 @@
 // No display library, DOM or Web Audio dependencies.
 import type {Pose} from '../sound'
 import {dx,cupSurface,pipeSurface,lined} from '../geometry'
+import {defaultWall} from '../bell/shapes'
+import type {Meridian} from '../bell/meridian'
 import ports from './ports.json'
 
 export type Point=[number,number,number]
@@ -66,8 +68,9 @@ export function slideRun(c:Point,d:Point,i:number,L:number){
  const u=turn(a.at(-1)!,b.at(-1)!,sign,0,L-length(a)-length(b))
  return {...u,line:[...a,...u.line.slice(1,-1),...b.reverse()],offset:a.length-1}
 }
-export function foldedTrumpet(p:Pose){
- const cup=cupSurface(p),shape=pipeSurface(p)
+export function foldedTrumpet(p:Pose,wall:Meridian|undefined=defaultWall(p)){
+ const cup=cupSurface(p),front=pipeSurface(p)
+ const shape=wall?[...front.slice(0,-6),...wall.map(([x,r])=>({x:p.length+x,r}))]:front
  const depth=cup.at(-1)!.x
  const total=p.length+depth
  const rim:Point=[0,0,0],bell:Point=[546,17,-40]
@@ -99,5 +102,5 @@ export function foldedTrumpet(p:Pose){
     line.push(...rear.line.slice(1))
     return line
  }
- return {rim,cup,shape,radius:p.radius,depth,total,bell,order,routes,main,rear,block,before,post,entrance,size,path}
+ return {rim,cup,shape,wall,radius:p.radius,depth,total,bell,order,routes,main,rear,block,before,post,entrance,size,path}
 }
