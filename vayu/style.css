@@ -423,3 +423,12 @@ footer{bottom:0;align-items:flex-end;padding:0 var(--right) calc(var(--lower) + 
 #probe[data-position=west]{left:var(--left);right:auto;transform:none}
 #probe[data-position=north]{top:calc(var(--upper) + max(83px,12vh));bottom:auto}
 #probe[data-position=east-top]{top:calc(var(--upper) + max(58px,8vh));bottom:auto}
+
+#meridian{border-top:1px solid #fff2df26;margin-top:.84em;padding-top:.54em}
+#meridian label{display:grid;align-items:center;grid-template-columns:5em minmax(4em,1fr) 6em;gap:.74em;color:var(--pale);font-size:.94em}
+#meridian span{font:.97em Plex,monospace;text-align:right;color:var(--milk)}
+#meridian input{width:100%}
+@media(max-height:490px){
+ #meridian{margin-top:.35em;padding-top:.26em}
+ #meridian .bar{height:1.47em}
+}

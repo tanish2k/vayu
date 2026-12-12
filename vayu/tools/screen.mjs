@@ -99,13 +99,22 @@ await visit(async(p)=>{
    await wait(461);await k.press('t')
    await wait(382);await k.up('k')
    await wait(833);await stamp('pressure')
-   for(const part of ['lip','lungs','valve2']){
+   for(const part of ['lip','bell','lungs','valve2']){
        await p.selectOption('#object',part)
        await wait(1230)
        await stamp(part);await shot(name+'-'+part)
        if(part==='lip'){
           await k.down('Space');await wait(117);await k.up('Space')
           await wait(640)
+       }
+       if(part==='bell'){
+          await wait(410)
+          await k.down('l');await wait(581);await k.up('l')
+          await wait(871)
+          await click('cross')
+          await wait(492)
+          await click('cross')
+          await wait(406)
        }
        if(part==='lungs'){
           await k.up('a');await wait(449)

@@ -18,6 +18,7 @@ export class Director{
   section=true
   nose=0
   larynx=0
+  meridian=0
   opening=0
   get oral(){return this.studying&&!!this.part&&oralParts.includes(this.part)}
   speed=1
@@ -113,7 +114,21 @@ export class Director{
          this.part==='diaphragm'?1:this.part==='lungs'?.46:this.part==='trunk'?.29:0,this.larynx)
     if(this.studying)w.column.update(s,0,+this.flow,this.flow)
     const k=this.part
-    const b=k?inspect(w,k,this.mark):e.view
+    const slice=this.studying&&this.flow&&k==='bell'&&this.section
+    this.meridian=mix(this.meridian,+slice,this.reduced?1:soft(dt,11))
+    if(this.meridian>.998)this.meridian=1
+    if(this.meridian<.001)this.meridian=0
+    w.column.radiation.slice(this.meridian,s.slow)
+    w.horn.flare.uniforms.section.value=this.meridian
+    let b=k?inspect(w,k,this.mark):e.view
+    if(this.meridian>0&&k==='bell'){
+       const ratio=w.view.aspect
+       const tall=range(ratio,1.37,.70)
+       const h=Math.max(280+25*range(w.width,1258,860),370/ratio)
+       const ref=526+43*range(w.width,1240,862)
+       const target=w.player.horn.at(V(mix(ref,473,tall),-3-h*.092*tall,-40))
+       b=between(b,{target,height:h,yaw:14,angle:6,fov:20},this.meridian)
+    }
     if(this.custom){
        const v=this.reduced?1:soft(dt,25)
        this.yaw=mix(this.yaw,this.dragX,v)

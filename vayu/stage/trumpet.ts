@@ -18,12 +18,12 @@ function brace(o:Forms,a:Vector3,b:Vector3,r=1.73){
  const axis=diff(b,a).normalize(),len=a.distanceTo(b)
  o.turn(a,axis,[[0,4.82],[1.1,4.95],[1.6,4.71],[2.4,3.97],[3,2.9],[3.26,2.38],[3.7,2.57],[4.08,2.57],[4.51,2],[6,r],[len-6,r],[len-4.51,2],[len-4.08,2.57],[len-3.7,2.57],[len-3.26,2.38],[len-3,2.9],[len-2.4,3.97],[len-1.6,4.71],[len-1.1,4.95],[len,4.82]],edge,24)
 }
-function slab(form:Forms,profile:Profile){
+function slab(form:Forms,profile:Profile,center=O){
    const p=profile.map(([x,y])=>new Vector2(x,y))
    const triangles=ShapeUtils.triangulateShape(p,[])
    for(const sign of [1,-1]){
       const base=form.count
-      for(const {x,y} of p)form.vertex(V(x,y*sign,.0005),Z,10,x,y,y)
+      for(const {x,y} of p)form.vertex(V(x,y*sign,.0005).add(center),Z,10,x,y,y)
       for(const [a,b,c] of triangles){
          if(sign===1)form.I.push(base+a,base+b,base+c)
          else form.I.push(base+a,base+c,base+b)
@@ -51,11 +51,16 @@ function bell(){
  inner.splice(1,0,inner[0]);points.splice(1,0,tail[0].clone().addScaledVector(X,-12))
  o.tube(points,inner.map(r=>r+.54),gold,64,false,{from:socket(0)})
  o.tube(points,inner,7,64,true,{from:socket(0)})
+ // A second pair of faces closes a longitudinal cut through the bell.
+ slab(o,[...profile.slice().reverse(),...shell],shellCenter)
+ for(const [x,y,r] of [[end,bellR+.14,1.17],[end-1.12,radiusAtExit(end-1.12)+.5,.26]]){
+    slab(o,Array.from({length:36},(_,i)=>[x+r*Math.sin(i*Math.PI/18),y+r*Math.cos(i*Math.PI/18)]),shellCenter)
+ }
  // Separate inside and outside retain the edge profile when seen head-on.
  o.turn(shellCenter,X,shell,6,192)
  o.turn(shellCenter,X,profile.slice().reverse(),7,192)
- o.ring(bellAt(end),X,bellR+.14,1.21,edge,140,16)
- o.ring(bellAt(end-1.12),X,radiusAtExit(end-1.12)+.5,.26,gold,144,9)
+ o.ring(bellAt(end),X,bellR+.14,1.17,8,192,32)
+ o.ring(bellAt(end-1.12),X,radiusAtExit(end-1.12)+.5,.26,gold,180,12)
  for(const x of [131,369]){
    const r=radiusAtExit(x)
    brace(o,bellAt(x).add(V(0,-.32*r,.87*r)),V(x,2,-5.84))
@@ -187,6 +192,7 @@ export class Trumpet{
  root=new Group()
  metal=alloy()
  brassSection=alloy()
+ flare=alloy(false,network.wall,bellAt(end))
  valves:Piston[]
  sections:Mesh[]=[]
  buttons=[0,1,2].map(i=>valveCenter(i).addScaledVector(Y,42.5))
@@ -195,7 +201,8 @@ export class Trumpet{
    const part=(s:Forms,n:string)=>this.sections.push(s.mesh(this.metal,n,this.root))
    part(cup(),'mouthpiece');part(pipe(),'leadpipe');part(tuning(),'tuning')
    this.sections[0].material=this.sections[1].material=this.brassSection
-   part(waterKey(),'key');part(bell(),'bell')
+   part(waterKey(),'key')
+   this.sections.push(bell().mesh(this.flare,'bell',this.root))
    this.valves=spools.map((g,i)=>{
      part(slide(i),'slide'+(i+1))
      return new Piston(i,this.root,this.metal,g)

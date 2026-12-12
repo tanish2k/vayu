@@ -1,5 +1,8 @@
-import {ShaderMaterial,FrontSide,DoubleSide} from 'three'
+import {ShaderMaterial,FrontSide,Vector3} from 'three'
 import lighting from './reflections.glsl'
+import house from './house.glsl'
+import brass from './brass.glsl'
+import type {Meridian} from '../../engine/bell/meridian'
 
 const vertexShader=`
 attribute vec4 coat;
@@ -13,15 +16,21 @@ void main(){
   gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
 }`
 
-const fragmentShader=lighting+`
+const fragmentShader=lighting+house+brass+`
 varying vec3 P,N,local;
 varying vec4 info;
-uniform float openShell,section;
+uniform float openShell;
+#ifndef FLARED
+uniform float section;
+#endif
 uniform int shell;
 void main(){
   float kind=info.x;
   if(kind>9.5){
-     if(section<.998||local.x>120.)discard;
+     if(section<.998)discard;
+#ifndef FLARED
+     if(local.x>120.)discard;
+#endif
      float line=sin(local.x*53.+local.y*.7)*.5+.5;
      float grind=sin(local.x*11.81+local.y*.72)*.5+.5;
      float light=.36+.086*line+.105*grind;
@@ -30,7 +39,11 @@ void main(){
      gl_FragColor=vec4(gold*(.48+2.18*sq(cos(.26*local.x+local.y*.085)))*light*dotgrain,1.);
      return;
   }
+#ifdef FLARED
+  if(section>0.&&local.z-shoulder.z>max(.0001,64.*(1.-section))&&(kind>5.5||local.x>130.))discard;
+#else
   if(section>0.&&local.x<120.&&local.z>max(.0001,12.4*(1.-section))&&abs(local.y)<14.)discard;
+#endif
   vec3 n=normalize(N);
   vec3 v=normalize(cameraPosition-P);
   if(!gl_FrontFacing)n=-n;
@@ -58,7 +71,8 @@ void main(){
   vec3 r=reflect(-v,n);
   float footprint=min(1.2,.52*max(length(dFdx(r)),length(dFdy(r))));
   vec3 env=studio(P,r,roughness+min(.21,footprint));
-  env*=.64/(1.+footprint*.44);
+  env*=.54/(1.+footprint*.44);
+  env+=hallAt(P,r,.008+.32*footprint)*1.53;
   // Narrow apertures on the lacquer. Integrate over the projected
   // footprint so highlights on the leadpipe survive camera motion.
   float streak=boxLight(r,vec3(.15,.88,.92)-.000288*P,vec2(1.5,.074),-.065,.02+.6*footprint);
@@ -76,6 +90,30 @@ void main(){
   col+=gold*(.032+.155*edge)*warm;
   col+=sun*f*glare(r,vec3(.62,.88,-.42)-P*.00021,.00055)*23.;
   col+=warm*f*glare(r,vec3(-.6,.6,.61),.00045)*6.;
+#ifdef FLARED
+  if(tone>.5){
+     float tip=sat(.5+.5*dot(n,normalize(vec3(.5,1.,.24))));
+     float band=sat(.42+.38*sin(.173*local.y+2.*sin(.08*local.z))+.43*tip);
+     col+=vec3(.63,.206,.043)*(.22+tip*.21+band*.22);
+     col+=vec3(1.,.527,.209)*edge*(.92+.98*band);
+     col+=warm*(.12+.52*band)*glare(r,vec3(.64,.72,-.35),.075);
+  }else if(bell>.5 || inner>.5 && local.x-shoulder.x>=rail[0].x){
+     float grain=sin(info.z*18.56+1.75*sin(info.y*78.93));
+     float machine=(.64*grain+sin(info.z*12.83))*(1.-smoothstep(.017,.48,fwidth(info.z)));
+     vec3 color=vec3(1.,.799,.598);
+     vec3 fres=metalF(nv);
+     float matte=.016+.007*machine;
+     vec3 sky=inner>.5?interior(local,r,min(.24,footprint*.48)+matte)
+                        :reflectionRoom(P,r,min(.21,footprint*.48)+matte);
+     col=sky*fres*color*(.64+.022*machine);
+     col+=vec3(1.,.407,.101)*edge*(.201+.23*sat(.55+n.y));
+     col+=candle*(.017+.017*sat(.5+.5*n.y));
+     if(inner>.5){
+        float fadeIn=smoothstep(rail[0].x,rail[0].x+46.,local.x-shoulder.x);
+        col=mix(col,mix(vec3(.008,.004,.002),col*.37+.014*candle,fadeIn),section);
+     }
+  }else
+#endif
   if(inner>.5){
      float d=clamp((local.x-439.)/98.,0.,1.);
      float a=atan(r.z,r.y);
@@ -103,6 +141,15 @@ void main(){
   gl_FragColor=vec4(col,alpha);
   #include <colorspace_fragment>
 }`
-export function alloy(shell=false){
- return new ShaderMaterial({vertexShader,fragmentShader,uniforms:{section:{value:0},openShell:{value:0},shell:{value:shell?1:0}},transparent:shell,depthWrite:!shell,side:FrontSide})
+function apertureKnots(w:Meridian){
+ const n=w.length-1
+ return Array.from({length:33},(_,i)=>{
+    const k=Math.round(n*(1-(1-i/32)**1.43))
+    const [x,r]=w[k],p=w[Math.max(0,k-1)],q=w[Math.min(n,k+1)]
+    return new Vector3(x,r,(q[1]-p[1])/(q[0]-p[0]))
+ })
+}
+export function alloy(shell=false,wall?:Meridian,at?:Vector3){
+ const extra:Record<string,{value:unknown}>=wall?{rail:{value:apertureKnots(wall)},shoulder:{value:at}}:{}
+ return new ShaderMaterial({vertexShader,fragmentShader,defines:wall?{FLARED:1}:{},uniforms:{...extra,house:{value:null},centre:{value:new Vector3()},section:{value:0},openShell:{value:0},shell:{value:shell?1:0}},transparent:shell,depthWrite:!shell,side:FrontSide})
 }

@@ -2,6 +2,7 @@ import {Group,ShaderMaterial,Vector3,FrontSide,Float32BufferAttribute} from 'thr
 import {Forms,braid} from './forms'
 import {lead,exit,rearRadius,radiusAtCup,radiusAtLead,mouth,length,network} from './bore'
 import {cupStation} from '../../engine/brass/field'
+import {Radiance} from './radiance'
 import {Channels} from './channels'
 import {holes,valveCenter} from './pistons'
 import {socket} from './casing'
@@ -64,7 +65,7 @@ void main(){
   gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
 }`
 const frag=flowShader+`
-uniform float strength,preview,probe;
+uniform float strength,preview,probe,flared;
 varying vec3 P,N;
 varying vec4 pass,data,path;
 void main(){
@@ -105,8 +106,14 @@ void main(){
   // only when inspecting. Leave the physical contact itself dark.
   float trapped=probe*(1.-gate)*smoothstep(.001,.18,magnitude+power)*path.w;
   if(pass.x>2.5)col=mix(col,vec3(.004,.13,.26)*(.34+center),trapped);
+  if(pass.x>.5&&pass.x<1.5){
+     float fineLine=pow(facing,92.);
+     float matchVolume=smoothstep(6.7,9.2,radius);
+     col+=vec3(0.,.211,.245)*fineLine*matchVolume;
+  }
   float activeGate=pass.x>2.5?gate+.54*trapped:gate;
   float alpha=activeGate*sat(spread)*sat(strength*.92);
+  if(pass.x>.5&&pass.x<1.5)alpha*=1.-flared*smoothstep(109.3,115.1,path.w);
   if(pass.x<.5)alpha*=mix(1.,smoothstep(3.5,9.2,x),preview);
   gl_FragColor=vec4(col,alpha);
 }`
@@ -130,6 +137,7 @@ export class Column{
  root=new Group()
  mat:ShaderMaterial
  channels:Channels
+ radiation!:Radiance
  constructor(air:AirField){
    const o=new Forms(),coords:number[]=[]
    function pipe(line:Vector3[],radius:number[]|number,kind:number,k:number){
@@ -188,7 +196,7 @@ export class Column{
       if(k>0)pipe([h[1],holes[k-1][0]],4.18,2,k)
    }
    pipe(exit,rearRadius.map(r=>r*mix(.735,.81,range(r,12,61.5))),1,0)
-   this.mat=new ShaderMaterial({uniforms:{...air.uniforms,strength:{value:0},preview:{value:0},slide:{value:0},probe:{value:0},cupEnd:{value:network.depth}},
+   this.mat=new ShaderMaterial({uniforms:{...air.uniforms,flared:{value:0},strength:{value:0},preview:{value:0},slide:{value:0},probe:{value:0},cupEnd:{value:network.depth}},
      vertexShader:vert,fragmentShader:frag,depthTest:false,depthWrite:false,transparent:true,side:FrontSide})
    const stream=o.mesh(this.mat,'column',this.root)
    stream.geometry.setAttribute('run',new Float32BufferAttribute(coords,4))
@@ -204,5 +212,7 @@ export class Column{
    this.mat.uniforms.probe.value=+trace
    this.mat.uniforms.strength.value=light
    this.mat.uniforms.slide.value=s.slide
+   this.mat.uniforms.flared.value=+(s.radiator===1)
+   this.radiation?.light(light,trace,s.slow)
  }
 }

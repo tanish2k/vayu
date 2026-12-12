@@ -1,4 +1,4 @@
-uniform sampler2D src,depths,reduced,scattered;
+uniform sampler2D src,depths,reduced;
 uniform float targetZ,pupil;
 uniform vec2 limits,px;
 varying vec2 uvp;
@@ -27,9 +27,5 @@ void main(){
      }
      base=mix(base,col/13.,smoothstep(.36,1.42,r));
    }
-   vec3 mist=texture2D(scattered,uv).rgb*.44;
-   vec2 t=px*1.77;
-   mist+=.14*(texture2D(scattered,uv+t).rgb+texture2D(scattered,uv-t).rgb+texture2D(scattered,uv+vec2(t.x,-t.y)).rgb+texture2D(scattered,uv+vec2(-t.x,t.y)).rgb);
-   gl_FragColor=vec4(base+mist,1.);
-   gl_FragDepth=d;
+   gl_FragColor=vec4(base,1.);
 }

@@ -1,10 +1,13 @@
 import {WebGLRenderer,PerspectiveCamera,Scene,Group,ShaderMaterial,Vector3,Vector2,Mesh,Raycaster,Vector4} from 'three'
 import {Cutaway} from './cutaway'
+import {Radiance} from './radiance'
+import {RadiationMap} from '../../engine/bell/map'
 import {Column} from './column'
 import {glass} from './glass'
 import {Lens} from './optics'
 import {maps} from './pattern'
 import {salon} from './salon'
+import {House} from './house'
 import {Room} from './room'
 import {Mouth} from './oral'
 import {Throat} from './throat'
@@ -65,6 +68,7 @@ export class World{
  throat=new Throat(this.air)
  bench!:Group
  room!:Room
+ house=new House()
  horn!:Trumpet
  cutaway!:Cutaway
  player!:Player
@@ -79,7 +83,9 @@ export class World{
    this.coat=glass(this.lens)
  }
  async setup(){
-   const [model,stock,machined]=await Promise.all([figure(this.coat),maps(),steel()])
+   const [model,stock,machined,field]=await Promise.all([figure(this.coat),maps(),steel(),RadiationMap.open()])
+   this.column.radiation=new Radiance(field)
+   this.column.root.add(this.column.radiation.mesh)
    this.player=model
    this.horn=new Trumpet(machined)
    this.cutaway=new Cutaway(this.lens,machined)
@@ -95,10 +101,12 @@ export class World{
    // draw. Warm every inspection material on an offscreen pixel.
    // Keep geometry that needs acoustic data unconnected until live.
    const {renderer:r}=this
+   this.house.render(r,this.lens.room,this.scene,this.coat)
    this.pose(0,1,true,1,1,1,1,1)
    this.aim(entry(introLength,16/9).view)
    this.oral.jet.mesh.visible=true
    this.column.root.visible=true
+   this.column.radiation.mesh.visible=true
    for(const v of this.throat.sinuses){
       v.root.visible=true
       v.sac.frustumCulled=false
@@ -131,6 +139,7 @@ export class World{
    throat.root.visible=shown
    player.horn.place(horn.root)
    horn.update(s,cut,section)
+   this.column.radiation.update(s,dt)
    this.column.update(s,cut)
    this.column.mat.uniforms.preview.value=section
    const u=this.coat.uniforms

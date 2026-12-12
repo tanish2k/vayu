@@ -1,3 +1,4 @@
+import {MeridianControl,meridianControls} from './meridian'
 import {BoreTrace,type Selector,type Station} from '../../engine/brass/trace'
 import {type Reading} from '../../engine/brass/field'
 import {AirwayTrace,bronchialStation,type Region} from '../../engine/airway'
@@ -16,7 +17,7 @@ const choices=[
     ['direct'+i,'Valve '+(i+1)+' · direct'],['loop'+i,'Valve '+(i+1)+' · slide'],
     ...(i>0?[['link'+i,'Link '+(i+1)+' → '+i]]:[])
  ]),
- ['rear','Return & bell'],['bronchi','Bronchi'],['air','Trachea to lips'],['left','Left nostril'],['right','Right nostril'],...boundaries
+ ['rear','Return & bell'],['radiation','Bell field'],['bronchi','Bronchi'],['air','Trachea to lips'],['left','Left nostril'],['right','Right nostril'],...boundaries
 ]
 const playerSide=(name:string)=>['bronchi','air','left','right'].includes(name)
 const ductPoint=(d:Duct,u:number)=>{
@@ -39,7 +40,7 @@ function place(k?:Part):[string,number]{
       case 'mouthpiece':return ['cup',.46]
       case 'leadpipe':return ['lead',.174]
       case 'tuning':case 'key':return ['lead',.711]
-      case 'bell':return ['rear',.876]
+      case 'bell':return ['radiation',.754]
       case 'tongue':return ['tip',0]
       case 'teeth':return ['air',.99]
       case 'vent':return ['corner',0]
@@ -80,6 +81,7 @@ const content=`
        <div><span id="netName"></span><strong id="net"></strong></div>
        <div><span id="rateName"></span><strong id="flowAmp"></strong></div>
      </div>
+     ${meridianControls}
      <div id="place"></div>
    </div>`
 
@@ -87,6 +89,7 @@ export class Trace{
    path=new BoreTrace(network)
    tissue=new AirwayTrace()
    history:PointHistory
+   meridian:MeridianControl
    channel:HTMLSelectElement
    thumb:HTMLInputElement
    card:HTMLElement
@@ -104,6 +107,7 @@ export class Trace{
    constructor(public d:Director,public a:Engine){
       this.history=new PointHistory(d,a)
       el('inspectUI').insertAdjacentHTML('beforeend','<div id="trace" hidden>'+content+'</div>')
+      this.meridian=new MeridianControl(d,()=>this.checking=0,x=>{this.moving=x})
       this.holder=el('trace')
       this.card=el('probe')
       this.channel=el<HTMLSelectElement>('channel')
@@ -115,7 +119,8 @@ export class Trace{
          this.channel.blur()
          const name=this.channel.value
          const {d}=this
-         if(name.startsWith('sinus'))d.focus(+name.slice(-1)%2?'sphenoid':'maxilla')
+         if(name==='radiation')d.focus('bell')
+         else if(name.startsWith('sinus'))d.focus(+name.slice(-1)%2?'sphenoid':'maxilla')
          else if(name==='left'||name==='right')d.focus('nose')
          else if(name==='velum')d.focus('palate')
          else if(name==='corner')d.focus('vent')
@@ -125,7 +130,7 @@ export class Trace{
          else if(name==='air')d.focus('throat')
          else if(name==='bronchi')d.focus('lungs')
          else if(d.detached&&name==='auto')d.reset()
-         else if(d.detached&&this.player&&name!=='auto')d.reset()
+         else if(d.detached&&(this.player||this.meridian.enabled)&&name!=='auto')d.reset()
          this.last=d.part
          this.choose(name,.5)
       }
@@ -134,6 +139,7 @@ export class Trace{
       this.name=route;this.u=u
       if(this.card)this.card.dataset.position=''
       this.history.select(route)
+      this.meridian.select(route==='radiation')
       this.player=this.history.active||playerSide(route)
       this.nose=route==='right'?71:route==='left'?59:0
       this.start=+route.slice(-1)||0
@@ -146,6 +152,7 @@ export class Trace{
    private point(u:number){
       const w=this.d.w
       if(this.history.active)return this.history.point()
+      if(this.meridian.enabled)return this.meridian.point()
       if(!this.player){
          const q=this.path.at(u*this.span)
          return w.player.horn.at(vec(this.path.point(w.state,q)))
@@ -163,6 +170,7 @@ export class Trace{
    seek(x:number,y:number){
       if(this.holder.hidden||this.moving||this.history.active)return false
       const w=this.d.w
+      if(this.meridian.enabled)return this.meridian.seek(x,y)
       let dist=17,at=0
       const n=this.player?88:276
       let p=w.pixels(this.point(0))
@@ -231,7 +239,7 @@ export class Trace{
      if(this.holder.hidden)return
      if(this.last!==this.d.part)this.select()
      const s=this.a.state
-     this.span=this.history.active?0:this.player?this.tissue.follow(s,this.name as Region).span:
+     this.span=this.history.active||this.meridian.enabled?0:this.player?this.tissue.follow(s,this.name as Region).span:
                               this.path.follow(s,this.selector,this.start).extent
      this.mark()
      const now=performance.now()
@@ -239,6 +247,7 @@ export class Trace{
      const slow=s.slow
      const stats=!slow&&!!s.meters
      this.checking=now+(slow?13:51)
+     if(this.meridian.enabled){this.meridian.paint();return}
      if(this.history.active){this.history.paint();return}
      const instant=this.read(this.u)
      const n=196,p=new Float32Array(n+1)

@@ -1,3 +1,4 @@
+import house from './house.glsl'
 import stress from './stress.glsl'
 import {ShaderMaterial,BackSide,FrontSide,Vector3} from 'three'
 import type {Lens} from './optics'
@@ -16,7 +17,7 @@ void main(){
   gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
 }`
 
-const body=lighting+stress+`
+const body=lighting+house+stress+`
 varying vec3 P,N,bone,parts;
 uniform mat4 projectionMatrix;
 uniform sampler2D plate,depths,reverse;
@@ -73,6 +74,7 @@ void main(){
   float lip=1.-smoothstep(9.,28.,length(bone-vec3(0.,739.5,157.)));
   float foot=min(.18,.44*max(length(dFdx(R)),length(dFdy(R))));
   vec3 env=studio(P,R,.016+foot+.018*face);
+  env+=hallAt(P,R,.011+.6*foot)*1.8;
   vec3 f=fresnel(vec3(.048),nv);
   float cosKey=sat(dot(n,normalize(vec3(.8,1.,-.37))));
   float back=sat(dot(n,normalize(vec3(-1.,.53,-.23))));
@@ -217,7 +219,7 @@ void main(){
 }`
 export function glass(lens:Lens){
  return new ShaderMaterial({vertexShader,fragmentShader:body,side:FrontSide,
-   uniforms:{
+   uniforms:{house:{value:null},centre:{value:new Vector3()},
     reverse:{value:lens.exit.texture},plate:{value:lens.base.texture},depths:{value:lens.base.depthTexture},size:{value:lens.size},
     section:{value:0},nasal:{value:0},larynx:{value:0},folds:{value:V()},pressure:{value:0},breath:{value:.66},clarity:{value:.8},grip:{value:0},nearClip:{value:5},farClip:{value:16000},
     lungA:{value:V()},lungB:{value:V()},reveal:{value:0},hover:{value:0},target:{value:V()},baseTint:{value:V(.008,.005,.004)}

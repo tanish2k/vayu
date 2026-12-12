@@ -103,10 +103,10 @@ export function airlight(depth:Texture){
  g.setAttribute('position',new Float32BufferAttribute(p,3))
  g.setAttribute('life',new Float32BufferAttribute(life,4))
  const dust=new Points(g,new ShaderMaterial({
-   uniforms:{...uniforms,pixels:{value:900}},depthTest:true,depthWrite:false,blending:AdditiveBlending,transparent:true,
+   uniforms:{...uniforms,pupil:{value:0},targetZ:{value:0},pixels:{value:900}},depthTest:true,depthWrite:false,blending:AdditiveBlending,transparent:true,
    vertexShader:`
    attribute vec4 life;
-   uniform float clock,pixels;
+   uniform float clock,pixels,pupil,targetZ;
    uniform vec3 right,axis,source;
    varying float bright;
    void main(){
@@ -121,8 +121,10 @@ export function airlight(depth:Texture){
      vec4 camera=modelViewMatrix*vec4(a,1.);
      gl_Position=projectionMatrix*camera;
      float pix=projectionMatrix[1][1]*pixels*life.y/max(5.,-camera.z);
-     float d=clamp(1.89*pix,1.,10.);
-     bright=flux*sparkle*min(2.91,pix*pix/(d*d)*4.7)*(.47+.36*life.y);
+     float haze=min(.041*pixels,.43*pupil*abs(1.-targetZ/max(1.,-camera.z)));
+     float d=clamp(1.89*pix+haze,1.38,22.);
+     float macro=smoothstep(508.,1696.,targetZ);
+     bright=flux*sparkle*min(2.87,pix*pix/(d*d)*11.8)*(.47+.36*life.y)*(.077+.87*macro);
      gl_PointSize=d;
    }`,
    fragmentShader:`
