@@ -198,3 +198,11 @@ PARAM(shear, 1, 0, 3, 15)
 PARAM(eddy, 1, 0, 3, 15)
 // Axisymmetric exterior for a flaring bore, solved in a background worker.
 PARAM(fieldModel, 0, 0, 1, 1)
+// Work-conjugate swept volume and changing channel volume.
+PARAM(tissue, 0, 0, 1, 1)
+PARAM(axialMass, 2.4, .65, 14, 30)
+PARAM(roll, .885, .44, 1.93, 26)
+PARAM(wet, .41, 0, 2, 22)
+PARAM(recruit, 1.3, 0, 9, 22)
+PARAM(channelArea, 1., .05, 1.5, 18)
+PARAM(contraction, .91, .55, 1, 24)

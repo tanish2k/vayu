@@ -86,6 +86,9 @@ struct Human : Chest {
         pDiff=(pTarget-drive)/96.;
         fDiff=(fTarget-emb.hz)/96.;gDiff=(gTarget-emb.relax)/96.;
         emb.source=int(v[source]+.5);
+        emb.tissue=v[tissue]>.5;
+        emb.axialMass=v[axialMass];emb.roll=v[roll];emb.wet=v[wet];
+        emb.recruit=v[recruit];emb.channelArea=v[channelArea];emb.contraction=v[contraction];
         emb.caneK=v[caneK];emb.caneArea=v[caneArea];emb.vena=v[vena];
         emb.flexion=v[flexion]>=.5;emb.freeSpan=v[freeSpan];emb.facing=v[facing];emb.adhesion=v[adhesion];
         emb.tip=v[tip];emb.jaw=limit(v[jaw]+.059*wiggle*wave+.01*m*k,0.,1.);

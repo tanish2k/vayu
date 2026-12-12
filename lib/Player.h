@@ -48,6 +48,8 @@ struct Embouchure {
     double symmetry=.10,depth=4.;
     double arch=0,stretch=1,pivot=1,contact=1;
     int source=0;
+    bool tissue=false;
+    double axialMass=2.4,roll=.885,wet=.41,recruit=1.3,channelArea=1.,contraction=.91;
     double freeSpan=25.,facing=1.2558,adhesion=.57;
     bool flexion=true;
     double caneK=11.5,caneArea=157.,vena=.76,jaw=.4,tip=0;
@@ -80,8 +82,10 @@ struct Generator {
     double gap{},jet{},sweep{},flow{},slit{},channel{},speed{},drop{};
     double noiseForce{};
 #include "Cane.inc"
+#include "Membrane.inc"
     double tick(const Embouchure &e,const Tract &tr,const Cup &cu){
         if(e.source==1)return singleReed(e,tr,cu);
+        if(e.tissue)return coupled(e,tr,cu);
         double lastgap=top.y+bottom.y;
         sweep=top.step(drop,channel,e,1-e.symmetry*.4,lastgap)
               +bottom.step(drop,channel,e,1+e.symmetry*.6,lastgap);
@@ -127,7 +131,7 @@ struct Solver {
         tract.prepare(air);
         cup.prepare(pipe.input());
         double q=lips.tick(e,tract,cup);
-        tract.tick(q);
+        tract.tick(e.source==0&&e.tissue?lips.mouthFlow:q);
         return pipe.send(cup.tick(q));
     }
 };
