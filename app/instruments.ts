@@ -17,7 +17,7 @@ export const feel:Pose[]=[
   {attack:74,release:359,tonguing:.43,shaping:.70},
   {attack:46,release:231,tonguing:.83,shaping:.58}
 ]
-export const bb:Pose={horn:1,length:1355,radius:5.825,cup:1.645,throat:1.752,neck:10.37,gain:.145}
+export const bb:Pose={horn:1,fieldModel:1,length:1355,radius:5.825,cup:1.645,throat:1.752,neck:10.37,gain:.145}
 export const holes=Array.from({length:19},(_,i)=>i)
 export const portKeys=holes.flatMap(i=>['at'+i,'wall'+i,'vent'+i])
 export const reedBody=willow.body as Pose

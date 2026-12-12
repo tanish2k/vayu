@@ -19,8 +19,9 @@ struct Beam {
     // Fit of three low-shelf time scales to broad-band radiation patterns.
     // Angular chord u=2 sin(theta/2). The independent variable is ka.
     // Scaling with radius outside the calibration set is an approximation.
-    double a[3]{};
+    double a[3]{},cosine{};
     void set(double radius,double cosTheta){
+        cosine=cosTheta;
         double u=sqrt(fmax(0.,2.-2.*limit(cosTheta,-1.,1.)));
         double r=2.*48000*radius/c;
         a[0]=1./(1.+r*5.42153*pow(u,2.5));
@@ -44,9 +45,9 @@ struct Ear {
     double sample(const Delay<4096> &signal,const Beam &d){
         path+=.0037*(target-path);
         double s=signal.read(path);
-        s=b[0].shape(s,d.a[0],.73308);
-        s=b[1].shape(s,d.a[1],.09269);
-        s=b[2].shape(s,d.a[2],.29511);
+        if(d.a[0]<1.)s=b[0].shape(s,d.a[0],.73308);
+        if(d.a[1]<1.)s=b[1].shape(s,d.a[1],.09269);
+        if(d.a[2]<1.)s=b[2].shape(s,d.a[2],.29511);
         // Low-order spherical head shadow with corner c/(pi*head).
         return level*shadow.shape(s,.077366,high);
     }
@@ -92,12 +93,12 @@ struct LimitStereo {
     }
 };
 struct Studio {
-    Delay<4096> bell,breath,chassis;
+    Delay<4096> bell,breath,chassis,directional;
     Delay<4096> field[8];
     double damp[8]{},g[8]{},peak{};
     Path direct,mouth,metal,early[8],airReturn[3],metalReturn;
     LimitStereo safety;
-    double hp{},motion1{},motion2{},motion3{};
+    double hp{},axisHP{},motion1{},motion2{},motion3{};
     double sourceAngle{},radius{},directMetres{},mouthMetres{};
     bool initial=true;
     int countdown=0;
@@ -155,11 +156,18 @@ struct Studio {
         image(airReturn[2],human,2,.61,.48,.009);
         initial=false;
     }
-    void tick(double sound,double air,double distance,double wet,double level,float *stereo,double mechanism=0.){
+    void tick(double sound,double air,double distance,double wet,double level,float *stereo,double mechanism=0.,bool custom=false,double toListener=0.){
         // Direct air and aperture radiation are spatially separate sources.
         hp+=.0049*(sound-hp);
         bell.write(sound-hp);breath.write(air);
-        direct.tick(bell);mouth.tick(breath);
+        if(custom){
+            axisHP+=.0049*(toListener-axisHP);
+            directional.write(toListener-axisHP);
+            // The worker already integrated the spherical waves at this angle.
+            for(double &a:direct.beam.a)a=1.;
+            direct.tick(directional);
+        }else direct.tick(bell);
+        mouth.tick(breath);
         chassis.write(mechanism);
         metal.tick(chassis);metalReturn.tick(chassis);
         double l=direct.l+mouth.l+metal.l,r=direct.r+mouth.r+metal.r;

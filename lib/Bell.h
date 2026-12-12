@@ -1,0 +1,75 @@
+// The exterior calculation is done outside the audio thread. Its input is
+// a plane pressure wave, not a musical pitch. Each output is a different
+// physical observation of the same propagation experiment. Station 87 is
+// the interface with the time-stepping part of the bore.
+struct Bell {
+    static constexpr int tail=640,len=448,views=25,taps=16;
+    static constexpr int size=tail+(views+taps+2)*len;
+    alignas(16) static constexpr float standard[size]={
+        #include "Bell.inc"
+    };
+    // Mirror the ring to give the dot products a contiguous recent history.
+    alignas(16) float input[2048]{};
+    int head=0;
+    const float *now=standard,*old=standard;
+    double portion=1.,sight{},degree{},axial{},observer{};
+    void install(const float *bank){
+        if(bank==now)return;
+        old=now;now=bank;
+        portion=0.;
+    }
+    void look(double cosine){
+        sight=acos(limit(cosine,-1.,1.))*(views-1)/pi;
+    }
+    template<int n>
+    static double dot(const float *x,const float *h){
+        static_assert(n%16==0);
+        #if defined(__clang__) || defined(__GNUC__)
+        using Four=float __attribute__((vector_size(16)));
+        auto pack=[](const float *v){
+            Four f;
+            __builtin_memcpy(&f,v,16);
+            return f;
+        };
+        Four a{},b{},d{},e{};
+        for(int j=0;j<n;j+=16){
+            a+=pack(x+j)*pack(h+j);
+            b+=pack(x+j+4)*pack(h+j+4);
+            d+=pack(x+j+8)*pack(h+j+8);
+            e+=pack(x+j+12)*pack(h+j+12);
+        }
+        auto q=(a+b)+(d+e);
+        return double(q[0])+double(q[1])+double(q[2])+double(q[3]);
+        #else
+        double s=0.;
+        for(int j=0;j<n;j++)s+=double(x[j])*h[j];
+        return s;
+        #endif
+    }
+    double sample(int j)const{
+        int at=tail+j*len;
+        const float *x=input+head;
+        double p=dot<len>(x,now+at);
+        if(portion<1.)p=mix(dot<len>(x,old+at),p,smooth(portion));
+        return p;
+    }
+    double send(double v){
+        head=(head-1)&1023;
+        input[head]=input[head+1024]=float(v);
+        if(portion<1.)portion=fmin(1.,portion+dt/.031);
+        double r=dot<tail>(input+head,now);
+        if(portion<1.)r=mix(dot<tail>(input+head,old),r,smooth(portion));
+        axial=sample(0);
+        degree+=.0021*(sight-degree);
+        int j=degree>=views-1?views-2:int(degree);
+        observer=mix(j?sample(j):axial,sample(j+1),degree-j);
+        return r;
+    }
+    double pressure()const{return sample(views+taps);}
+    double flow()const{return sample(views+taps+1);}
+    double along(double x)const{
+        double d=limit(x<=99?(x-87.)/3.:4.+(x-99.)*(11./61.),0.,15.);
+        int i=int(d);
+        return i==15?sample(views+15):mix(sample(views+i),sample(views+1+i),d-i);
+    }
+};

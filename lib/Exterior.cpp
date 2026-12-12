@@ -178,7 +178,12 @@ struct Exterior {
 };
 Exterior sphere;
 constexpr int maxSteps=48000;
-double result[maxSteps][orders+2];
+constexpr int pins=12;
+// Boundary reaction from the triangles on the instrument side of the disk.
+Row lip[shell];
+int rimSize;
+int probes[pins];
+double result[maxSteps][orders+3+pins];
 double properties[14];
 void advance(double incident,double *out){
     for(int j=0;j<nverts;j++){
@@ -190,7 +195,15 @@ void advance(double incident,double *out){
     *out++=source.drive(incident);
     sphere.apply();
     *out++=aperture.sample();
+    double force=0.;
+    for(int i=0;i<rimSize;i++){
+        auto &r=lip[i];
+        force-=r.mass*work[i]/step;
+        for(int j=0;j<r.count;j++)force+=step*r.w[j]*(potential[r.index[j]]-potential[i]);
+    }
+    *out++=force/(1.176*c);
     for(int n=0;n<sphere.L;n++)*out++=sphere.far[n];
+    for(int j=0;j<pins;j++)*out++=speed[probes[j]]+.5*work[probes[j]];
     for(int j=0;j<nverts;j++){
         speed[j]+=work[j];
         potential[j]+=speed[j];
@@ -201,6 +214,7 @@ int matrices(double maxDistance,int minimum){
         cells[j].count=0;cells[j].diagonal=0.;
         mass[j]=speed[j]=potential[j]=0.;
     }
+    for(int i=0;i<rimSize;i++)lip[i]=Row{};
     for(int l=0;l<ntri;l++){
         const auto &idx=t[l].v;
         const auto &v0=pts[idx[0]],&v1=pts[idx[1]],&v2=pts[idx[2]];
@@ -212,10 +226,14 @@ int matrices(double maxDistance,int minimum){
         double y[3]={v1.r-v2.r,v2.r-v0.r,v0.r-v1.r};
         for(int i=0;i<3;i++){
             Row &row=cells[idx[i]];
-            mass[idx[i]]+=pi*A*(sum+pts[idx[i]].r)/6.;
+            const bool interior=idx[i]<rimSize&&v0.z<=0&&v1.z<=0&&v2.z<=0;
+            const double m=pi*A*(sum+pts[idx[i]].r)/6.;
+            mass[idx[i]]+=m;
+            if(interior)lip[idx[i]].mass+=m;
             for(int j=0;j<3;j++)if(i!=j){
                 const double s=-measure*(z[i]*z[j]+y[i]*y[j]);
                 if(!row.edge(idx[j],s))return -2;
+                if(interior&&!lip[idx[i]].edge(idx[j],s))return -2;
                 row.diagonal-=s;
             }
         }
@@ -244,6 +262,7 @@ int matrices(double maxDistance,int minimum){
     return oversample;
 }
 }
+API(sensors) int *sensors(){return probes;}
 API(coords) Vertex *coords(){return pts;}
 API(triangles) Triplet *triangles(){return t;}
 API(info) double *info(){return properties;}
@@ -252,7 +271,7 @@ API(solve) int solve(int n,int m,int inlet,int length,int rim,int ring,int count
                      int L,double R,int ticks,int minimum){
     if(n<=0||n>nodes||m<=0||m>2*nodes||length>shell||rim>shell||count>shell||L<1||L>orders)return -4;
     if(inlet<0||ring<0||inlet+length>n||ring+count>n||rim>n||ticks<1)return -5;
-    nverts=n;ntri=m;
+    nverts=n;ntri=m;rimSize=rim;
     int factor=matrices(c/96000.,minimum);
     if(factor<0)return factor;
     if(factor*ticks>maxSteps)return -6;
@@ -264,6 +283,6 @@ API(solve) int solve(int n,int m,int inlet,int length,int rim,int ring,int count
     double r=pts[inlet+length-1].r;
     properties[0]=energyIn;properties[1]=energyOut;
     properties[2]=energyRadiated/(pi*r*r);
-    properties[3]=orders+2;properties[4]=step;
+    properties[3]=orders+3+pins;properties[4]=step;
     return factor;
 }

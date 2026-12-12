@@ -47,6 +47,7 @@ try{scene=new Sculpture(el<HTMLCanvasElement>('model'))}catch(error){
  console.warn('Using a flat acoustic section. WebGL 2 was unavailable.',error)
  show('model',false);show('fallback');notice('WebGL unavailable. Showing a flat bore section.')
 }
+bus.scatter.changed=()=>{if(mode==='profile')sceneDirty()}
 function unlock(){started=true;void bus.enable()}
 function send(x:AudioEvent){bus.send(x)}
 function state(x:string,active=false){text('status',x);el('status').parentElement!.classList.toggle('on',active)}
@@ -753,7 +754,7 @@ function drawGraph(m?:Float32Array){
    c.lineWidth=1.5;c.strokeStyle='#2d2f2b';c.stroke()
  })
  const t=handles[grab]
- text('graphInfo',t?'Radius '+fmt(t.k,a[t.k])+' at '+Math.round(t.mm)+' mm':a.horn?'Drag a radius to shape the bore':'Drag to change the tube radius')
+ text('graphInfo',t?'Radius '+fmt(t.k,a[t.k])+' at '+Math.round(t.mm)+' mm':a.horn?(bus.scatter.status||'Drag a radius to shape the bore'):'Drag to change the tube radius')
 }
 graph.onpointerdown=e=>{
  if(e.button>0||!handles.length)return

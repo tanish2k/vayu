@@ -12,11 +12,15 @@ export type Event =
   | {type:'record', value:boolean}
   | {type:'silence'}
   | {type:'inspect',value:boolean}
+  | {type:'field',kernel:Float32Array|null}
 export type WasmVoice={
   memory:WebAssembly.Memory
   _initialize():void
   init(seed:number):void
   sliders():number
+  bank():number
+  bankSize():number
+  loadBell(custom:number):void
   sizeOfPanel():number
   samples():number
   render(n:number):void
@@ -63,8 +67,18 @@ export class Performer {
     for(const key in values)if(Object.hasOwn(this.ids,key)) this.p[this.ids[key]]=values[key]
     this.e.commit()
   }
+  private kernel:Float32Array|null=null
+  private response(){
+    const e=this.e
+    if(this.kernel){
+      if(this.kernel.length!==e.bankSize())throw Error('Mismatched bell field')
+      new Float32Array(e.memory.buffer,e.bank(),this.kernel.length).set(this.kernel)
+    }
+    e.loadBell(this.kernel?1:0)
+  }
   private reset(seed:number,v:Pose){
     this.e.init(seed)
+    if(this.kernel)this.response()
     this.currentSeed=seed
     this.modelTime=0; this.length=0; this.end=false
     this.scheduled=false
@@ -94,6 +108,7 @@ export class Performer {
   }
   event(m:Event){
     switch(m.type){
+      case 'field': this.kernel=m.kernel;this.response();break
       case 'inspect': this.e.inspect(+m.value);break
       case 'record': this.capture=m.value;break
       case 'volume': this.target=m.value;break

@@ -39,7 +39,7 @@ extern "C" void motion_run(const double* presets,int n,float *out,float *diag,ui
                 double z[]={a.raw,a.breathP,a.human.drive,a.s.tract.mouth,a.s.cup.pc,
                     a.s.lips.gap*1000,a.s.lips.top.x*1000,a.s.lips.bottom.x*1000,
                     a.s.lips.sweep*1000,a.s.lips.jet*1000,a.s.lips.speed,
-                    a.s.pipe.outFlow*1000,a.human.volume,a.human.emb.hz,a.studio.peak,
+                    a.s.pipe.flux()*1000,a.human.volume,a.human.emb.hz,a.studio.peak,
                     a.s.tract.inlet*1000};
                 for(double d:z)*diag++=(float)d;
             }
@@ -61,8 +61,8 @@ extern "C" void axial(const double *p,int n,float *out){
         double a=s.pipe.send(s.cup.tick(i==0?1.e-11:0.));
         if(i>=0){
             *out++=float(s.cup.pc*1e11);
-            *out++=float(h.dipole*h.bellZ*1e11);
-            *out++=float(s.pipe.outFlow*1e11);
+            *out++=float((h.exterior?h.bell.pressure():h.dipole*h.bellZ)*1e11);
+            *out++=float(s.pipe.flux()*1e11);
             *out++=float(a*1e11);
         }
     }

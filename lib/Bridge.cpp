@@ -4,6 +4,8 @@ using namespace sotto;
 // Each WASM instance owns one physical player, studio and instrument.
 namespace {
 Voice player;
+alignas(16) float banks[2][Bell::size];
+int slot=0;
 constexpr int quantum=256;
 float audio[quantum*2];
 double command[count];
@@ -32,6 +34,15 @@ void zero(uint32_t seed){
 EXPORT(init) void init(uint32_t seed) {
     zero(seed);resets=0;
     for(int i=0;i<count;i++)command[i]=player.target.v[i];
+}
+EXPORT(bank) float *bank(){return banks[slot];}
+EXPORT(bankSize) int bankSize(){return Bell::size;}
+EXPORT(loadBell) void loadBell(int custom){
+    auto &b=player.s.pipe.horn.bell;
+    const float *h=custom?banks[slot]:Bell::standard;
+    if(custom)slot^=1;
+    b.install(h);
+    if(player.fresh)b.portion=1.;
 }
 EXPORT(samples) float *samples(){return audio;}
 EXPORT(sliders) double *sliders(){return command;}
@@ -63,7 +74,7 @@ EXPORT(snapshot) float *snapshot(){
     double data[]={
         v.human.drive,v.s.tract.mouth,v.s.cup.pc,v.human.volume,
         averageFlow,l.gap*1000.,l.top.x*1000.,l.top.y*1000.,l.bottom.x*1000.,l.bottom.y*1000.,
-        l.speed,l.sweep*1000.,p.outFlow*1000.,cupPeak,v.studio.peak,
+        l.speed,l.sweep*1000.,p.flux()*1000.,cupPeak,v.studio.peak,
         scope.pitch(cupPeak),
         v.human.emb.hz,v.human.fill,v.s.tract.rearP,p.horn.valves[0].pos,p.horn.valves[1].pos,p.horn.valves[2].pos,
         double(resets),l.jet*1000.,level,v.raw,v.breathP,l.slit*1e6,

@@ -1,4 +1,5 @@
 import {module64,worklet} from './generated/assets'
+import {Scatter} from './scatter'
 import controls from './generated/controls.json'
 import type {Event} from './sound'
 export type Packet={meters:Float32Array,trace:Float32Array,frames:number,ms:number,ending:boolean,gaps:number}
@@ -35,6 +36,7 @@ export class AudioBus{
   info?:Packet
   lastFile?:Blob
   active=false
+  readonly scatter=new Scatter(kernel=>this.send({type:'field',kernel}),message=>this.notify(message))
   constructor(readonly onData:(packet:Packet)=>void,readonly notify:(message:string)=>void,readonly finished:()=>void,readonly interrupted:()=>void){}
   private async boot(){
     let ctx:AudioContext
@@ -78,6 +80,7 @@ export class AudioBus{
     this.queue=[]
   }
   private clear(){
+    this.scatter.clear()
     this.unit?.disconnect()
     this.ctx?.close().catch(()=>{})
     this.unit=undefined;this.ctx=undefined;this.promise=undefined;this.queue=[]
@@ -92,6 +95,8 @@ export class AudioBus{
     return this.promise
   }
   send(m:Event){
+    if(m.type==='take')this.scatter.follow(m.piece.base)
+    if(m.type==='reset'||m.type==='pose')this.scatter.follow(m.values)
     if(this.unit)this.unit.port.postMessage(m)
     else{
       if(m.type==='pose'&&this.queue.at(-1)?.type==='pose'){

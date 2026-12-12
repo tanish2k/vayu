@@ -169,7 +169,8 @@ struct Voice {
     Studio studio;
     Fittings keys;
     KeyStrip levers;
-    HalfBand decimate;
+    HalfBand decimate,angular;
+    double listenerWave{};
     bool fresh=true;
     int clock=0;
     double raw{},breathP{};
@@ -189,6 +190,7 @@ struct Voice {
         human.command(v);
         Body b={v[length]*.001,v[radius]*.001,v[cup]*1e-6,v[throat]*.001,v[neck]*.001,v[loss],v[warp],v[horn]>.5};
         if(b.horn){
+            b.exterior=v[fieldModel]>.5;
             b.spacing=v[portSpan];b.travelTime=v[actionTime];b.station=v[station];
             for(int j=0;j<12;j++)b.profile[j]=v[b0+j]*.001;
             for(int j=0;j<3;j++){b.extra[j]=v[loop1+j]*.001;b.valves[j]=v[valve1+j];}
@@ -206,6 +208,7 @@ struct Voice {
         const double axial=b.horn?.48+.08*(b.length-1.355):b.length+.064;
         studio.pose(v[distance],endRadius,axial,v[azimuth],v[aim],v[sway],
                     human.motor[3].x,human.motor[0].x,v[space],v[decay]);
+        if(b.horn&&b.exterior)s.pipe.horn.bell.look(studio.direct.beam.cosine);
         s.tract.distributed=v[airway]>.5;
         if(s.tract.distributed){
             auto &a=s.tract.air;
@@ -232,12 +235,16 @@ struct Voice {
         if(++clock==48)clock=0;
         auto v=current.v;
         double a=human.push(s,v[air]);
+        auto &h=s.pipe.horn;
+        bool field=s.pipe.flared&&h.exterior;
+        double x=h.bell.observer;
         double b=human.push(s,v[air]);
+        if(field)listenerWave=angular.tick(x,h.bell.observer);
         raw=decimate.tick(a,b);
         breathP=human.radiate(s,v[air]);
         double metal=s.pipe.flared?keys.tick(s.pipe.horn.valves)*v[hardware]:0.;
         if(s.pipe.ported)metal+=levers.tick(s.pipe.board)*v[hardware];
-        studio.tick(raw,breathP,v[distance],v[room],v[gain],pair,metal);
+        studio.tick(raw,breathP,v[distance],v[room],v[gain],pair,metal,field,listenerWave);
     }
 };
 } // namespace sotto

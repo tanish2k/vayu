@@ -72,11 +72,12 @@ struct Body {
     double extra[3]={.179,.087,.276};
     double valves[3]={};
     double spacing=1.27,travelTime=1.,station=1.;
-    bool holes=false;
+    bool holes=false,exterior=false;
     double distance=.95,aim=14,shedding=.61,hardware=.47;
     Chimney port[holesCount]{};
 };
 #include "Toneholes.h"
+#include "Bell.h"
 #include "Horn.h"
 struct Pipe {
     Horn horn;
@@ -128,9 +129,11 @@ struct Pipe {
         back.write(reflection);
         return returning;
     }
+    double flux()const{return flared&&horn.exterior?horn.bell.flow():outFlow;}
     double send(double flow){
         double f=returning+flow*inletZ;
         forward.write(flared?horn.send(f,straightBack):f);
+        if(flared&&horn.exterior)return horn.bell.axial;
         // Exterior monopole pressure at 1 m. Flow at the actual opening.
         double radiation=ported?board.radiated:outFlow+(flared?horn.dipole:0);
         double p=(radiation-lastFlow)*rate*rho/(4*pi);

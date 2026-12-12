@@ -10,21 +10,23 @@ mkdirSync('app/generated',{recursive:true})
 mkdirSync('build',{recursive:true})
 const parameters=Array.from(text('lib/Controls.def').matchAll(/PARAM\((\w+), ([^,]+), ([^,]+), ([^,]+), ([^)]+)\)/g),([,name,v,lo,hi,ms])=>({name,init:+v,min:+lo,max:+hi,ms:+ms}))
 save('app/generated/controls.json',JSON.stringify(parameters))
-const compile=async entry=> (await build({
- entryPoints:[entry],bundle:true,write:false,minify:true,target:['chrome113','safari17'],format:'iife',platform:'browser',legalComments:'none',charset:'utf8'
+const compile=async (entry,define={})=> (await build({
+ entryPoints:[entry],define,bundle:true,write:false,minify:true,target:['chrome113','safari17'],format:'iife',platform:'browser',legalComments:'none',charset:'utf8'
 })).outputFiles[0].text
-if(!process.argv.includes('--ui')||!existsSync('build/voice.wasm')){
- if(existsSync('.venv/bin/python')||process.env.SOTTO_COMPILE)execFileSync('sh',['scripts/wasm.sh'],{stdio:'inherit'})
- else copyFileSync('data/voice.wasm','build/voice.wasm')
+if(!process.argv.includes('--ui')||!existsSync('build/voice.wasm')||!existsSync('build/exterior.wasm')){
+ if(existsSync('.venv/bin/python')||process.env.SOTTO_COMPILE){
+   for(const task of ['wasm','field'])execFileSync('sh',['scripts/'+task+'.sh'],{stdio:'inherit'})
+ }else for(const binary of ['voice','exterior'])copyFileSync('data/'+binary+'.wasm','build/'+binary+'.wasm')
 }
 const wasm=readFileSync('build/voice.wasm')
-if(process.env.SOTTO_FREEZE)copyFileSync('build/voice.wasm','data/voice.wasm')
+if(process.env.SOTTO_FREEZE)for(const binary of ['voice','exterior'])copyFileSync('build/'+binary+'.wasm','data/'+binary+'.wasm')
 const mod=new WebAssembly.Module(wasm)
 const instance=new WebAssembly.Instance(mod)
 if(instance.exports.sizeOfPanel()!==parameters.length)throw Error('Control table mismatch')
 const b64=p=>readFileSync(p).toString('base64')
 const worklet=await compile('app/worklet.ts')
-save('app/generated/assets.ts','export const module64="'+wasm.toString('base64')+'"\nexport const worklet='+JSON.stringify(worklet)+'\n')
+const solver=await compile('app/calculate.ts',{FIELD64:JSON.stringify(b64('build/exterior.wasm'))})
+save('app/generated/assets.ts','export const module64="'+wasm.toString('base64')+'"\nexport const worklet='+JSON.stringify(worklet)+'\nexport const solver='+JSON.stringify(solver)+'\n')
 save('build/worklet.js',worklet)
 const font=(family,path,weight)=>'@font-face{font-family:'+family+';font-weight:'+weight+';font-display:swap;src:url(data:font/woff2;base64,'+b64(path)+') format("woff2")}'
 const fonts=font('Manrope','node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2','200 800')+font('Plex','node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2','500')

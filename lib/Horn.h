@@ -42,6 +42,14 @@ struct Mesh {
 struct Horn {
     Mesh<20,3> lead;
     Mesh<80,2> flare;
+    Mesh<87,1> branch;
+    Bell bell;
+    bool exterior=false;
+    double pressureAt(int j)const{
+        if(!exterior)return flare.pressureAt(j*80/48);
+        double x=160.*(j+.5)/48.;
+        return x<87?branch.pressureAt(int(x)):bell.along(x);
+    }
     Loss leadF,leadB,flareF,flareB;
     Valve valves[3];
     Delay<1024> afterF,afterB;
@@ -60,9 +68,18 @@ struct Horn {
         const double q[]={0,32,67,99,121,139,150,156,160};
         const double r[]={b.radius,b.profile[4],b.profile[5],b.profile[6],b.profile[7],b.profile[8],b.profile[9],b.profile[10],b.profile[11]};
         lead.profile(p,l,5);flare.profile(q,r,9);
+        exterior=b.exterior;
+        if(exterior){
+            branch.profile(q,r,4);
+            // Match the pressure wave normalized to the inlet disk area.
+            double prev=mix(r[2],r[3],18.5/32.);
+            branch.last=mix(r[2],r[3],20./32.);
+            branch.reflect[85]=(sq(prev)-sq(branch.last))/(sq(prev)+sq(branch.last));
+        }
         entrance=rho*c/area(lead.first);bellZ=rho*c/area(flare.last);
         rl=(sq(lead.last)-sq(b.radius))/(sq(lead.last)+sq(b.radius));
-        rb=(sq(b.radius)-sq(flare.first))/(sq(b.radius)+sq(flare.first));
+        double entry=exterior?branch.first:flare.first;
+        rb=(sq(b.radius)-sq(entry))/(sq(b.radius)+sq(entry));
         leadF.set(lead.dist,1,b.loss);leadB.set(lead.dist,1,b.loss);
         flareF.set(flare.dist,1,b.loss);flareB.set(flare.dist,1,b.loss);
         for(int i=0;i<3;i++)valves[i].set(b.extra[i],b.radius,b.loss,b.valves[i],b.spacing,b.travelTime,i);
@@ -70,7 +87,7 @@ struct Horn {
     double prepare(double fwd,Radiation &rad,double &exitFlow){
         for(auto &v:valves)v.read();
         auto &a=valves[0],&b=valves[1],&c2=valves[2];
-        double t=flareB.process(flare.toLeft());
+        double t=flareB.process(exterior?branch.toLeft():flare.toLeft());
         // Move the pistons along the central bore without changing its total
         // length. Below one sample solve feed-through with the last port.
         post+=.012*(postTarget-post);
@@ -86,6 +103,10 @@ struct Horn {
         double s=pastF+k*f;
         double delta=rb*(s-t);
         afterF.write(f);afterB.write(t+delta);
+        if(exterior){
+            reflected=bell.send(branch.toRight());
+            branch.tick(flareF.process(s+delta),reflected);
+        }else{
         double end=flare.toRight();
         reflected=rad.process(end);
         exitFlow=(end-reflected)/bellZ;
@@ -93,6 +114,7 @@ struct Horn {
         // The sum of the two waves represents pressure, the difference velocity.
         dipole=(end+reflected)/bellZ;
         flare.tick(flareF.process(s+delta),reflected);
+        }
         double ab=ValveEnd::join(a.right,b.left),bc=ValveEnd::join(b.right,c2.left);
         c2.tick(b.right.result(bc),last);
         b.tick(a.right.result(ab),bc);

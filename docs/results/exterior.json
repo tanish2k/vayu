@@ -1,0 +1,80 @@
+{
+  "max_reflection": 0.9999002921472383,
+  "comparison": {
+    "150-825 Hz": {
+      "plane": {
+        "rmsReflection": 0.10147750804579868,
+        "rmsBellDB": 1.5931396785556822,
+        "rmsForwardDB": 0.16285997137754274,
+        "medianPhaseDegrees": 1.550597262128243
+      },
+      "field": {
+        "rmsReflection": 0.000311923241407845,
+        "rmsBellDB": 0.043040079382516444,
+        "rmsForwardDB": 0.010366440324065992,
+        "medianPhaseDegrees": 0.045960740857369994
+      },
+      "angularMedianDB": 0.01075284776000722
+    },
+    "825-1700 Hz": {
+      "plane": {
+        "rmsReflection": 0.3818338786883904,
+        "rmsBellDB": 3.234396271926256,
+        "rmsForwardDB": 1.5566036238674212,
+        "medianPhaseDegrees": 3.5203937411167536
+      },
+      "field": {
+        "rmsReflection": 0.0004178471999663826,
+        "rmsBellDB": 0.005872992633552115,
+        "rmsForwardDB": 0.005711975598684916,
+        "medianPhaseDegrees": 0.025149727227223695
+      },
+      "angularMedianDB": 0.0030288935741736977
+    },
+    "1700-3600 Hz": {
+      "plane": {
+        "rmsReflection": 0.3355414255047011,
+        "rmsBellDB": 1.880854621743779,
+        "rmsForwardDB": 1.0899819398192097,
+        "medianPhaseDegrees": 30.753009664107033
+      },
+      "field": {
+        "rmsReflection": 0.0006212870547071211,
+        "rmsBellDB": 0.0017432566795044207,
+        "rmsForwardDB": 0.003528345242260803,
+        "medianPhaseDegrees": 0.09302469116996298
+      },
+      "angularMedianDB": 0.0032197420450139668
+    },
+    "3600-7250 Hz": {
+      "plane": {
+        "rmsReflection": 0.31495953873323257,
+        "rmsBellDB": 3.814457972981466,
+        "rmsForwardDB": 4.3926510045960345,
+        "medianPhaseDegrees": 47.413264003369925
+      },
+      "field": {
+        "rmsReflection": 0.002950864675464606,
+        "rmsBellDB": 0.006514102111936487,
+        "rmsForwardDB": 0.00437982594663012,
+        "medianPhaseDegrees": 0.7984586076127436
+      },
+      "angularMedianDB": 0.006107688377337698
+    },
+    "7250-13500 Hz": {
+      "plane": {
+        "rmsReflection": 0.1595917389083158,
+        "rmsBellDB": 10.311043498222231,
+        "rmsForwardDB": 9.749298982193444,
+        "medianPhaseDegrees": 22.539533708795993
+      },
+      "field": {
+        "rmsReflection": 0.007284074469439868,
+        "rmsBellDB": 0.05727837185414681,
+        "rmsForwardDB": 0.04438659283353266,
+        "medianPhaseDegrees": 4.688645793413998
+      },
+      "angularMedianDB": 0.028854416371280882
+    }
+  }
+}

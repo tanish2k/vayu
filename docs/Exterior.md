@@ -1,0 +1,38 @@
+# What the bell sends back
+
+A trumpet bell carries waves in two directions. The sound near the listener is only one output. The wave that returns to the cup determines which lip oscillations can continue.
+
+## The question
+
+I compared notes from the University of Iowa collection, TinySOL and the physical model. In the first design, the fundamental often dominated the low B♭. Energy in the Iowa note was concentrated higher in the harmonic series. The difference was smaller with TinySOL. I tested the acoustic load independently of lip motion.
+
+[Kausel et al., JASA 149, 2698–2710 (2021)](https://doi.org/10.1121/10.0004303) show open-bell measurements in Figs. 4 and 5. The bell diameter in that experiment was 123 mm. `lab/axial.py` reads points on the vector curves in the [authors' copy](https://pub.mdw.ac.at/media/content_files/60757264cf676e7281c7b1d3dcb6353c0eb5494c5a0f558ea76379dbcba93c57.pdf). Digitization and the spacing of grid lines limit their precision. I estimated an input maximum of about 52 MΩ near 231 Hz and a pressure gain near −56 dB there. At the corresponding resonance in the early model I measured 71 MΩ and −53 dB. Together they give a bell pressure per unit input flow about 6 dB higher. Near 940 Hz it was about 1.5 dB lower. The paper measures pressure at the bell. The signal at a listener's ears also depends on frequency, distance and direction.
+
+## Three loads
+
+1. In the simplest case, a waveguide ends in an unflanged circular aperture. A frequency-dependent reflection filter works well for a cylinder. The opening of a trumpet is quite different.
+2. [Eveno et al. (2012)](https://doi.org/10.3813/AAA.918501) and [Hélie and Rodet (2003)](https://www.researchgate.net/publication/233699837_Radiation_of_a_Pulsating_Portion_of_a_Sphere_Application_to_Horn_Radiation) suggested a curved wavefront. I tested propagation along the sloping wall and an outgoing spherical cap with spatially uniform normal velocity. `lab/cap.py` expands this velocity in Legendre polynomials. This improved reflections near 1 kHz. It also predicted a deep high-frequency cancellation in front of the bell that was absent from the next test.
+3. [Harrison, ch. 4](https://www.acoustics.ed.ac.uk/wp-content/uploads/Theses/Harrison_Reginald__PhDThesis_UniversityOfEdinburgh_2018.pdf) and [Soares et al. (2025)](https://dael.euracoustics.org/confs/fa2025/data/articles/000572.pdf) describe the value and cost of resolving the air outside. The detailed model in Sotto solves the wave equation in the flaring bore and a surrounding volume. It assumes a rigid, circular wall and rotational symmetry. In the axial plane, each triangle represents a ring of air. Its mass and stiffness integrals include the factor 2πr. The opening has no preset pressure or reflection coefficient.
+
+## Two ways to check the solution
+
+* `lab/exterior.py` assembles consistent finite-element mass and stiffness matrices in Python. For each frequency it solves a complex linear system. At the spherical exterior boundary, each Legendre component has an outgoing impedance given by spherical Hankel functions. I extrapolate those waves to the far field. The integrated radiated power agrees with the work done at the entrance to better than 10⁻¹¹ relative error in the test. This confirms the energy accounting. The spatial solution still needs resolution checks.
+* `lib/Exterior.cpp` advances the velocity potential in time in a Web Worker. A separate generator builds triangles with Delaunator. Row-summed mass permits an explicit leapfrog step. A bound on the largest eigenvalue sets the time step. The end disk and spherical boundary couple to the central pressure by small implicit solves. At each angular order the outward acoustic admittance is a high-pass ladder with a matched resistance. The [November 2026 preprint by R. M. Aarts](https://arxiv.org/abs/2611.14016) derives the continued fraction for the modal load. Here the ladder applies over the outer sphere. Waves leaving the resistances give both the outgoing power and the pressure coefficients needed to translate the listening position.
+
+Both methods use axisymmetry and linear, lossless air in the test region. Both approximate the small area where the upstream tube crosses the integration sphere. Agreement tests implementation and convergence within this shared model. It cannot establish agreement with a musician.
+
+## Getting this into the feedback path
+
+The transient solver starts with a unit perturbation of the incoming pressure. It measures the returning wave, pressure at twelve points on the axis, average pressure and integrated volume flow through the opening, and the angular distribution of radiation. A pressure wave arrives continuously from the rest of the bore. Convolution with the computed operators gives the scattered waves for this new input. If the player supplies no energy, the instrument falls silent. The response calculation never reads music, a pitch label or a played tone.
+
+The numerical step in the default fine solve is 1/15 of a 96 kHz step. The precomputed default uses a 0.8 mm mesh. A custom profile gets a coarse pass followed by a finer pass when the hand rests. The web app coalesces messages during movement. It crossfades successive responses over 31 ms. A profile edit can lead the audible change by a fraction of a second. A change in valve state, tongue or lips does not trigger a new exterior solve.
+
+`app/kernel.ts` filters and resamples the waves. It removes the reference-sphere travel time from the far pressure. A short length of taper places the acoustic interface slightly upstream, leaving room for a symmetric filter. In the first implementation a longer taper in this step caused truncation errors around 280 Hz. Shortening it from 32 to 12 samples and retaining 640 reflection coefficients reduced the maximum pressure reflection from about 1.025 to 1.00012. Alternating projections bound the result on a dense frequency grid. A small margin accounts for sampling between bins. This bound applies to a fixed response. It is not an energy proof for a moving instrument.
+
+The direct path uses interpolation among 25 angles. The early reflections use the forward pressure with the independent smooth radiation model described in [Research](Research.md). The first implementation treats air losses in the flare by the waveguide loss on the way in and out. Significant departures from a real bell include sharp profile knots, approximate wall thickness and damping, the lack of wall vibration and the absence of supports, bends, player and room from the exterior mesh.
+
+## Numerical comparisons
+
+`lab/verify_exterior.py` checks the actual coefficients in the instrument against a 0.9 mm harmonic solution. The same error measure also applies to a plane-wave approximation. For the comparison the input pressure is normalized to one incident travelling wave. In the 825–1700 Hz band the RMS error in complex pressure reflection fell from 0.382 to about 0.0004. Above 7.25 kHz the median axial phase discrepancy of the detailed model is about five degrees. [Full results](results/exterior.json) include forward and off-axis errors. The field solver is a substantial improvement over the plane-wave approximation for this geometry. It did little to explain the measured low B♭ discrepancy. That result points to other differences in instrument and excitation.
+
+`tests/bell.mjs` plays the instrument while changing five dimensions. `tests/coupled.mjs` deliberately includes re-entrant shapes. [Stress results](results/coupled.json) record numerical failures, level, volume and the sampled upper bound on reflection. Extreme shapes need their own playing technique.
