@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VĀYU · A B♭ trumpet for the browser</title>
+<link rel="icon" href="Film/support/mark.svg">
+<style>
+@font-face{font-family:Manrope;src:url('Film/support/Manrope.woff2');font-weight:200 800;font-display:swap}
+@font-face{font-family:Manrope;src:url('Film/support/Manrope-ext.woff2');font-weight:200 800;unicode-range:U+0100-024F;font-display:swap}
+@font-face{font-family:Plex;src:url('Film/support/Plex.woff2');font-display:swap}
+:root{--night:#0e0a08;--paper:#fff2dd;--line:#eed6bd33;--low:#d6c3b1;--brass:#f7c084;--aqua:#89f3f3;
+ --mono:Plex,ui-monospace,monospace;background:var(--night);color:var(--paper);font:420 16px/1.6 Manrope,system-ui,sans-serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body,p,figure,h1,h2,h3{margin:0}
+a,button{color:inherit;text-decoration:none;touch-action:manipulation}
+a:hover,button:hover{color:var(--aqua)}
+button{font:inherit;background:none;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--aqua);outline-offset:5px;border-radius:4px}
+svg{display:block}
+main,footer{max-width:2200px;margin:auto}
+#room{position:relative;isolation:isolate;overflow:hidden;min-height:600px;height:clamp(600px,51vw,1070px);background:#0c0806}
+.wall,.wall img,.wall:after,.wall:before{position:absolute;inset:0;width:100%;height:100%}
+.wall{z-index:-2}
+.wall img{display:block;object-fit:cover;object-position:45% 46%}
+.wall:before,.wall:after{content:"";z-index:1}
+.wall:before{background:linear-gradient(90deg,transparent 43%,#13090444 61%,#0c060390 98%)}
+.wall:after{background:linear-gradient(#09050369,transparent 18%,transparent 73%,#10090522 84%,var(--night) 100%)}
+header,nav,.actions,.doors,.transport,.legend,.views,.details,.colophon,.card h2{display:flex;align-items:center}
+header{position:absolute;inset:0 5% auto;height:clamp(82px,6.6vw,135px);justify-content:space-between;gap:12px;font-size:clamp(14px,1.08vw,20px)}
+nav{gap:clamp(20px,2.6vw,56px)}
+.headset{display:flex;align-items:center;gap:10px;color:#ffdfbe}
+.headset svg{width:1.4em;height:1.4em}
+#intro,#study{position:absolute;top:49.5%;left:75%;transform:translate(-50%,-50%);width:min(46%,805px);text-align:center}
+h1{font-size:clamp(62px,6.2vw,134px);font-weight:290;line-height:1.19;letter-spacing:.31em;padding-left:.31em}
+.sub{margin:12px 0 0;font-size:clamp(18px,1.42vw,30px);font-weight:350}
+.actions{gap:14px;justify-content:center;flex-wrap:wrap;margin:clamp(32px,3vw,62px) 0 24px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.75em;min-height:48px;padding:.86em 1.4em;font-size:clamp(15px,1.13vw,23px);border-radius:50px;line-height:1.5;
+ border:1px solid #fee2c457;background:#28160969;backdrop-filter:blur(10px);font-weight:490}
+.btn svg{width:1.1em;height:1.1em}
+.primary{background:var(--paper);color:#1f0f06;font-weight:570}
+.primary:hover,.circle:hover{background:var(--aqua);color:#180f08}
+.secondary:hover{border-color:var(--aqua)}
+.hint{font-size:clamp(13px,1vw,19px);color:#e2d1c3;line-height:2.1}
+kbd{display:inline-block;font:inherit;font-family:var(--mono);border:1px solid #ffe1bb63;
+ margin:0 2px;padding:0;width:1.65em;text-align:center;line-height:1.55;border-radius:5px;color:var(--paper);background:#180e0955}
+#performance{position:absolute;inset:0;background:radial-gradient(ellipse at 70% 33%,#391b0c,transparent 56%),var(--night);isolation:isolate}
+#film{position:absolute;left:0;top:0;height:100%;width:auto;aspect-ratio:1.055;overflow:hidden;background:#100a06;
+ mask-image:linear-gradient(90deg,#000 78%,transparent 100%)}
+#film:after{content:"";position:absolute;pointer-events:none;inset:0;background:linear-gradient(transparent 82%,var(--night) 99%)}
+#comparison{position:absolute;top:0;left:0;height:auto;width:200.5%;cursor:pointer}
+#performance.after #comparison{left:-100.3%}
+#study{top:49%;width:min(37.5%,690px)}
+#back{position:absolute;right:4.4%;top:4%;padding:.6em;display:flex;align-items:center;gap:11px;color:var(--low)}
+#back:hover{color:var(--aqua)}
+#back svg{width:1em;height:1em}
+.numeral,small,time,.source{font:400 12px/1.48 var(--mono);text-transform:uppercase;letter-spacing:.1em;color:var(--brass)}
+#study h2{font:italic 400 clamp(41px,3.93vw,86px)/1.22 Georgia,serif;letter-spacing:-.04em;margin:.16em 0 .26em}
+.explain{font-size:clamp(14px,1.13vw,22px);line-height:1.63;color:#e8d8ca;text-wrap:balance}
+.views{display:inline-flex;border:1px solid var(--line);border-radius:25px;padding:4px;gap:3px;margin:clamp(13px,1.6vw,33px) 0}
+.views button{padding:.53em 1.5em;line-height:1.55;border-radius:23px;font-size:clamp(14px,1.05vw,18px)}
+.views [aria-pressed=true]{background:var(--paper);color:#221308}
+.views #new[aria-pressed=true]{background:var(--aqua)}
+#plot{position:relative;width:100%;isolation:isolate;height:clamp(61px,5.9vw,100px);margin:1em 0 .46em}
+#plot svg,#seek{position:absolute;inset:0;width:100%;height:100%;margin:0}
+#seek{opacity:0;cursor:ew-resize;appearance:none}
+#seek::-webkit-slider-thumb{appearance:none;width:1px}
+#plot:focus-within{outline:2px solid var(--aqua);outline-offset:6px;border-radius:6px}
+#dot{position:absolute;width:12px;height:12px;background:#fffefa;border-radius:100%;box-shadow:0 0 13px var(--aqua);transform:translate(-50%,-50%);pointer-events:none}
+.legend{justify-content:space-between;gap:18px;line-height:1.3}
+.legend>div{text-align:right;font-size:clamp(12px,1vw,17px);color:var(--low)}
+.legend>div:first-child{text-align:left}
+.legend b{display:block;font:400 clamp(18px,1.65vw,27px)/1.5 var(--mono);letter-spacing:-.02em;color:var(--paper)}
+.legend>div:first-child b{color:var(--aqua)}
+.transport{margin-top:15px;gap:14px;border-top:1px solid var(--line);padding-top:16px}
+.circle{background:var(--paper);color:#190f08;display:grid;place-items:center;width:44px;height:44px;border-radius:100%;flex-shrink:0}
+.circle svg{height:17px;width:17px;fill:currentColor}
+.circle[aria-pressed=true] .paused,.circle[aria-pressed=false] .running{display:none}
+#caption{flex:1;text-align:left;font-size:clamp(13px,1vw,18px);color:#f8e2ca}
+#at{color:var(--low);font:400 13px var(--mono);white-space:nowrap}
+.doors{align-items:flex-start;gap:3.5%;position:relative;width:90%;margin:clamp(-26px,-1.5vw,-12px) auto 0}
+.card{display:block;flex:1 1 0;min-width:0}
+.card figure{aspect-ratio:2.13;position:relative;isolation:isolate;border-radius:13px;overflow:hidden;background:#120c07}
+.card img{display:block;height:100%;width:100%;object-fit:cover}
+.card figure:after{pointer-events:none;content:"";box-shadow:inset 0 0 0 1px #edc0922b;position:absolute;inset:0;border-radius:inherit}
+.card h2{font-weight:410;line-height:1.2;font-size:clamp(21px,2.05vw,43px);letter-spacing:-.041em;justify-content:space-between;gap:4px;margin:4px 0 10px}
+.card h2 span{font:300 .85em Manrope;color:var(--brass)}
+.card:hover h2 span{color:var(--aqua)}
+.card small{display:block;margin:23px 0 9px;font-size:clamp(11px,.85vw,17px)}
+.card p,footer{font-size:clamp(14px,1.05vw,20px);color:var(--low)}
+.card p{max-width:32em}
+.horn img{object-position:center 2%;width:109%;max-width:none;margin-left:-4%}
+.listen figure{display:flex;gap:0;align-items:center;background:radial-gradient(ellipse at 41% 55%,#5b3218,#1b0f09 80%)}
+.listen img{width:42%;height:auto;object-fit:cover;aspect-ratio:1;box-shadow:5px 5px 15px #0007;position:relative;z-index:1;margin-left:4%;border-radius:4px}
+#meter{width:48%;margin:0 5%;height:60%}
+.compare img{width:143%;margin-left:-3%;object-position:50% 51%}
+footer{width:90%;max-width:1980px;padding:clamp(30px,4.4vw,72px) 0}
+.details,.colophon{border-top:1px solid var(--line);align-items:baseline;gap:24px;justify-content:space-between;padding:23px 0}
+.details div{display:flex;gap:11px clamp(14px,1.8vw,38px);flex-wrap:wrap}
+.details b{font-weight:500;min-width:8em;color:var(--paper)}
+.details a{color:#e9d8c8}
+footer a:hover{color:var(--aqua)}
+.details a[download]::after{content:" ↓";color:var(--brass)}
+.colophon{padding-bottom:0;font-size:.915em;opacity:.9}
+.colophon a{text-decoration:underline;text-underline-offset:3px}
+.colophon p{max-width:47em}
+@media(min-width:2200px){
+ .wall{mask-image:linear-gradient(90deg,transparent,#000 4% 96%,transparent)}
+}
+@media(max-width:1110px){
+ #room{min-height:550px;height:57vw}
+ #study{width:42%}
+ #film{width:54%;height:auto;aspect-ratio:1.04;top:49%;transform:translateY(-50%)}
+ #film:before{position:absolute;content:"";z-index:1;inset:0 0 85%;background:linear-gradient(var(--night),transparent);pointer-events:none}
+ #back{top:2%;right:2.3%;font-size:14px}
+ #intro{width:49%}
+ .btn{font-size:14px;padding:.82em 1.07em}
+ .actions{gap:10px}
+ .hint{font-size:12px}
+ .card p{font-size:14px}
+ .colophon p:first-child{min-width:197px}
+ .colophon p:last-child{max-width:67%}
+ .views button{padding:.44em 1.2em}
+ .explain{font-size:14px}
+}
+@media(max-width:800px){
+ #room{height:auto;min-height:0;overflow:visible}
+ .wall{position:relative;aspect-ratio:1.26;max-height:65vh;overflow:hidden}
+ .wall img{object-position:20% 54%}
+ .wall:before{display:none}
+ .wall:after{background:linear-gradient(#090503bf,transparent 25%,transparent 74%,var(--night))}
+ header{height:68px;font-size:14px}
+ .headset span{display:none}
+ #intro,#performance,#study{position:relative;top:auto;left:auto;transform:none;width:90%;max-width:580px;margin:auto}
+ #intro{margin-top:-4vw;padding-bottom:38px}
+ h1{font-size:clamp(57px,12vw,79px)}
+ .sub{font-size:18px;margin-top:8px}
+ .actions{margin:26px 0 16px}
+ .hint{font-size:13px;text-wrap:balance}
+ .btn{min-height:45px}
+ #room:has(#performance:not([hidden])) .wall{display:none}
+ #performance{width:100%;max-width:none;padding-bottom:32px;background:var(--night)}
+ #film{position:relative;max-width:610px;margin:auto;transform:none;width:100%;mask-image:none;aspect-ratio:1.05;top:auto}
+ #film:before{height:16%;background:linear-gradient(#09050395,transparent)}
+ #study{margin-top:-2vw}
+ #study h2{font-size:36px;margin:.1em 0 .22em}
+ .explain{font-size:14px}
+ .views{margin:12px 0}
+ .legend b{font-size:19px;line-height:1.3}
+ #plot{height:50px;margin:.42em 0 .3em}
+ .transport{padding-top:14px;margin-top:11px;gap:12px}
+ #back{top:12px;right:3%;color:var(--paper);text-shadow:0 1px 8px #000}
+ .doors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px;margin-top:20px}
+ .doors a:last-child{grid-column:1/-1}
+ .card small{margin:13px 0 8px}
+ .details,.colophon{flex-direction:column;gap:14px}
+ .colophon{font-size:13px}
+ .colophon p:last-child{max-width:none}
+}
+@media(max-width:570px){
+ nav{gap:17px}
+ .doors{grid-template-columns:minmax(0,1fr);gap:32px;margin-top:8px}
+ .card h2{font-size:26px;margin-bottom:6px}
+ .card figure{aspect-ratio:2.07}
+ .btn{padding:.78em 1.1em}
+ .hint{max-width:220px;margin:auto}
+ .hint span{display:block}
+ .details div{gap:15px 23px}
+}
+@media(max-width:380px){
+ .actions{flex-direction:column;gap:12px}
+ .btn{min-width:187px}
+ .numeral{font-size:10px}
+ #caption{font-size:12px}
+ #study h2{font-size:32px}
+ #at{font-size:11px}
+}
+@media(max-height:752px) and (max-width:530px){
+ #film{max-width:calc(103dvh - 249px)}
+ #back{font-size:12px;top:7px}
+ #study .numeral,#study .explain{display:none}
+ #study h2{font-size:31px;margin:0}
+ #study{margin-top:-1vw}
+ .views{margin:9px 0 10px}
+ .views button{line-height:1.45;padding-block:.35em}
+ .transport{margin-top:8px;padding-top:8px}
+ #plot{height:40px;margin-top:6px}
+ #back{white-space:nowrap}
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ a,button,.card img,.card h2 span{transition:color .24s,transform .52s,background .23s,border-color .23s}
+ .card:hover img{transform:scale(1.035)}
+ .card:hover h2 span{transform:translate(2px,-2px)}
+ #performance:not([hidden]){animation:reveal .43s ease-out both}
+ @keyframes reveal{0%{opacity:0}100%{opacity:1}}
+}
+</style>
+</head>
+<body>
+<main>
+ <section id="room" aria-label="The rehearsal room">
+  <div class="wall"><img src="Film/stills/02-Room.jpg" alt="A glass player sits with a brass trumpet across their lap in a pool of amber light."></div>
+  <header>
+   <div class="headset" aria-label="Use headphones">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true">
+     <path d="M3 17V12a9 9 0 1 1 18 0v5"/><rect x="3" y="13" width="5" height="8" rx="2"/><rect x="16" y="13" width="5" height="8" rx="2"/>
+    </svg><span>Use headphones</span>
+   </div>
+   <nav aria-label="Collection">
+    <a href="Film/index.html">Film</a>
+    <a href="Listening/index.html">Listen</a>
+    <a href="Vayu.html#notes">Notebook</a>
+   </nav>
+  </header>
+  <div id="intro">
+   <h1>VĀYU</h1>
+   <p class="sub">A B♭ trumpet for the browser</p>
+   <div class="actions">
+    <a class="btn primary" id="play" href="Vayu.html">
+     Play VĀYU
+     <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 10H17M10 3l7 7-7 7"/></svg>
+    </a>
+    <button class="btn secondary" id="hear" aria-controls="performance" hidden>
+     <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+      <path d="M2 9v3M6 4v12M10 1v18M14 6v8M18 8v4"/>
+     </svg>Hear one breath
+    </button>
+   </div>
+   <p class="hint">Hold <kbd>A</kbd> for breath. <span>Use <kbd>J</kbd><kbd>K</kbd><kbd>L</kbd> for the valves.</span></p>
+  </div>
+  <div id="performance" hidden>
+   <div id="film">
+    <video playsinline preload="none" id="comparison" aria-label="Glass player taking a breath and playing a low note." src="Film/Vayu-Glass.mp4"></video>
+   </div>
+   <button id="back" title="Back to the room · Esc" aria-keyshortcuts="Escape">
+    <svg viewBox="0 0 18 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 3L15 15M3 15L15 3"/></svg>Back to the room
+   </button>
+   <div id="study">
+    <div class="numeral">One breath · Two views</div>
+    <h2>Through glass</h2>
+    <p class="explain">Watch the arm cross the lungs. Switch views to see how the glass changes their depth.</p>
+    <div class="views" role="group" aria-label="Arm treatment">
+     <button id="old" aria-pressed="false">Earlier</button>
+     <button id="new" aria-pressed="true">Revised</button>
+    </div>
+    <div class="legend">
+     <div>Lung volume<b id="air"></b></div>
+     <div>Breath pressure<b id="pressure"></b></div>
+    </div>
+    <div id="plot">
+     <svg viewBox="0 0 444 80" preserveAspectRatio="none" fill="none" aria-hidden="true">
+      <defs>
+       <linearGradient id="wash" x1="0" x2="0" y1="0" y2="1">
+        <stop stop-color="#53dfdf" stop-opacity=".18"/><stop offset="1" stop-color="#53dfdf" stop-opacity="0"/>
+       </linearGradient>
+       <clipPath id="played"><rect id="elapsed" width="0" height="80"/></clipPath>
+      </defs>
+      <path d="M0 40H444M111 0V80M222 0V80M333 0V80" stroke="#fff3e536" stroke-dasharray="1.3 4"/>
+      <path id="fill" fill="url(#wash)" clip-path="url(#played)"/>
+      <path id="curve" stroke="#adedf37a" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+      <path id="trace" stroke="var(--aqua)" stroke-width="2" vector-effect="non-scaling-stroke" clip-path="url(#played)"/>
+     </svg>
+     <span id="dot"></span>
+     <input type="range" id="seek" min="0" max="221" step="1" value="0" aria-label="Position in the breath" title="Drag along the lung volume curve to pause and inspect">
+    </div>
+    <div class="transport">
+     <button id="pause" aria-pressed="false" class="circle" aria-label="Play breath" aria-keyshortcuts="Space" title="Play or pause · Space">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path class="paused" d="M5 2L19 10L5 18Z"/><path class="running" d="M4 2H8V18H4ZM12 2H16V18H12Z"/></svg>
+     </button>
+     <span id="caption" role="status"></span>
+     <span id="at"></span>
+    </div>
+   </div>
+  </div>
+ </section>
+ <div class="doors">
+  <a href="Film/index.html" class="card horn">
+   <figure><img alt="" src="Film/support/06-Valves.jpg"></figure>
+   <small>Film &nbsp;/&nbsp; 4K · 01:28</small>
+   <h2>Three feet away<span aria-hidden="true">↗</span></h2>
+   <p>Follow the first note from the lips to the bell. One performance drives the sound and the picture.</p>
+  </a>
+  <a href="Listening/index.html" class="card listen">
+   <figure><img alt="" src="Listening/support/cover.png"><svg id="meter" viewBox="0 0 200 96" preserveAspectRatio="none" aria-hidden="true"><path stroke="#f8c281" stroke-width="2" stroke-linecap="round" d="/*audio*/"/></svg></figure>
+   <small>Listen &nbsp;/&nbsp; Lossless · 03:28</small>
+   <h2>Eight studies in air<span aria-hidden="true">↗</span></h2>
+   <p>Start with one breath through a straight tube. Hear how the instrument changes across eight recordings.</p>
+  </a>
+  <a href="Vayu.html#study/glass" class="card compare">
+   <figure><img alt="" src="Film/support/04-Lungs.jpg"></figure>
+   <small>Notebook &nbsp;/&nbsp; Anatomy</small>
+   <h2>What a litre looks like<span aria-hidden="true">↗</span></h2>
+   <p>See how five lung lobes fit the player. Explore what makes them move as the musician breathes.</p>
+  </a>
+ </div>
+</main>
+<footer>
+ <div class="details">
+  <b>Inside the build</b>
+  <div>
+   <a href="Sotto.html">Sotto workbench</a>
+   <a href="Vayu.html#research">Research</a>
+   <a href="Vayu.html#prompts">Prompts</a>
+   <a href="Vayu.html#timeline">Timeline</a>
+   <a href="Vayu.html#credits">Credits</a>
+  </div>
+ </div>
+ <div class="details">
+  <b>Release files</b>
+  <div>
+   <a href="Film/index.html#depth">Compare the glass</a>
+   <a href="Film/index.html#drafts">X drafts</a>
+   <a href="Verification/Results.txt">Verification</a>
+   <a href="Start%20here.txt">File guide</a>
+   <a href="Source.zip" download>Source</a>
+   <a href="For%20X.zip" download>Kit for X</a>
+  </div>
+ </div>
+ <div class="colophon">
+  <p>VĀYU by Saurabh Arora. Built with OpenAI Codex.<br><a href="https://playtime.sh/vayu" target="_blank" rel="noreferrer">Play online</a></p>
+  <p>Five lung surfaces adapted from <a href="https://doi.org/10.5281/zenodo.22688904" target="_blank" rel="noreferrer">TotalSegmentator v3</a> by Jakob Wasserthal, University Hospital Basel, under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>. We smoothed and fitted the surfaces to the player and added synthetic airways.</p>
+ </div>
+</footer>
+<script>
+// One file stores both views of the same breath. Move the crop window
+// without touching the media clock, even when the player is paused.
+const data=/*breath*/
+const get=id=>document.getElementById(id)
+const v=get('comparison'),preview=get('performance'),range=get('seek')
+const bySide=document.querySelector('header'),intro=get('intro')
+const last=data.points.length-1,fps=data.fps
+range.max=last
+const volumes=data.points.map(x=>x[0])
+const lo=Math.min(...volumes),hi=Math.max(...volumes)
+const y=q=>72-64*(q-lo)/(hi-lo)
+const curve=volumes.map((q,i)=>(i?'L':'M')+(444*i/last).toFixed(2)+' '+y(q).toFixed(2)).join('')
+for(const id of ['trace','curve'])get(id).setAttribute('d',curve)
+get('fill').setAttribute('d',curve+'L444 80H0Z')
+function choose(revised){
+ preview.classList.toggle('after',revised)
+ get('old').setAttribute('aria-pressed',String(!revised))
+ get('new').setAttribute('aria-pressed',String(revised))
+ v.setAttribute('aria-label',revised?'The glass arm reflects the room in front of the lungs.':'The arm nearly disappears in front of the lungs.')
+}
+get('old').onclick=()=>choose(false)
+get('new').onclick=()=>choose(true)
+function draw(index){
+ const position=index/last,[volume,pascals]=data.points[index]
+ range.value=index
+ const at=(index+.5)/fps
+ const litres=volume.toFixed(2)+' L',pressure=(pascals*.001).toFixed(2).replace('-','−')+' kPa'
+ get('air').textContent=litres
+ get('pressure').textContent=pressure
+ get('dot').style.left=position*100+'%'
+ get('dot').style.top=y(volume)*1.25+'%'
+ get('elapsed').setAttribute('width',444*position)
+ get('at').textContent=(v.ended?(last+1)/fps:at).toFixed(2)+' s'
+ range.setAttribute('aria-valuetext',get('at').textContent+', '+litres+', '+pressure)
+ const cue=data.cues.find(c=>at>=c[0]&&at<c[1])?.[2]||''
+ if(get('caption').textContent!==cue)get('caption').textContent=cue
+}
+function from(t){return Math.min(last,Math.max(0,Math.floor(t*fps+.00001)))}
+let loop=0
+function sync(){
+ const running=!v.paused&&!v.ended
+ get('pause').setAttribute('aria-pressed',String(running))
+ cancelAnimationFrame(loop)
+ if(preview.hidden)return
+ draw(from(v.currentTime))
+ if(running&&!v.requestVideoFrameCallback)loop=requestAnimationFrame(sync)
+}
+function frame(now,meta){
+ if(!preview.hidden&&!v.seeking)draw(from(meta.mediaTime))
+ v.requestVideoFrameCallback(frame)
+}
+if(v.requestVideoFrameCallback)v.requestVideoFrameCallback(frame)
+v.onplay=v.onpause=v.onended=v.onseeked=sync
+function error(){
+ if(!preview.hidden)get('caption').textContent='Open Film/Vayu-Glass.mp4 to watch this clip.'
+}
+v.onerror=error
+function roll(){
+ if(v.ended)v.currentTime=0
+ v.play().catch(e=>{if(e.name!=='AbortError')error()})
+}
+function toggle(){
+ if(!v.paused&&!v.ended)v.pause()
+ else roll()
+}
+get('pause').onclick=v.onclick=toggle
+range.oninput=()=>{
+ const frame=+range.value
+ v.pause()
+ v.currentTime=(frame+.5)/fps
+ draw(frame)
+}
+get('hear').hidden=false
+get('hear').onclick=()=>{
+ bySide.hidden=intro.hidden=true
+ preview.hidden=false
+ choose(true)
+ if(v.readyState)v.currentTime=0
+ draw(0)
+ roll()
+ get('pause').focus({preventScroll:true})
+ window.scrollTo(0,0)
+}
+function leave(){
+ v.pause()
+ preview.hidden=true
+ bySide.hidden=intro.hidden=false
+ get('hear').focus({preventScroll:true})
+ window.scrollTo(0,0)
+}
+get('back').onclick=leave
+window.addEventListener('keydown',e=>{
+ if(preview.hidden||e.altKey||e.metaKey||e.ctrlKey||e.shiftKey)return
+ if(e.key==='Escape'){e.preventDefault();leave();return}
+ if(e.target===range)return
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+    e.preventDefault()
+    choose(e.key==='ArrowRight')
+ }else if(e.key===' '&&!e.target.closest('a,button')){
+    e.preventDefault()
+    if(!e.repeat)toggle()
+ }
+})
+window.addEventListener('pagehide',()=>v.pause())
+</script>
+</body>
+</html>

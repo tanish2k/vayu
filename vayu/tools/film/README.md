@@ -104,3 +104,20 @@ Open `build/Listening/index.html` to play the eight studies. Use `build/Vayu-lis
 The first seven studies come from Sotto. The last track is the 88-second VĀYU solo. The player uses the waveform of the finished recording for navigation. The synthesiser has no dependency on these recordings.
 
 The program measures each duration in stereo sample pairs. The first and last studies keep their original samples. The middle six use static gains and triangular dither. The two tube comparisons use the same gain adjustment. The program checks the Apple Lossless file against the complete 24-bit PCM signal. It verifies the embedded cover and all chapter start times.
+
+## Assemble the offline collection
+
+Use a full Git clone of the release and Python 3.12. First complete the renders, Replay checks, encodes, viewing pages and listening release above. Then run the following commands.
+
+```sh
+python3 vayu/tools/film/collect.py
+node vayu/tools/film/collection-check.mjs build/Vayu-Release
+WEBKIT=1 node vayu/tools/film/collection-check.mjs build/Vayu-Release
+(cd build/Vayu-Release && shasum -a 256 -c Checksums.sha256)
+```
+
+Open `build/Vayu-Release/index.html`. Choose **Hear one breath** and switch between **Earlier** and **Revised**. Both views use the same video frame. The light and materials change, and the performance clock keeps running. Drag along the curve to inspect the lung volume. The pressure reading is the signed drive of the respiratory model. Each point uses the sample at the centre of one film frame. The album image uses the first study's amplitude envelope.
+
+The collection uses the committed source and the two standalone apps in that revision. The package checks the scores, player, audio exports, films, album, transfer kit and report files. It writes a new folder and ZIP under `build/`. Use `--name` to create another copy. Use `--ref` to specify the source commit. The release tool checks that the player matches the captured performance.
+
+Use `python3 vayu/tools/film/collect.py --preview` to review the page during development. Run `node vayu/tools/film/collection-check.mjs` without a directory to check that preview. It includes the viewing and listening folders. Only the full release contains the player, source, transfer archive and verification files. All page checks run with the network disabled.
