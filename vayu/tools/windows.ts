@@ -56,18 +56,15 @@ for(let step=0;step<=100;step++){
      if(!moving)continue
      // Evaluate the continuous drill field used to machine the spool.
      // The animated stream should remain inside its own passage.
-     const line=diff(stop,start)
+     const map=run.map!
      const inside=(p:Vector3)=>{
-         p.y-=dy
-         const polar=Math.hypot(p.x-c.x,p.z-c.z)
-         const bore=(f:Vector3)=>{
-            const tmp=diff(p,c),a=diff(f,c)
-            const arc=R*Math.atan2(tmp.x*a.z-tmp.z*a.x,tmp.x*a.x+tmp.z*a.z)
-            return Math.hypot(arc,p.y-f.y)
-         }
-         const a=diff(p,start),t=clamp(line.dot(a)/line.lengthSq())
-         const tube=a.addScaledVector(line,-t).length()
-         const x=mix(tube,Math.min(bore(start),bore(stop)),range(polar,R-3.7,R-.48))-mm
+         const dx=p.x-c.x,dz=p.z-c.z
+         const along=dx*map.x+dz*map.z
+         const lateral=dx*map.z-dz*map.x
+         const polar=Math.hypot(dx,dz)
+         const t=along/Math.sqrt(R*R-lateral*lateral)
+         const arc=R*Math.asin(lateral/R)
+         const x=map.wall(t,arc,p.y-dy-map.base)-mm
          return {x,polar,t}
      }
      for(let j=from+n;j<to-n;j++){

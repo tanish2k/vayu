@@ -35,8 +35,8 @@ export class BoreTrace{
      this.spans=regionLengths(layout)
      this.maps=layout.routes.map(r=>({
        direct:new BoreMap(r.index,r.from,r.to),
-       start:new BoreMap(r.index,r.from,r.slide[0]),
-       end:new BoreMap(r.index,r.slide.at(-1)!,r.to)
+       start:new BoreMap(r.index,r.from,r.slide[0],1),
+       end:new BoreMap(r.index,r.slide.at(-1)!,r.to,2)
      }))
   }
   follow(s:State,route:Selector='auto',i=0){

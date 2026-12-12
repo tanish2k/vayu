@@ -144,8 +144,14 @@ struct Branches {
             tap(27,drum(v.end.window),v.end.window.flow);
             tap(31,drum(v.right.loop),-v.right.loop.flow);
             for(int k=1;k<4;k++){
+#ifdef SOTTO_CONTOURS
+                int l=2*k-2;
+                tap(k,v.start.shape.field(l),v.start.shape.field(l+1));
+                tap(k+27,v.end.shape.field(l),v.end.shape.field(l+1));
+#else
                 line(v.start.outward,v.start.inward,v.start.samples,k*.25,p.z,o[k],o[bins+k]);
                 line(v.end.inward,v.end.outward,v.end.samples,k*.25,p.z,o[k+27],o[bins+k+27]);
+#endif
             }
             for(int k=1;k<21;k++)line(v.longR,v.longL,v.slide(),k/21.,p.z,o[5+k],o[bins+5+k]);
 #else
@@ -156,7 +162,14 @@ struct Branches {
             o[68]=v.left.through.flow*1000./p.z;
             o[69]=v.left.loop.flow*1000./p.z;
             o[70]=v.pos;o[71]=v.speed;
+#ifdef SOTTO_CONTOURS
+            for(int j=1;j<7;j++){
+                o[72+j]=float(v.bore.field(2*j-2));
+                x[shortFlow+8*i+j]=float(1000.*v.bore.field(2*j-1)/p.z);
+            }
+#else
             for(int j=0;j<8;j++)line(v.shortR,v.shortL,v.direct,j/7.,p.z,o[72+j],x[shortFlow+8*i+j]);
+#endif
 #ifdef SOTTO_WINDOWS
             o[72]=float(drum(v.left.through));o[79]=float(drum(v.right.through));
             x[shortFlow+8*i]=o[68];

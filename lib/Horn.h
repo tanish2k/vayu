@@ -138,6 +138,19 @@ struct Horn {
         }
         for(int i=0;i<3;i++)valves[i].set(b.extra[i],b.radius,b.loss,b.valves[i],b.spacing,b.travelTime,i);
     }
+#ifdef SOTTO_DRILLED
+    void scatterBlock(double fwd,double last){
+        auto &a=valves[portIndex(0)],&b=valves[portIndex(1)],&c2=valves[portIndex(2)];
+        // Input at the third piston, outlet at the first. Read both ends
+        // before writing either, so all waves advance by one time step.
+        auto &ab=links[1],&bc=links[0];
+        c2.tick(bc.forward.incident,last);
+        b.tick(ab.forward.incident,bc.back.incident);
+        a.tick(fwd,ab.back.incident);
+        ab.push(a.toRight,b.toLeft);
+        bc.push(b.toRight,c2.toLeft);
+    }
+#endif
     double prepare(double fwd,Radiation &rad,double &exitFlow){
         for(auto &v:valves)v.read();
         auto &a=valves[portIndex(0)],&b=valves[portIndex(1)],&c2=valves[portIndex(2)];
@@ -173,14 +186,7 @@ struct Horn {
         flare.tick(flareF.process(s+delta),reflected);
         }
 #ifdef SOTTO_DRILLED
-        // Input at the third piston, outlet at the first. Read both ends
-        // before writing either, so all waves advance by one time step.
-        auto &ab=links[1],&bc=links[0];
-        c2.tick(bc.forward.incident,last);
-        b.tick(ab.forward.incident,bc.back.incident);
-        a.tick(fwd,ab.back.incident);
-        ab.push(a.toRight,b.toLeft);
-        bc.push(b.toRight,c2.toLeft);
+        scatterBlock(fwd,last);
 #else
         double ab=ValveEnd::join(a.right,b.left),bc=ValveEnd::join(b.right,c2.left);
         c2.tick(b.right.result(bc),last);

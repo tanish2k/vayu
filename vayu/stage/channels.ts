@@ -50,7 +50,7 @@ export class Channels{
         const ends:End[]=[]
         const axis=valveCenter(i)
         const startPort=way[0],endPort=way.at(-1)!
-        const map=moving?new BoreMap(i,startPort.toArray(),endPort.toArray()):undefined
+        const map=moving?new BoreMap(i,startPort.toArray(),endPort.toArray(),bypass?start===0?1:2:0):undefined
         if(map){
            for(let r=0;r<way.length;r++){
               const {xi,a,y,contact}=map.ring(r/(way.length-1))

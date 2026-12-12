@@ -1,5 +1,6 @@
 // Derive transit times from the same drill coordinates that produce the
 // machined solids. Lengths in this generated file are in metres.
+import {createHash} from 'node:crypto'
 import {readFileSync,writeFileSync} from 'node:fs'
 const ref=new URL('../engine/brass/ports.json',import.meta.url)
 const {points}=JSON.parse(readFileSync(ref,'utf8'))
@@ -24,5 +25,9 @@ const out=[
 ].join('\n')
 const path=new URL('../engine/native/Drilling.inc',import.meta.url)
 if(process.argv.includes('--check')){
+   const hash=createHash('sha256')
+   for(const name of ['ports','contours'])hash.update(readFileSync(new URL(name+'.json',ref)))
+   if(!readFileSync(new URL('../engine/native/Passages.inc',import.meta.url),'utf8').includes(hash.digest('hex')))
+     throw Error('Regenerate the piston scattering table')
    if(out!==readFileSync(path,'utf8'))throw Error('Run node scripts/ports.mjs')
 }else writeFileSync(path,out)

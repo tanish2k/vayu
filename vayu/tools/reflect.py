@@ -53,9 +53,9 @@ def models(f,h=.39,root=out):
     return parts
 def band(f,top):
     return .5+.5*np.cos(np.pi*np.clip(f*2/top-1,0,1))
-def profiles(h=.39,top=15000):
+def profiles(h=.39,top=15000,root=out):
     f=np.fft.rfftfreq(4095,1/50000)
-    parts=models(f,h)
+    parts=models(f,h,root)
     results={}
     for mask in range(8):
         R=sweep(f,mask,parts)
@@ -63,7 +63,15 @@ def profiles(h=.39,top=15000):
         results[mask]=(*curve,R)
     return results
 if __name__=='__main__':
-    for mask,(x,r,s) in profiles().items():
+    import argparse
+    p=argparse.ArgumentParser()
+    p.add_argument('--formed',action='store_true')
+    p.add_argument('--size',type=float)
+    p.add_argument('--band',type=float,default=15000)
+    opt=p.parse_args()
+    h=opt.size or (.35 if opt.formed else .39)
+    target=out/'formed' if opt.formed else out
+    for mask,(x,r,s) in profiles(h,opt.band,target).items():
         pick=np.argmin(r)
         print('%d  min %.2f mm at %.1f mm  max %.2f  max |R| under 2 kHz %.2f'%(mask,r[pick],x[pick],r.max(),abs(s[:164,0,0]).max()))
         if mask==0:print(r[22:54].round(2))

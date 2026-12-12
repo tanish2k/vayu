@@ -12,21 +12,24 @@ import time, argparse, json
 import numpy as np
 from scipy import sparse, linalg
 from scipy.sparse import linalg as sla
-from drill import Passage, channels, preset, layout, order, R, rad
+from drill import Passage, channels, preset, layout, order, R, rad, contours
 
 area=np.pi*rad**2
 sound=346200.
 out=Path(__file__).resolve().parents[2]/'build/vayu/cavity'
 routes=layout(preset,order)[::-1]
 names=['direct','start','end']
-def source(i):
-    return Passage(channels(routes[i//3])[i%3])
+def source(i,formed=False):
+    holes=channels(routes[i//3]);k=i%3
+    params=contours()[i//3,k] if formed else None
+    return Passage(holes[k],holes,k,params)
 
 @dataclass
 class Mesh:
     p:np.ndarray
     t:np.ndarray
     tag:np.ndarray
+    layer:np.ndarray
 
 def cut(xyz,phi,tag,near=.003):
     """Six tets per nonempty cell, clipped on linear iso-surfaces.
@@ -37,6 +40,7 @@ def cut(xyz,phi,tag,near=.003):
     sx,sy,sz=stride=(shape[1]*shape[2],shape[2],1)
     base=np.arange(phi.size,dtype=np.int32).reshape(shape)[:-1,:-1,:-1].ravel()
     xyz=xyz.reshape(-1,3);phi=phi.ravel();tag=tag.ravel()
+    layer=np.repeat(np.arange(shape[0],dtype=float),sx)
     full=sx+sy+sz
     active=np.zeros(len(base),bool)
     for offset in [0,sx,sy,sz,sx+sy,sy+sz,sz+sx,full]:
@@ -49,7 +53,7 @@ def cut(xyz,phi,tag,near=.003):
         tet.append(a[np.all(sign,axis=1)])
         boundary=np.any(sign,axis=1)&~np.all(sign,axis=1)
         if boundary.any():edge.append(a[boundary])
-    if not edge:return Mesh(xyz,np.concatenate(tet),tag)
+    if not edge:return Mesh(xyz,np.concatenate(tet),tag,layer)
     edge=np.concatenate(edge)
     sign=phi[edge]<0
     # A Kuhn simplex already has ascending global indices.
@@ -69,6 +73,7 @@ def cut(xyz,phi,tag,near=.003):
     u=np.clip(u,near,1-near)
     v=points[inv]
     xyz=np.concatenate([xyz,xyz[a]+u[:,None]*(xyz[b]-xyz[a])])
+    layer=np.r_[layer,layer[a]+u*(layer[b]-layer[a])]
     tag=np.r_[tag,np.where(tag[a]==tag[b],tag[a],0)]
     e,f,g=[r.reshape(p.shape) for r,p in zip(np.split(v,np.cumsum([j.size for j in crossed])[:-1]),crossed)]
     tet.append(np.stack([one[0],*e],axis=1))
@@ -81,7 +86,7 @@ def cut(xyz,phi,tag,near=.003):
     active[t]=1
     index=active.astype(bool)
     rep=active.cumsum(dtype=np.int32)-1
-    return Mesh(xyz[index],rep[t],tag[index])
+    return Mesh(xyz[index],rep[t],tag[index],layer[index])
 
 def faces(mesh):
     p,t,tag=mesh.p,mesh.t,mesh.tag
@@ -102,9 +107,9 @@ def faces(mesh):
     apertures=[measure[np.all(tag[ext]==k,axis=1)].sum() for k in [1,2]]
     return np.array(apertures)
 
-def grid(path,h,offset=0.,near=.003):
-    half=np.ceil(R/h)
-    u=np.linspace(-1,1,int(2*half)+1)
+def grid(path,h,offset=0.,near=.003,sections=2):
+    steps=sections*int(np.ceil(2*R/(sections*h)))
+    u=np.linspace(-1,1,steps+1)
     phi=R*np.linspace(-1.5704,1.5704,int(np.ceil(np.pi*R/h))+1)
     y=path.pair[:,1]
     y=np.arange(y.min()-rad-3+offset*h,y.max()+rad+4,h)
@@ -219,10 +224,42 @@ def exact(K,M,f,ref=area):
     A=K-(k*k)*M+sparse.diags(np.r_[np.full(2,1j*k*ref),np.zeros(n-2)])
     return sla.splu(A.tocsc(),permc_spec='MMD_AT_PLUS_A').solve(2j*k*ref*B)[:2]-np.eye(2)
 
-def solve(i,h,order=5,check=False,write=False,offset=0.,near=.003):
+def observe(mesh,index,B,sections):
+    """Pressure averages on ruled cross sections. Accumulate volume
+    integrals of the linear pressure field between successive surfaces.
+    In the frequency domain -jk times that integral gives the difference
+    in through current, expressed as equivalent pressure times area.
+    """
+    v,t,layer=mesh.p,mesh.t,mesh.layer
+    lt=layer[t]
+    stride=layer.max()/sections
+    probe=[];areas=[]
+    for i in range(sections+1):
+        on=lt==i*stride
+        # One triangle per incident slab on just one side of the cut.
+        ok=(on.sum(axis=1)==3)
+        ok&=lt.max(axis=1)>i*stride if i<sections else lt.min(axis=1)<i*stride
+        face=t[ok][on[ok]].reshape(-1,3)
+        a,b,c=v[face].transpose(1,0,2)
+        size=.5*np.linalg.norm(np.cross(b-a,c-a),axis=1)
+        areas.append(size.sum())
+        w=np.bincount(index[face].ravel(),weights=np.repeat(size/3.,3),minlength=len(B))
+        probe.append((w/w.sum())@B)
+    flow=np.zeros((sections+1,B.shape[1]))
+    bins=np.floor(lt.mean(1)/stride).astype(np.int8)
+    for j in range(sections):
+        segment=t[bins==j]
+        a,b,c,d=v[segment].transpose(1,0,2)
+        volume=np.abs(np.einsum('ij,ij->i',b-a,np.cross(c-a,d-a)))/6.
+        w=np.bincount(index[segment].ravel(),weights=np.repeat(volume*.25,4),minlength=len(B))
+        flow[j+1]=flow[j]+w@B
+    return np.array(probe),flow,np.array(areas)
+
+def solve(i,h,order=5,check=False,write=False,offset=0.,near=.003,formed=False):
     begin=time.perf_counter()
-    path=source(i) if i>=0 else None
-    mesh=grid(path,h,offset=offset,near=near) if path else straight(h)
+    path=source(i,formed) if i>=0 else None
+    sections=(4 if i%3 else 7) if formed else 2
+    mesh=grid(path,h,offset=offset,near=near,sections=sections) if path else straight(h)
     if check:
         apertures=faces(mesh)
         assert abs(apertures/area-1).max()<.017
@@ -236,6 +273,10 @@ def solve(i,h,order=5,check=False,write=False,offset=0.,near=.003):
     change=(mass+comp)/2-L
     data=dict(case=i,h=h,ports=ref,nodes=n,elements=len(mesh.t),L=L,
               mass=mass,volume=comp,change=change,K=Kr,M=Mr)
+    if formed and path:
+        measure,flux,sizes=observe(mesh,v,B,sections)
+        assert np.allclose(flux[-1],Mr[0]+Mr[1],rtol=1.e-7,atol=1.e-8)
+        data.update(P=measure,U=flux,sizes=sizes,profile=path.params)
     if order:
         f=np.arange(40,19210,40.)
         s=scattering(Kr,Mr,f,ref)
@@ -254,8 +295,9 @@ def solve(i,h,order=5,check=False,write=False,offset=0.,near=.003):
         delay=-phase*sound/(2*np.pi*f)
         data.update(f=f,S=s,delay=delay,max_refl=maximum,energy=loss)
     if write:
-        out.mkdir(exist_ok=True,parents=True)
-        np.savez_compressed(out/f'{i}-{h:.3f}.npz',**data)
+        dest=out/'formed' if formed else out
+        dest.mkdir(exist_ok=True,parents=True)
+        np.savez_compressed(dest/f'{i}-{h:.3f}.npz',**data)
     elapsed=time.perf_counter()-begin
     print(f'{i:2d} {h:.3f} {n:7d}  L {L:7.3f}  M {mass:7.3f}  V {comp:7.3f}  delta {change:7.3f}  |R| {data.get("max_refl",0):5.3f}  {elapsed:5.2f}s',flush=True)
     return data
@@ -267,8 +309,9 @@ if __name__=='__main__':
     p.add_argument('--modes',type=int,default=5)
     p.add_argument('--check',action='store_true')
     p.add_argument('--write',action='store_true')
+    p.add_argument('--formed',action='store_true')
     p.add_argument('--offset',type=float,default=0.)
     p.add_argument('--near',type=float,default=.003)
     opt=p.parse_args()
     for h in opt.size:
-        for i in opt.cases or range(9):solve(i,h,opt.modes,opt.check,opt.write,opt.offset,opt.near)
+        for i in opt.cases or range(9):solve(i,h,opt.modes,opt.check,opt.write,opt.offset,opt.near,opt.formed)

@@ -2,6 +2,10 @@
 #include "Drilling.inc"
 #ifndef COMPARE_SINGLE
 #define SOTTO_WINDOWS
+#ifndef COMPARE_CYLINDERS
+#define SOTTO_CONTOURS
+#include "Cavity.h"
+#endif
 #endif
 // Each 4.84 mm ferrule has a transit time between one and two samples.
 // Use a one-sample delay followed by a first-order Thiran allpass.
@@ -95,13 +99,21 @@ struct DrilledLeg {
     Loss fromValve,fromSlide;
     Port window;
     double samples{},pressure{};
+#ifdef SOTTO_CONTOURS
+    Cavity shape;
+    bool returning{};
+#endif
     void set(double length,double bore,double loss){
        samples=rate*length/c;
        fromValve.set(length,bore,loss);
        fromSlide.set(length,bore,loss);
     }
     double accept(double slide,double M,double inv,double friction){
+#ifdef SOTTO_CONTOURS
+       window.prepare(fromValve.process(returning?shape.left:shape.right),M,inv,friction);
+#else
        window.prepare(fromValve.process(outward.read(samples)),M,inv,friction);
+#endif
        // p = 2 incident - flow on the slide side.
        // flow = admit * p + freeFlow on the piston side.
        pressure=(2.*slide-window.freeFlow)/(1.+window.admit);
@@ -109,7 +121,11 @@ struct DrilledLeg {
        return pressure-slide;
     }
     double incoming(){
+#ifdef SOTTO_CONTOURS
+       return fromSlide.process(returning?shape.right:shape.left);
+#else
        return fromSlide.process(inward.read(samples));
+#endif
     }
 };
 #endif
@@ -125,6 +141,9 @@ struct Valve {
     double direct{};
 #ifdef SOTTO_WINDOWS
     DrilledLeg start,end;
+#ifdef SOTTO_CONTOURS
+    Cavity bore;
+#endif
     double slide()const{return len-start.samples-end.samples;}
     // A synthetic 25 mm extension can leave only 1.67 samples between
     // the supplementary windows. Keep that leg strictly causal.
@@ -156,6 +175,10 @@ struct Valve {
 #ifdef SOTTO_DRILLED
         forward.set(drum,bore,loss);back.set(drum,bore,loss);
 #ifdef SOTTO_WINDOWS
+#ifdef SOTTO_CONTOURS
+        this->bore.set(index*3);
+        start.shape.set(index*3+1);end.shape.set(index*3+2);end.returning=true;
+#endif
         start.set(Drilling::start[index],bore,loss);
         end.set(Drilling::end[index],bore,loss);
         double run=ext+drum-Drilling::start[index]-Drilling::end[index];
@@ -202,8 +225,13 @@ struct Valve {
         double u=start.incoming(),v=end.incoming();
         double x=lp.process(readSlide(longL));
         double y=rp.process(readSlide(longR));
+#ifdef SOTTO_CONTOURS
+        left.prepare(back.process(bore.left),u,ma,mb,a,b,friction);
+        right.prepare(forward.process(bore.right),v,ma,mb,a,b,friction);
+#else
         left.prepare(back.process(shortL.read(direct)),u,ma,mb,a,b,friction);
         right.prepare(forward.process(shortR.read(direct)),v,ma,mb,a,b,friction);
+#endif
         longR.write(start.accept(x,mb,b,friction*b));
         longL.write(end.accept(y,mb,b,friction*b));
 #elif defined(SOTTO_DRILLED)
@@ -218,6 +246,13 @@ struct Valve {
 #ifdef SOTTO_WINDOWS
         left.finish(fromLeft,shortR,start.outward);
         right.finish(fromRight,shortL,end.outward);
+#ifdef SOTTO_CONTOURS
+        bore.tick(shortR.tap(1),shortL.tap(1));
+        start.shape.tick(start.outward.tap(1),start.inward.tap(1));
+        // The third fitted two-port is oriented from the slide to the
+        // common outlet. Its local sample positions count forwards.
+        end.shape.tick(end.inward.tap(1),end.outward.tap(1));
+#endif
 #else
         left.finish(fromLeft,shortR,longR);
         right.finish(fromRight,shortL,longL);

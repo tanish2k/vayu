@@ -28,15 +28,47 @@ def pipe(a,b,c,endpoints):
     mouth=np.minimum(port(f),port(g))
     p=np.clip((np.hypot(a,c)-R+3.7)/3.22,0,1)
     return inner+p*p*(3-2*p)*(mouth-inner)
-def field(a,b,c,holes):
+def shape(x,y,z,holes,index,params):
+    pair=holes[index]
+    dx,_,dz=pair[1]-pair[0]
+    length=np.hypot(dx,dz)
+    tangent=np.array([dz,0,-dx])/length
+    angle=pair[0]@tangent
+    if abs(angle)<1.e-8:angle=0.
+    base=pipe(x,y,z,pair)-rad
+    if params is None:return base
+    width,span,*terms=params
+    # Keep the final part of the port circular on the sleeve.
+    d=R-np.hypot(x,z)
+    f=np.clip((d-.375)/span,0,1)
+    if terms:
+        u,v,w,lip=terms
+        q=pair[0]
+        dx,dy,dz=pair[1]-q
+        xc=x-q[0];yc=y-q[1];zc=z-q[2]
+        h=np.clip((xc*dx+yc*dy+zc*dz)/(dx*dx+dy*dy+dz*dz),-.125,1.125)
+        t=h*2-1
+        mid=(xc*tangent[0]+zc*tangent[2])/rad*np.sign(angle)
+        slope=(yc-dy*h)*t/rad*np.sign(dy)
+        width=width+u*(t*t-.3333)+v*mid+w*slope+lip*(1-f)
+        width=.5*(width+np.sqrt(width*width+.01))
+    change=width*f*f*(3-2*f)
+    other=np.minimum(*[pipe(x,y,z,t) for j,t in enumerate(holes) if j!=index])-rad
+    mid=.5*(base-other+.81)
+    return bevel(base-change,mid,.43)
+
+def field(a,b,c,holes,profile=None):
     d=bevel(np.hypot(a,c)-R,np.abs(b+35)-32,.67)
-    for ch in holes:d=bevel(d,rad-pipe(a,b,c,ch),.28)
+    for j,ch in enumerate(holes):
+        cut=shape(a,b,c,holes,j,profile[j]) if profile is not None else pipe(a,b,c,ch)-rad
+        d=bevel(d,-cut,.28)
     return d
 
 # Local coordinates are horizontal along the chord, vertical, and
 # horizontal across. Both bounding faces are curved pressure ports.
 class Passage:
-    def __init__(self,pair):
+    def __init__(self,pair,holes=None,index=0,params=None):
+        self.all,self.index,self.params=holes,index,params
         self.pair=pair
         f,g=pair
         e=(g-f)*[1,0,1]
@@ -49,7 +81,9 @@ class Passage:
     def point(self,xi,a,y,r=R):
         return self.xyz(xi*r*np.cos(a/R),y,r*np.sin(a/R))
     def sample(self,xi,a,y,r=R):
-        return pipe(*np.moveaxis(self.point(xi,a,y,r),-1,0),self.pair)-rad
+        pos=np.moveaxis(self.point(xi,a,y,r),-1,0)
+        if self.params is None:return pipe(*pos,self.pair)-rad
+        return shape(*pos,self.all,self.index,self.params)
     def rings(self,xi,angle,depth=.28):
         # Match engine/brass/bore-map.ts. Each row is an ellipse on
         # the horizontal plane. It reduces to the port arc at each end.
@@ -57,7 +91,7 @@ class Passage:
         a=self.a*(1-.29*(1-xi*xi))
         y=self.pair[0,1]+self.dy*(u+.49*u*(1-u)*xi)
         c=np.cos(angle);s=np.sin(angle)
-        hi=np.minimum(2*rad,(.5*np.pi*R-np.sign(c)*a)/np.maximum(1.e-9,np.abs(c)))
+        hi=np.minimum(3.25*rad,(.5*np.pi*R-np.sign(c)*a)/np.maximum(1.e-9,np.abs(c)))
         lo=np.zeros_like(hi)
         for _ in range(34):
             width=.5*(lo+hi)
@@ -67,7 +101,7 @@ class Passage:
         assert np.max(np.abs(self.sample(xi,az,alt,R-depth)))<1.e-6
         return self.point(xi,az,alt,R-depth),az,alt
 
-def piston(holes,n=72):
+def piston(holes,profile=None,n=84):
     # Join a sequence of complete rings. Boundaries use the very same
     # vertex indices as the neighbouring faces, including rounded lips.
     verts=[];faces=[]
@@ -82,9 +116,9 @@ def piston(holes,n=72):
         return np.stack([r*np.cos(a/R),np.broadcast_to(y,a.shape),-r*np.sin(a/R)],axis=-1)
     angle=np.arange(n)*(2*np.pi/n)
     apertures=[]
-    for ch in holes:
-        drill=Passage(ch)
-        steps=round(np.linalg.norm(ch[1]-ch[0])/.4)
+    for j,ch in enumerate(holes):
+        drill=Passage(ch,holes,j,profile[j] if profile is not None else None)
+        steps=round(np.linalg.norm(ch[1]-ch[0])/.326)
         xi=np.linspace(-1,1,steps+1)[:,None]
         xyz,az,alt=drill.rings(xi,angle[None,:])
         ix=add(xyz)
@@ -136,7 +170,7 @@ def piston(holes,n=72):
     inside=(u>=-P/2+.13756)&(u<P/2+.13756)&(clearance(u,v)>-.005)
     faces.extend(body[tri[inside]%len(body)])
     v=np.array(verts);f=np.array(faces)
-    def sdf(offset):return field(*(v+offset).T,holes)
+    def sdf(offset):return field(*(v+offset).T,holes,profile)
     grad=np.array([sdf(d)-sdf(-d) for d in np.eye(3)*.0001]).T
     normals=grad/np.maximum(1.e-9,np.linalg.norm(grad,axis=1,keepdims=True))
     assert np.max(np.abs(sdf(0)))<1.e-5, np.max(np.abs(sdf(0)))
@@ -152,10 +186,13 @@ def piston(holes,n=72):
         raise ValueError('Open or reversed triangles')
     assert len(v)<65536 and len(v)-len(edges)//2+len(f)==-4
     return struct.pack('<II',len(v),len(f))+np.round(v*448).astype('<i2').tobytes()+np.round(normals*32767).astype('<i2').tobytes()+f.astype('<u2').tobytes()
+def contours():
+    path=ART.parents[1]/'engine/brass/contours.json'
+    return np.array(json.loads(path.read_text())['profile'])
 def generate():
     pts=layout(preset,order)[::-1]
     print('Closest passages',loss(preset,order,True)[0].min(),'mm apart')
-    data=b''.join(piston(channels(z)) for z in pts)
+    data=b''.join(piston(channels(z),profile) for z,profile in zip(pts,contours()))
     (ART/'spools.gz').write_bytes(gzip.compress(data,compresslevel=9,mtime=0))
     (ART.parents[1]/'engine/brass/ports.json').write_text(json.dumps(dict(stroke=step,radius=R,points=pts.round(4).tolist()),separators=(',',':'))+'\n')
 if __name__=='__main__':generate()

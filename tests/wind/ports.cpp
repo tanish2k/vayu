@@ -1,7 +1,7 @@
 // Check the same wave variables and actuator equations as the worklet.
-// Inject a pressure pulse before the third piston and read the output of
-// the first. The radiation load is far enough away that no bell reflection
-// reaches the block during the measurement.
+// Inject a pressure pulse before piston 3 and terminate piston 1 in
+// a matched load. The first moment measures low-frequency delay after
+// allowing inter-valve reflections and trapped high modes to die out.
 #include <cmath>
 #include <cstdio>
 #include <algorithm>
@@ -62,19 +62,46 @@ static double evaluate(int mask){
   Radiation rad;
   rad.set(spec.profile[11]);
   double moment=0,net=0,flow=0;
+#ifdef SOTTO_DRILLED
+  // Band-limit the test pulse. With closed walls, a lossless pair
+  // of facing cavities can retain ultrasonic energy for seconds.
+  // A binomial pulse has unit sum and exact first moment 32 samples.
+  double pulse=std::ldexp(1.,-64);
+  for(int n=0;n<12000;n++){
+    for(auto &v:h.valves)v.read();
+    h.scatterBlock(pulse,0.);
+    pulse*=double(64-n)/(n+1);
+#else
   for(int n=0;n<=320;n++){
     h.prepare(n==0?1.:0.,rad,flow);
-    if(n==0&&h.valves[2].left.pressure<.9)std::abort();
+#endif
+    if(n==0&&h.valves[2].left.pressure<=0.)std::abort();
     double x=h.valves[0].toRight;
     net+=x;moment+=x*n;
     check(h);
   }
-  const double delay=moment/net;
+  double delay=moment/net;
+#ifdef SOTTO_DRILLED
+  delay-=32.;
+#endif
   const double mm=(delay-Horn::block)*c*1000/rate;
   double target=0;
-  for(int j=0;j<3;j++)target+=1000*spec.extra[j]*spec.valves[j];
+  for(int j=0;j<3;j++){
+    target+=1000*spec.extra[j]*spec.valves[j];
+#ifdef SOTTO_CONTOURS
+    // Never equate the physical length of an inclined port with its
+    // propagation delay. The average of static compliance and inertance
+    // is the DC phase length between matched leads.
+    auto excess=[](int m,double length){
+       return .5*(contours[m].mass+contours[m].volume)-1000.*length;
+    };
+    if(spec.valves[j])target+=excess(3*j+1,Drilling::start[j])+excess(3*j+2,Drilling::end[j]);
+    else target+=excess(3*j,Drilling::direct[j]);
+#endif
+  }
+  if(std::abs(1.-net)>1.e-6)std::abort();
   strokeError=std::max(strokeError,std::abs(target-mm));
-  std::printf(" %d%d%d   added length %9.5f mm   error %+.6f mm   transmitted %.6f\n",mask&1,mask>>1&1,mask>>2,mm,mm-target,net);
+  std::printf(" %d%d%d   DC increment %9.5f mm   error %+.6f mm   transmitted %.6f\n",mask&1,mask>>1&1,mask>>2,mm,mm-target,net);
   return delay;
 }
 int main(){
