@@ -105,6 +105,7 @@ void main(){
      col*=1.-.33*flare;
   }
   float alpha=gate*sat(spread)*sat(strength*.92);
+  if(pass.x<.5)alpha*=mix(1.,smoothstep(3.5,9.2,x),preview);
   gl_FragColor=vec4(col,alpha);
 }`
 function refine(points:Vector3[],r:number|number[],step=5.2){

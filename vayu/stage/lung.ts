@@ -43,8 +43,9 @@ function membrane(side:number,forms:Forms){
    }
  }
 }
-const section=[14,12,9,7,6,4,3,2,1,0]
-const radius=[9,6.1,4.15,2.8,2.25,1.75,1.40,1.15,.93,.77]
+import {conductingTree} from '../../engine/biology'
+const section=conductingTree.map(([a,b])=>(a+b)/2)
+const radius=conductingTree.map(g=>g[3])
 
 function bronchus(o:Forms,side:number){
  const rnd=seeded(side<0?7065:132071)
@@ -115,7 +116,7 @@ varying vec4 info,values;
 void main(){
   local=position;
   info=coat;
-  values=air(coat.x);
+  values=interpolateFlow(coat.x);
   vec3 pos=local;
   float f=lung-.65;
   float v=1.-smoothstep(314.,532.,pos.y);

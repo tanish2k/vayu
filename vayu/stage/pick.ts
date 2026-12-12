@@ -26,12 +26,12 @@ export function anchor(w:World,p:Part){
     case 'lungs':return chest(0,488-13*(state.fill-.65),18)
     case 'trunk':return chest(0,425,6)
     case 'head':return r.head.at(V(0,797,46))
-    case 'lip':return r.head.at(lip)
-    case 'throat':return r.neck.at(V(0,648,55))
+    case 'lip':return at(-1.8,-1,0)
+    case 'throat':return r.head.at(V(0,708,94))
     case 'right':case 'left':return r.elbows[p==='right'?0:1].clone()
     case 'fingers':return at(190,39,46)
     case 'hand':return at(238,-91,-19)
-    case 'mouthpiece':return at(14,0,0)
+    case 'mouthpiece':return at(35,0,0)
     case 'leadpipe':return at(82,0,0)
     case 'bell':return at(515,17,-40)
     case 'tuning':return at(385+state.slide,-28,-13)
@@ -46,9 +46,9 @@ export function anchor(w:World,p:Part){
 }
 type Angle=[number,number,number,number?]
 const study:Record<Part,Angle>={
-  lungs:[411,42,4],lip:[82,-6,5],throat:[263,-2,2],head:[365,19,5],trunk:[695,39,3],
+  lungs:[399,12,3],lip:[37,-10,3,19],throat:[284,-4,2],head:[365,19,5],trunk:[695,16,3],
   right:[588,-44,15],left:[568,162,11],fingers:[224,36,26],hand:[217,144,-10],
-  mouthpiece:[67,14,5],leadpipe:[151,4,16],bell:[231,58,12],tuning:[196,25,16],key:[94,42,-16],
+  mouthpiece:[89,-7,3,21],leadpipe:[151,4,16],bell:[231,58,12],tuning:[196,25,16],key:[94,42,-16],
   valve1:[192,-24,5],valve2:[192,18,6],valve3:[192,28,5],slide1:[171,-6,-8],slide2:[99,18,-22],slide3:[167,55,5],
   suit:[1069,37,18],chair:[1440,-63,22],stage:[1950,13,7,31]
 }

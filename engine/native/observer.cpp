@@ -11,7 +11,8 @@ namespace sotto {
 struct Branches {
     static constexpr int stride=80, bins=32, summary=3*stride, bores=summary+8;
     static constexpr int streams=bores+128, cup=streams+128, shortFlow=cup+34;
-    static constexpr int edges=shortFlow+24, physiology=edges+6, common=physiology+16, size=common+6;
+    static constexpr int edges=shortFlow+24, physiology=edges+6, common=physiology+16, walls=common+6;
+    static constexpr int sinus=walls+Airway::N+Airway::Nose::common+2*Airway::Nose::paired, lung=sinus+8, size=lung+18;
     float x[size];
     // This read happens after a write. tap(1) is the present sample.
     // At sub-sample delays the centred interpolator would require a
@@ -50,6 +51,29 @@ struct Branches {
         e[13]=t.node[t.tip].areaMM;
         e[14]=p.flared?(h.exterior?106:128):0;
         e[15]=s.cup.detailed?17:0;
+        // Signed wall displacement, mm. Not included in areaMM, which
+        // is the resting area after voluntary motion, in square mm.
+        int site=walls;
+        const auto &nose=t.nose;
+        for(const auto &cell:t.node)x[site++]=s.tract.distributed?float(cell.D*1000.):0;
+        for(const auto &cell:nose.duct)x[site++]=nose.active?float(cell.D*1000.):0;
+        for(const auto &cell:nose.left.tube)x[site++]=nose.active?float(cell.D*1000.):0;
+        for(const auto &cell:nose.right.tube)x[site++]=nose.active?float(cell.D*1000.):0;
+        auto cavity=[&](const Airway::Nose::Sinus &vol){
+           x[site++]=nose.active?float(vol.P):0;x[site++]=nose.active?float(vol.q*1000.):0;
+        };
+        cavity(nose.left.maxillary);cavity(nose.left.sphenoid);
+        cavity(nose.right.maxillary);cavity(nose.right.sphenoid);
+        const auto &chest=voice.human;
+        const double bodyVolume=(chest.volume+1.25)*101325./(101325.+fmax(0.,chest.alveolar));
+        x[lung]=chest.exertion;x[lung+1]=bodyVolume;x[lung+2]=chest.regulator;
+        x[lung+3]=chest.target;x[lung+4]=s.tract.inlet*1000.;
+        x[lung+5]=t.vent.alpha;x[lung+6]=t.vent.v;x[lung+7]=nose.active?nose.velocity:0.;
+        x[lung+8]=t.cheek;x[lung+9]=t.throat;
+        x[lung+10]=chest.rim.velocity*1000.;x[lung+11]=chest.rim.areaMM;
+        const auto &arm=chest.rim;
+        x[lung+12]=arm.arm;x[lung+13]=arm.tendon;x[lung+14]=arm.lip;
+        x[lung+15]=arm.load;x[lung+16]=chest.pulsePhase;x[lung+17]=chest.cavity;
         if(s.cup.detailed){
           for(int j=0;j<=Bowl::N;j++){
              const auto &k=s.cup.bowl.state[j];

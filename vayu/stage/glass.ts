@@ -19,7 +19,7 @@ const body=lighting+`
 varying vec3 P,N,bone,parts;
 uniform mat4 projectionMatrix;
 uniform sampler2D plate,depths,reverse;
-uniform float pressure,breath,clarity,grip,nearClip,farClip,hover,reveal;
+uniform float pressure,breath,clarity,grip,nearClip,farClip,hover,reveal,section;
 uniform vec3 target,baseTint,lungA,lungB;
 // Distance from the line of sight to the two expanding lung volumes.
 // The smooth edge keeps the elbow and wrist readable outside the chest.
@@ -55,6 +55,16 @@ float linearZ(float z){
 }
 void main(){
   vec2 uv=gl_FragCoord.xy/size;
+  float retraction=0.;
+  if(section>.0001&&bone.y>620.&&parts.x+parts.y<.17){
+    // The thin glass surrounding the cavity stays visible to frame
+    // the section, especially when the view includes the whole head.
+    vec2 d=vec2((bone.y-742.)/39.,(bone.z-113.)/87.);
+    float mask=1.-smoothstep(.86,1.66,length(d));
+    mask=max(mask,1.-smoothstep(.68,1.81,length((bone.yz-vec2(688.,64.))/vec2(62.,42.))));
+    retraction=mask*section;
+    if(retraction>.997&&length(bone.yz-vec2(739.4,152.))<22.)discard;
+  }
   float plateZ=texture2D(depths,uv).x;
   if(plateZ<gl_FragCoord.z-.000001)discard;
   vec3 view=normalize(cameraPosition-P),n=normalize(N);
@@ -132,8 +142,8 @@ void main(){
   // Compress practical lights beyond the player. The closest reflected
   // interfaces and illuminated organs remain in their own exposure range.
   float distant=smoothstep(270.,624.,dz)*smoothstep(658.,727.,bone.y)*(1.-arm);
-  direct/=1.+7.8*distant*max(direct.r,direct.g);
-  under/=1.+7.8*distant*max(under.r,under.g);
+  direct/=1.+7.8*distant*max(0.,direct.r-.28);
+  under/=1.+7.8*distant*max(0.,under.r-.28);
   float hot=smoothstep(.118,.49,max(direct.r,direct.g));
   float power=max(chest*.88,max(lip*.92,throat*.94));
   under=mix(under,direct,max(hot*.86,power));
@@ -152,6 +162,8 @@ void main(){
   through*=smoothstep(.04,.38,direct.r+direct.g)*smoothstep(67.,188.,dz);
   depth*=1.-crossed*.86;
   under/=vec3(1.)+.92*under*arm*(1.-.74*hand);
+  float teal=smoothstep(.015,.149,direct.g-direct.r);
+  depth=mix(depth,vec3(.8,1.45,1.5),teal*max(head,throat)*.92);
   vec3 transmitted=under*depth*(.35+.65*thin);
   transmitted*=1.-.6*chest*(1.-smoothstep(.27,.83,direct.g+direct.r));
   transmitted+=direct*through*vec3(.83,.8,.73)*(.51+.49*nv);
@@ -195,13 +207,20 @@ void main(){
   float glass=mix(.954,.736,rim);
   color=mix(color,direct*vec3(.88,.906,.941)+.09*spec+body,glass*crossing);
   color+=vec3(.012,.69,.76)*hover*exp(-dot(P-target,P-target)/19000.)*(rim*.55+.033);
+  if(retraction>.001){
+     float interior=1.-smoothstep(.11,.37,nv);
+     float inLip=1.-smoothstep(23.,43.,length(bone.yz-vec2(739.4,152.)));
+     float edge=interior*(1.-inLip);
+     vec3 centre=texture2D(plate,uv).rgb+(spec*.036+body*.17)*(1.-inLip);
+     color=mix(color,centre,retraction*(1.-edge*.83));
+  }
   gl_FragColor=vec4(color,1.);
 }`
 export function glass(lens:Lens){
  return new ShaderMaterial({vertexShader,fragmentShader:body,side:FrontSide,
    uniforms:{
     reverse:{value:lens.exit.texture},plate:{value:lens.base.texture},depths:{value:lens.base.depthTexture},size:{value:lens.size},
-    pressure:{value:0},breath:{value:.66},clarity:{value:.8},grip:{value:0},nearClip:{value:5},farClip:{value:16000},
+    section:{value:0},pressure:{value:0},breath:{value:.66},clarity:{value:.8},grip:{value:0},nearClip:{value:5},farClip:{value:16000},
     lungA:{value:V()},lungB:{value:V()},reveal:{value:0},hover:{value:0},target:{value:V()},baseTint:{value:V(.008,.005,.004)}
    }})
 }

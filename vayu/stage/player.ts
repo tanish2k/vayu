@@ -1,5 +1,6 @@
 import {Mesh,Material,Vector3,Quaternion,BufferAttribute} from 'three'
 import {Frame,V,Q,X,Y,Z,yaw,tilt,roll,vec,clamp,mix,range,ease,diff,basis,plane,pivot} from './space'
+import {expansion} from '../../engine/biology'
 import {Surface,skin} from './surface'
 import human from '../art/anatomy.json'
 import compressed from '../art/figure.gz'
@@ -16,6 +17,15 @@ export async function figure(material:Material){
 }
 
 export const lip=V(0,739.4,156.4)
+// Head frame in mouthpiece axes. Origin follows the lips during the
+// lift, then the loaded metal rim when contact has been made.
+export const compression=(s:State)=>s.rim>0?clamp(1.54-s.rim,-2.8,1.2)*s.lift:0
+export const jawDrop=(s:State)=>clamp(.109*(s.cavity-46.87)+1.94*s.inspiration,-1.35,4.8)
+export function oralFrame(player:Player,s:State){
+   const f=new Frame(player.head.q.clone().multiply(yaw(-90)),player.head.at(lip))
+   f.v.addScaledVector(X.clone().applyQuaternion(f.q),compression(s))
+   return f
+}
 const pivot1=V(0,145,12),pivot2=V(0,628,20),pivot3=V(0,706,34)
 const sideNames=['R','L'] as const
 type Side=typeof sideNames[number]
@@ -131,10 +141,10 @@ export class Player{
    }
  }
  private posture(st:State){
-   const l=st.lift,t=st.time,v=st.fill-.65
+   const l=st.lift,v=expansion(st)-.65
    const effort=st.effort
    const breath=v*9+st.inspiration*1.2
-   const sway=(.28+.85*effort)*Math.sin(.79*t)
+   const sway=.26*st.arm+.065*st.tendon+.162*st.muscle*.001+.41*st.inspiration
    const torso=yaw(58-2*l+sway*.8).multiply(tilt(-7+4.8*l+effort*1.6-breath*.22))
    this.trunk.set(pivot1,pivot1.clone().add(V(0,breath*.63,0)),torso)
    const facing=70+6.35*l+sway
@@ -148,7 +158,7 @@ export class Player{
    const arc=Math.sin(Math.PI*l)
    this.horn.q.copy(rest).slerp(aim,l).multiply(roll(-17.35*arc))
    this.horn.v.set(28,338,119).lerp(contact,l).add(V(53*arc,37*arc,17*arc))
-   this.horn.v.addScaledVector(X,-.06*st.grip*l)
+   this.horn.v.addScaledVector(X.clone().applyQuaternion(aim),compression(st))
    this.write(0,this.trunk.q,this.trunk.v)
    this.write(1,this.neck.q,this.neck.v)
    this.write(2,this.head.q,this.head.v)
@@ -157,7 +167,7 @@ export class Player{
  update(st:State){
    this.posture(st)
    const {raw,src}=this.surf,c=this.chest,m=this.face,d=this.def
-   const v=st.fill-.65
+   const v=expansion(st)-.65
    for(let i=0;i<c.length;i+=2){
      const k=c[i],w=c[i+1]*v
      d[k]=raw[k]*(1+.072*w)
@@ -165,11 +175,17 @@ export class Player{
      d[k+2]=raw[k+2]+w*(raw[k+2]+74)*.134
    }
    const stress=clamp((st.tension-120)/460)
+   const cheekDepth=clamp(.43*st.wall[49],-.38,2.33)
+   const opening=Math.sqrt(Math.max(0,st.cornerArea)*.065)
+   const jaw=jawDrop(st),rim=compression(st)
    for(let i=0;i<m.length;i+=5){
      const k=m[i],hole=m[i+1],cheek=m[i+2]*st.effort,top=m[i+3],mouth=m[i+4]
-     d[k]=raw[k]*(1+.042*stress*mouth)+Math.sign(raw[k])*cheek*1.6
-     d[k+1]=raw[k+1]+(top-.5)*hole*(st.gap-.42)*1.13
-     d[k+2]=raw[k+2]+cheek*2.2+hole*(top*st.topZ+(1-top)*st.bottomZ)-Math.min(.92,.056*st.grip)*mouth
+     const y=raw[k+1]
+     const corner=range(Math.abs(raw[k]),9,16)*range(Math.abs(raw[k]),30,19)*mouth
+     const low=range(y,741.5,723)*range(raw[k+2],92,139)*range(Math.abs(raw[k]),59,31)
+     d[k]=raw[k]*(1+.042*stress*mouth)+Math.sign(raw[k])*m[i+2]*(cheekDepth+.41*st.effort)
+     d[k+1]=y+(top-.5)*(hole*(st.gap-.42)*1.13+corner*opening*1.88)-low*jaw
+     d[k+2]=raw[k+2]+cheek*1.67+hole*(top*st.topZ+(1-top)*st.bottomZ)+rim*mouth-low*jaw*.31
    }
    skin(d,src,this.layout,this.joint)
    this.surf.update()

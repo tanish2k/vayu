@@ -1,5 +1,5 @@
 import type {State} from './state'
-import {clamp} from './math'
+import {clamp,range,mix} from './math'
 
 // Mirror lib/Membrane.inc. The flow area is evaluated at the integration
 // midpoint. The positions of the two centers are end-of-step readings.
@@ -26,4 +26,72 @@ export function profileAt(s:State,at:number){
  const v=clamp(at-i)
  const sample=(a:Float32Array)=>a[i]+v*(a[n]-a[i])
  return {area:sample(s.areas),pressure:sample(s.tract),flow:sample(s.speed)}
+}
+
+// Cell order and units follow the acoustic ODE, including the two parallel
+// nasal ducts. Airway::Cell.q flows INTO a cell. Positive numbers therefore
+// mean expiration in the trachea, inspiration in the nasal tubes. All
+// returned volume velocities are signed litres per second.
+export const conductingTree=[
+  [14,23,1,9,120],[10,13,2,6.1,47.6],[8,9,4,4.15,19],[7,7,8,2.8,7.6],
+  [5,6,16,2.25,12.7],[4,4,32,1.75,10.7],[3,3,64,1.4,9],[2,2,128,1.15,7.6],
+  [1,1,256,.93,6.4],[0,0,512,.77,5.4]
+] as const
+export const sinuses=[
+  {site:67,volume:9.92,radius:1.28,length:3.75},
+  {site:70,volume:5.74,radius:1.3,length:2.93},
+  {site:79,volume:11,radius:1.54,length:4.51},
+  {site:82,volume:8.36,radius:.98,length:3.91}
+] as const
+export function sectionLength(s:State,i:number){
+ if(i<24){
+    const [a,b,,,distance]=conductingTree.find(([lo,hi])=>i>=lo&&i<=hi)!
+    return distance/(b-a+1)
+ }
+ if(i<52)return s.tractLength/28*(i===24||i===51?.52:1.036923076923)
+ return 6
+}
+export function respiration(s:State){
+ const end=s.coupling*s.mouthOut+s.vent
+ const nasal=s.nostrils[0]+s.nostrils[1]
+ let wallVolume=0,oralVolume=0
+ for(let i=24;i<52;i++){
+    const span=sectionLength(s,i)*.001
+    oralVolume+=s.areas[i]*span
+    // Airway.h uses the linearized change around the commanded area.
+    wallVolume+=s.wall[i]*2*Math.sqrt(Math.PI*s.areas[i])*span
+ }
+ const cardiac=Math.sin(2*Math.PI*s.pulse)+.3*Math.sin(4*Math.PI*s.pulse)
+ return {
+   available:s.volume,compressed:s.thorax,expansion:expansion(s),
+   muscle:s.muscle,alveoli:s.alveolar,
+   lungOutlet:s.lungFlow,glottis:s.speed[24],tongue:s.speed[49],
+   noseIn:nasal,nasopharynx:s.nasal,oralOut:end,lipIn:s.coupling*s.mouthOut,
+   cornerOut:s.vent,trapped:s.lungFlow+s.nasal-end,
+   mouth:oralVolume,wallVolume,cardiac
+ }
+}
+export const expansion=(s:State)=>clamp((s.thorax-1.25)/Math.max(s.capacity,.001))
+// Follow a transverse half-axis while holding the local area fixed.
+// At tongue closure the vertical dimension is allowed to approach zero.
+export function ellipse(area:number,width:number){
+ return {width,depth:Math.max(0,area)/(Math.PI*Math.max(1.e-6,width))}
+}
+// Resting cross sections along the mouth. Preserve the longitudinal
+// location and interpolated area of every finite volume, including the
+// narrowing when the tongue tip meets the palate.
+export function oralSection(s:State,site:number){
+ const {area,flow,pressure}=profileAt(s,site)
+ // Approximate the change in aspect ratio seen across a register.
+ // Posterior oral space opens as the front of the tongue rises. The
+ // true 3D contour is not uniquely recoverable from an area function.
+ const arch=range(s.tongue,.53,.893)
+ const root=mix(13.9,10.57,arch)
+ const tip=14.15-1.58*range(site,46,50)
+ const pharynx=mix(1.19*Math.sqrt(area/Math.PI),root,range(site,27,32))
+ const rear=mix(pharynx,11.46,range(site,33,37))
+ const bridge=mix(rear,mix(14.34,10.41,arch),range(site,36,41))
+ const width=mix(bridge,tip,range(site,41,46))
+ const a=ellipse(area,Math.max(2,width))
+ return {...a,area,flow,pressure}
 }

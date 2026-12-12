@@ -1,4 +1,4 @@
-import {Group,Mesh,Vector3,BufferGeometry} from 'three'
+import {Group,Mesh,Vector3,BufferGeometry,ShapeUtils,Vector2} from 'three'
 import {V,X,Y,Z,vec,range,diff,deg} from './space'
 import {Forms,arc,curve,braid,full,type Profile} from './forms'
 import {alloy} from './metal'
@@ -18,6 +18,18 @@ function brace(o:Forms,a:Vector3,b:Vector3,r=1.73){
  const axis=diff(b,a).normalize(),len=a.distanceTo(b)
  o.turn(a,axis,[[0,4.82],[1.1,4.95],[1.6,4.71],[2.4,3.97],[3,2.9],[3.26,2.38],[3.7,2.57],[4.08,2.57],[4.51,2],[6,r],[len-6,r],[len-4.51,2],[len-4.08,2.57],[len-3.7,2.57],[len-3.26,2.38],[len-3,2.9],[len-2.4,3.97],[len-1.6,4.71],[len-1.1,4.95],[len,4.82]],edge,24)
 }
+function slab(form:Forms,profile:Profile){
+   const p=profile.map(([x,y])=>new Vector2(x,y))
+   const triangles=ShapeUtils.triangulateShape(p,[])
+   for(const sign of [1,-1]){
+      const base=form.count
+      for(const {x,y} of p)form.vertex(V(x,y*sign,.0005),Z,10,x,y,y)
+      for(const [a,b,c] of triangles){
+         if(sign===1)form.I.push(base+a,base+b,base+c)
+         else form.I.push(base+a,base+c,base+b)
+      }
+   }
+}
 function cup(){
  const o=new Forms()
  const radius=setup.rimRadius+setup.rimWidth
@@ -26,7 +38,9 @@ function cup(){
  // The shank reaches station 19, inside the receiver.
  curve.push(...network.shape.slice(1,3).map(p=>[p.x+network.depth,p.r] as [number,number]))
  o.turn(O,X,curve.reverse(),7,80)
- o.turn(O,X,[[0,mouth[0].r],[0,10.65],[.06,r-.45],[.31,r-.1],[.93,r],[2.82,r],[3.14,r-.08],[3.43,r-.38],[3.67,r-.93],[3.72,r-1.21],[4,r-1.35],[5.2,r-1.39],[6.51,r-1.48],[7.87,r-1.73],[9.39,r-2.23],[11.26,r-3.12],[13.06,r-4.57],[14.57,5.59],[15.78,4.72],[17.2,4.34],[18,4.18],[18.84,4.2],[19,4.52],[19.28,4.69],[19.65,4.69],[19.91,4.45],[20.3,4.06],[21,3.97],[23,3.98],[23.19,4.44],[23.53,4.65],[24.81,4.65],[25,4.42],[25.3,4.12],[26,4.15],[45,5.03],[46,5.18],[59.2,5.21],[61.42,5.16],[shank-.24,5.04],[shank,4.98],[shank,4.2]],edge,84)
+ const outer:Profile=[[0,mouth[0].r],[0,10.65],[.06,r-.45],[.31,r-.1],[.93,r],[2.82,r],[3.14,r-.08],[3.43,r-.38],[3.67,r-.93],[3.72,r-1.21],[4,r-1.35],[5.2,r-1.39],[6.51,r-1.48],[7.87,r-1.73],[9.39,r-2.23],[11.26,r-3.12],[13.06,r-4.57],[14.57,5.59],[15.78,4.72],[17.2,4.34],[18,4.18],[18.84,4.2],[19,4.52],[19.28,4.69],[19.65,4.69],[19.91,4.45],[20.3,4.06],[21,3.97],[23,3.98],[23.19,4.44],[23.53,4.65],[24.81,4.65],[25,4.42],[25.3,4.12],[26,4.15],[45,5.03],[46,5.18],[59.2,5.21],[61.42,5.16],[shank-.24,5.04],[shank,4.98],[shank,4.2]]
+ o.turn(O,X,outer,edge,84)
+ slab(o,[...curve,...outer.slice(1)])
  o.ring(V(2.71,0,0),X,r-.02,.107,gold,90,8)
  return o
 }
@@ -64,8 +78,10 @@ function pipe(){
  const inner:Profile=network.shape.slice(3).filter(p=>p.x<=288.501).map(p=>[p.x+network.depth,p.r])
  inner.push([347,setup.radius])
  o.turn(O,X,inner.reverse(),7,52)
+ const rec:Profile=[[52.2,5.2],[52.3,6.19],[52.67,6.87],[53,7.13],[54,7.13],[54.3,6.93],[73,6.9],[73.7,6.69],[74.5,6.63],[75,6.37],[78,6.09],[86,5.94]]
+ slab(o,[...rec,[120,6.04],[120,4.7],...inner.filter(p=>p[0]<120),[shank,5.24],[52.2,5.32]])
  o.tube([V(55,0,0),V(255,0,0),V(362,0,0)], [5.78,6.33,6.5],gold,56)
- o.turn(O,X,[[52.2,5.2],[52.3,6.19],[52.67,6.87],[53,7.13],[54,7.13],[54.3,6.93],[73,6.9],[73.7,6.69],[74.5,6.63],[75,6.37],[78,6.09],[86,5.94]],edge,52)
+ o.turn(O,X,rec,edge,52)
  collar(o,V(61,0,0),X,5,6.99)
  o.ring(V(69,0,0),X,6.95,.24,black,48,8)
  collar(o,V(78,0,0),X,3.4,6.18)
@@ -151,6 +167,7 @@ function slide(i:number){
 export class Trumpet{
  root=new Group()
  metal=alloy()
+ brassSection=alloy()
  valves:Piston[]
  sections:Mesh[]=[]
  buttons=[0,1,2].map(i=>valveCenter(i).addScaledVector(Y,42.5))
@@ -158,13 +175,15 @@ export class Trumpet{
    this.root.name='B♭ trumpet'
    const part=(s:Forms,n:string)=>this.sections.push(s.mesh(this.metal,n,this.root))
    part(cup(),'mouthpiece');part(pipe(),'leadpipe');part(tuning(),'tuning')
+   this.sections[0].material=this.sections[1].material=this.brassSection
    part(waterKey(),'key');part(bell(),'bell')
    this.valves=spools.map((g,i)=>{
      part(slide(i),'slide'+(i+1))
      return new Piston(i,this.root,this.metal,g)
    })
  }
- update(st:State,cut=0){
+ update(st:State,cut=0,section=0){
+   this.brassSection.uniforms.section.value=section
    this.sections[2].position.x=st.slide
    this.sections[3].position.x=st.slide+bendX-403
    for(const [i,v] of this.valves.entries()){

@@ -2,7 +2,11 @@
 export function initial(){
  return {
   time:0,lift:1,instrument:0,effort:0,articulation:0,fatigue:0,press:[0,0,0],
-  fill:.72,capacity:4.5,volume:3.25,inspiration:0,flow:0,mouth:0,pressure:0,amplitude:0,
+  fill:.72,capacity:4.5,volume:3.25,thorax:4.5,muscle:0,regulation:0,demand:0,
+  lungFlow:0,coupling:1,ventSpeed:0,nasalSpeed:0,cheekSound:0,throatSound:0,rimSpeed:0,rimArea:0,
+  arm:0,tendon:0,pull:0,load:0,pulse:0,cavity:46,
+  wall:new Float32Array(83),sinus:new Float32Array(8),
+  inspiration:0,flow:0,mouth:0,pressure:0,amplitude:0,
   tension:225,restGap:.08,gap:.08,top:0,bottom:0,topZ:0,bottomZ:0,grip:0,place:.48,tongue:.48,
   slow:false,frequency:0,confidence:0,peak:0,level:0,
   slide:0,delay:99,post:17,locked:false,cupPhase:0,mouthPhase:0,flux:0,meanFlow:0,cup:0,

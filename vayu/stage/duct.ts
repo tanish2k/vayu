@@ -36,15 +36,18 @@ export class Duct extends Mesh<BufferGeometry>{
    const track=new CatmullRomCurve3(path,false)
    for(let j=0;j<=this.steps;j++)track.getPointAt(j/this.steps,this.points[j])
  }
- build(normal=Z){
+ build(normal=Z,axis?:(i:number,d:Vector3)=>void){
    const {geometry:g,steps,sides,points:p,indexOf,flow}=this
    let a=diff(p[1],p[0]).normalize()
-   const u=plane(a,Math.abs(a.dot(normal))<.99?normal:X)
+   const u=(Math.abs(a.dot(normal))<.99?normal:Math.abs(a.x)<.9?X:Y).clone()
+   u.addScaledVector(a,-u.dot(a)).normalize()
    const v=V(),r=Q(),c=V(),n=V(),d=V()
    const pos=g.getAttribute('position'),norm=g.getAttribute('normal'),site=g.getAttribute('site')
    for(let i=0,k=0;i<=steps;i++){
      d.copy(p[Math.min(i+1,steps)]).sub(p[Math.max(0,i-1)]).normalize()
+     if(axis)axis(i,d)
      r.setFromUnitVectors(a,d);u.applyQuaternion(r);a.copy(d)
+     if(axis&&i>48){u.copy(normal).addScaledVector(d,-normal.dot(d)).normalize()}
      v.crossVectors(d,u)
      const x=this.width[i],y=this.depth[i]
      for(let j=0;j<sides;j++,k++){

@@ -18,6 +18,7 @@ const lines={
  save:'M12 3v12m-5-5 5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4',
  skip:'M6 5l11 7-11 7zM19 5v14',
  hide:'M1.5 12Q6 5.5 12 5.5t10.5 6.5Q18 18.5 12 18.5T1.5 12M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
+ section:'M12 3a9 9 0 1 0 0 18V3zm4 2l2 2m0 4l3 3m-5 1l3 3',
  pressure:'M3 13h3l2-8 4 14 3-12 2 6h4'
 }
 export type Icon=keyof typeof lines

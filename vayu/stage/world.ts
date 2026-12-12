@@ -6,6 +6,7 @@ import {Lens} from './optics'
 import {maps} from './pattern'
 import {salon} from './salon'
 import {Room} from './room'
+import {Mouth} from './oral'
 import {Throat} from './throat'
 import {Lungs} from './lung'
 import {AirField} from './airfield'
@@ -55,6 +56,7 @@ export class World{
  air=new AirField()
  column=new Column(this.air)
  lungs=new Lungs(this.air)
+ oral=new Mouth()
  throat=new Throat(this.air)
  bench!:Group
  room!:Room
@@ -79,7 +81,7 @@ export class World{
    this.bench=salon(stock)
    this.room=new Room(stock)
    this.lens.room.add(this.room.root)
-   this.scene.add(this.bench,this.horn.root,this.lungs.root,this.throat.root)
+   this.scene.add(this.bench,this.horn.root,this.lungs.root,this.throat.root,this.oral.root)
    this.lens.glass.add(this.player.skin)
  }
  size(width:number,height:number,scale=1){
@@ -87,19 +89,22 @@ export class World{
    this.view.aspect=width/height
    this.lens.resize(Math.round(width*scale),Math.round(height*scale))
  }
- pose(dt:number,cut=0,shown=true){
+ pose(dt:number,cut=0,shown=true,section=0,focus=0){
    const {state:s,player,horn,air,lungs,throat}=this
    air.update(s,dt)
    player.update(s)
    player.skin.visible=shown
    player.trunk.place(lungs.root)
    lungs.root.visible=shown
-   throat.update(s,player)
+   this.oral.update(s,player,shown?section:0)
+   throat.update(s,player,dt,focus,section)
    throat.root.visible=shown
    player.horn.place(horn.root)
-   horn.update(s,cut)
+   horn.update(s,cut,section)
    this.column.update(s,cut)
+   this.column.mat.uniforms.preview.value=section
    const u=this.coat.uniforms
+   u.section.value=section
    u.lungA.value.copy(player.trunk.at(V(-66,492,31)))
    u.lungB.value.copy(player.trunk.at(V(67,492,31)))
    u.reveal.value=.45+.54*range(s.lift,.64,1.)

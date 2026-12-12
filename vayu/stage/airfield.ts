@@ -1,4 +1,5 @@
 import {DataTexture,FloatType,NearestFilter,RGBAFormat,Vector3} from 'three'
+import {expansion} from '../../engine/biology'
 import {clamp} from './space'
 import type {State} from './state'
 
@@ -15,7 +16,7 @@ export class AirField{
  travel=0
  update(s:State,dt:number){
    const u=this.uniforms,f=this.data
-   u.at.value=s.time;u.lung.value=s.fill;u.drive.value=s.effort;u.jet.value=s.flow
+   u.at.value=s.time;u.lung.value=expansion(s);u.drive.value=s.effort;u.jet.value=s.flow
    u.slow.value=+s.slow;u.breath.value=s.inspiration
    u.velocity.value=s.amplitude
    u.pre.value=s.delay||99;u.post.value=s.post||17

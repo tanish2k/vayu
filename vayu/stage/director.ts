@@ -15,6 +15,9 @@ export class Director{
   glass=0
   valve=0
   flow=false
+  section=true
+  opening=0
+  get oral(){return this.studying&&['lip','throat','mouthpiece','tongue','nose','leadpipe'].includes(this.part??'')}
   speed=1
   picker:Picker
   reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -96,8 +99,11 @@ export class Director{
     const a=this.reduced?1:soft(dt,10)
     this.valve=mix(this.valve,Number(valveCut),a)
     this.glass=mix(this.glass,Number(this.studying),a)
-    w.pose(dt,cut??this.valve)
-    if(this.studying&&this.flow)w.column.update(s,0,1,true)
+    this.opening=mix(this.opening,Number(this.oral&&this.section),this.reduced?1:soft(dt,21))
+    if(this.opening>.998)this.opening=1
+    if(this.opening<.001)this.opening=0
+    w.pose(dt,cut??this.valve,true,this.opening,+this.oral)
+    if(this.studying)w.column.update(s,0,+this.flow,this.flow)
     const k=this.part
     const b=k?inspect(w,k,this.mark):e.view
     if(this.custom){

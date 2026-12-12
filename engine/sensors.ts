@@ -14,7 +14,7 @@ const idx=Object.fromEntries(keys.map((k,i)=>[k,160+i]))
 const e=keys.length+160,air=e+62,taps=air+24+249
 export const gauges={
   pose:160,extra:e,air,taps,summary:taps+240,bore:taps+248,velocity:taps+376,cup:taps+504,
-  direct:taps+538,outlet:taps+562,body:taps+568,common:taps+584,count:taps+590
+  direct:taps+538,outlet:taps+562,body:taps+568,common:taps+584,wall:taps+590,sinus:taps+673,chest:taps+681,count:taps+699
 }
 export const cents=(frequency:number)=>6900+1200*Math.log2(frequency/440)
 const notes=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B']
@@ -75,7 +75,13 @@ export class Telemetry{
     s.boreFlow.set(m.subarray(gauges.velocity,gauges.cup))
     s.bowl.set(m.subarray(gauges.cup,gauges.cup+17));s.shank.set(m.subarray(gauges.cup+17,gauges.direct))
     s.shortFlow.set(m.subarray(gauges.direct,gauges.outlet));s.portOut.set(m.subarray(gauges.outlet,gauges.body))
-    s.commonFlow.set(m.subarray(gauges.common))
+    s.commonFlow.set(m.subarray(gauges.common,gauges.wall))
+    s.wall.set(m.subarray(gauges.wall,gauges.sinus));s.sinus.set(m.subarray(gauges.sinus,gauges.chest))
+    const c=gauges.chest
+    s.muscle=m[c];s.thorax=m[c+1];s.regulation=m[c+2];s.demand=m[c+3];s.lungFlow=m[c+4]
+    s.coupling=m[c+5];s.ventSpeed=m[c+6];s.nasalSpeed=m[c+7]
+    s.cheekSound=m[c+8];s.throatSound=m[c+9];s.rimSpeed=m[c+10];s.rimArea=m[c+11]
+    s.arm=m[c+12];s.tendon=m[c+13];s.pull=m[c+14];s.load=m[c+15];s.pulse=m[c+16];s.cavity=m[c+17]
     for(let j=0;j<3;j++)s.press[j]=s.instrument?m[taps+80*j+70]:m[19+j]
     s.wave.set(m.subarray(32,160))
     s.tract.set(m.subarray(air+24,air+107))
@@ -102,7 +108,7 @@ export class Telemetry{
     const slow=smooth(15),fast=smooth(64),fixed=smooth(27)
     for(const k of posture)to[k]=mix(to[k],s[k],slow)
     for(const k of muscle)to[k]=mix(to[k],s[k],fast)
-    for(const k of detail)to[k]=mix(to[k],s[k],to.slow&&s.locked?fast:fixed)
+    for(const k of detail)to[k]=to.slow?s[k]:mix(to[k],s[k],fixed)
     for(const k of instant)to[k]=s[k]
     for(let j=0;j<3;j++)to.press[j]=s.press[j]
     to.locked=s.locked;to.instrument=s.instrument;to.boreFluxSites=s.boreFluxSites
@@ -110,11 +116,11 @@ export class Telemetry{
     to.borePressure.set(s.borePressure);to.boreFlow.set(s.boreFlow)
     to.bowl.set(s.bowl);to.shank.set(s.shank);to.shortFlow.set(s.shortFlow);to.portOut.set(s.portOut);to.commonFlow.set(s.commonFlow)
     to.tract.set(s.tract);to.speed.set(s.speed);to.areas.set(s.areas)
-    to.wave.set(s.wave);to.branches.set(s.branches)
+    to.wave.set(s.wave);to.branches.set(s.branches);to.wall.set(s.wall);to.sinus.set(s.sinus)
     this.settled=true
   }
 }
-const posture=['volume','fill','capacity','pressure','effort','inspiration','flow','meanFlow','fatigue','recoil','alveolar','amplitude','level','peak','slide'] as const
-const muscle=['articulation','tongue','place','throat','dorsal','nasal','jaw','grip','rim','tension','restGap','width','mouth','cup','vent','arch','lean','tipArea','thickness','tractLength','cornerArea','palate','firm'] as const
+const posture=['arm','tendon','pull','thorax','muscle','regulation','demand','volume','fill','capacity','pressure','effort','inspiration','flow','meanFlow','fatigue','recoil','alveolar','amplitude','level','peak','slide'] as const
+const muscle=['cavity','load','rimArea','coupling','articulation','tongue','place','throat','dorsal','nasal','jaw','grip','rim','tension','restGap','width','mouth','cup','vent','arch','lean','tipArea','thickness','tractLength','cornerArea','palate','firm'] as const
 const detail=['gap','top','bottom','topZ','bottomZ','jet','open','speedLip','collision','power'] as const
-const instant=['frequency','confidence','delay','post','cupPhase','mouthPhase','flux','through','mouthOut','sweep','storage','portPower','jetPower','tissuePower','extent','film'] as const
+const instant=['pulse','rimSpeed','ventSpeed','nasalSpeed','lungFlow','cheekSound','throatSound','frequency','confidence','delay','post','cupPhase','mouthPhase','flux','through','mouthOut','sweep','storage','portPower','jetPower','tissuePower','extent','film'] as const

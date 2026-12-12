@@ -16,10 +16,21 @@ void main(){
 const fragmentShader=lighting+`
 varying vec3 P,N,local;
 varying vec4 info;
-uniform float openShell;
+uniform float openShell,section;
 uniform int shell;
 void main(){
   float kind=info.x;
+  if(kind>9.5){
+     if(section<.998||local.x>120.)discard;
+     float line=sin(local.x*53.+local.y*.7)*.5+.5;
+     float grind=sin(local.x*11.81+local.y*.72)*.5+.5;
+     float light=.36+.086*line+.105*grind;
+     float dotgrain=.64+.17*sq(sin(local.x*1.12))+.19*sq(cos(local.y*.97+local.x*.172));
+     vec3 gold=vec3(.96,.408,.092);
+     gl_FragColor=vec4(gold*(.48+2.18*sq(cos(.26*local.x+local.y*.085)))*light*dotgrain,1.);
+     return;
+  }
+  if(section>0.&&local.x<120.&&local.z>max(.0001,12.4*(1.-section))&&abs(local.y)<14.)discard;
   vec3 n=normalize(N);
   vec3 v=normalize(cameraPosition-P);
   if(!gl_FrontFacing)n=-n;
@@ -93,5 +104,5 @@ void main(){
   #include <colorspace_fragment>
 }`
 export function alloy(shell=false){
- return new ShaderMaterial({vertexShader,fragmentShader,uniforms:{openShell:{value:0},shell:{value:shell?1:0}},transparent:shell,depthWrite:!shell,side:FrontSide})
+ return new ShaderMaterial({vertexShader,fragmentShader,uniforms:{section:{value:0},openShell:{value:0},shell:{value:shell?1:0}},transparent:shell,depthWrite:!shell,side:FrontSide})
 }
