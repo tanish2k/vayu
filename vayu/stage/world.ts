@@ -97,6 +97,7 @@ export class World{
    player.update(s)
    player.skin.visible=shown
    player.trunk.place(lungs.root)
+   lungs.update(s)
    lungs.root.visible=shown
    this.oral.update(s,player,shown?section:0)
    this.oral.mat.uniforms.portion.value*=1-.73*nose

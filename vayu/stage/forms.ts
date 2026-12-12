@@ -148,3 +148,14 @@ export class Forms{
    return o
  }
 }
+
+export function contents(g:BufferGeometry){
+ const a=g.getAttribute('position'),k=g.index!
+ const p=V(),q=V(),r=V()
+ let sum=0
+ for(let i=0;i<k.count;i+=3){
+    p.fromBufferAttribute(a,k.getX(i));q.fromBufferAttribute(a,k.getX(i+1));r.fromBufferAttribute(a,k.getX(i+2))
+    sum+=p.dot(q.cross(r))
+ }
+ return sum/6
+}

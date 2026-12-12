@@ -8,7 +8,7 @@ import type {State} from './state'
 import type {Duct} from './duct'
 import type {Player} from './player'
 import {V,clamp,Frame} from './space'
-import {Forms} from './forms'
+import {Forms,contents} from './forms'
 import lighting from './reflections.glsl'
 
 // In head coordinates, -X is right, +Z anterior. The acoustic solver
@@ -54,16 +54,6 @@ const frag=lighting+`
    gl_FragColor=vec4(color*gain,1.);
  }`
 
-export function contents(g:BufferGeometry){
- const a=g.getAttribute('position'),k=g.index!
- const p=V(),q=V(),r=V()
- let sum=0
- for(let i=0;i<k.count;i+=3){
-    p.fromBufferAttribute(a,k.getX(i));q.fromBufferAttribute(a,k.getX(i+1));r.fromBufferAttribute(a,k.getX(i+2))
-    sum+=p.dot(q.cross(r))
- }
- return sum/6
-}
 // Sculpt a family of closed, volume-matched acoustic spaces. Contour and
 // pose are schematic. The volumes, ostia and attachment cells come from
 // the same four samples as the compliance and series mass in Nasal.inc.

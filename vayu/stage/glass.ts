@@ -121,7 +121,9 @@ void main(){
   vec2 sampleAt=clamp(uv+offset*(1.-readout),vec2(.001),vec2(.999));
   float occult=step(gl_FragCoord.z,texture2D(depths,sampleAt).x);
   vec3 under=texture2D(plate,mix(uv,sampleAt,occult)).rgb;
-  vec3 direct=texture2D(plate,uv).rgb;
+  vec4 incident=texture2D(plate,uv);
+  vec3 direct=incident.rgb;
+  float overLung=smoothstep(1.,27.,-incident.a-1./gl_FragCoord.w);
   // Compress practical lights beyond the player. The closest reflected
   // interfaces and illuminated organs remain in their own exposure range.
   float distant=smoothstep(270.,624.,dz)*smoothstep(658.,727.,bone.y)*(1.-arm);
@@ -186,9 +188,13 @@ void main(){
   vec3 color=spec+light*(1.-f.r*.75);
   float expand=.896+.166*breath;
   float show=max(sight(lungA,view,expand),sight(lungB,view,expand));
-  float crossing=sat(parts.x*1.41)*show*reveal;
-  float glass=mix(.954,.736,rim);
-  color=mix(color,direct*vec3(.88,.906,.941)+.09*spec+body,glass*crossing);
+  // The closed pleural shell writes its entry distance to the HDR
+  // target. A broad feather begins outside the measured contour.
+  float crossing=sat((parts.x+parts.y)*1.43)*max(overLung,show*.81)*sat(reveal+.14);
+  float glass=mix(.98,.89,rim);
+  vec3 interiorLight=direct*vec3(.786,.827,.836)+.034*spec+.48*body;
+  color=mix(color,interiorLight,glass*crossing);
+  color=mix(color,interiorLight,.44*overLung*chest);
   color+=vec3(.012,.69,.76)*hover*exp(-dot(P-target,P-target)/19000.)*(rim*.55+.033);
   if(retraction>.001){
      float interior=1.-smoothstep(.11,.37,nv);

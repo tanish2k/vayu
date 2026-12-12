@@ -1,8 +1,9 @@
-import {Mesh,Group,Vector3,ShaderMaterial,AdditiveBlending,DoubleSide,FrontSide,BufferGeometry} from 'three'
+import {Mesh,Group,Vector3,ShaderMaterial,AdditiveBlending,DoubleSide,FrontSide,BufferGeometry,BufferAttribute,DynamicDrawUsage,CustomBlending,OneFactor,ZeroFactor} from 'three'
 import {V,X,Y,Z,diff,mix,range,clamp,plane} from './space'
-import {Forms,full,curve} from './forms'
+import {Forms,full,curve,contents} from './forms'
 import {AirField,flowShader} from './airfield'
 import type {State} from './state'
+import {thoracicMotion,excursion,type PulmonaryShape,type Motion} from '../../engine/pulmonary'
 
 type P=Vector3
 function seeded(seed:number){
@@ -15,20 +16,25 @@ const sq=(x:number)=>x*x
 export const fork=V(0,552,29)
 function shell(side:number,a:number,t:number,f=1){
   const c=Math.cos(a),s=Math.sin(a)
-  const r=Math.pow(Math.max(0,Math.sin(Math.PI*t)),.414)*(1.197-.446*t)
-  const depth=(1-t)*.8+.58
-  const notch=(side>0?29:8)*Math.exp(-sq((t-.38)/.233))*sq((1-c)*.5)*range(s,-.65,.58)
-  const x=69.-13*t+9*Math.sin(2.57*t)+f*(c*56*r+notch)
-  const z=23.-21*t+12*Math.sin(t*Math.PI)+f*(s*74*r-7*r*c)
-  const base=424+(side<0?4:-4)
-  const apex=606+(side>0?3:-2)
-  const y=mix(base,apex,t)-f*sq(1-t)*(36*c*r+22*r*r-15*s*r)
+  const sharp=(x:number)=>Math.sign(x)*Math.abs(x)**.934
+  const r=t===0||t===1?0:Math.pow(Math.sin(Math.PI*t),.374)*(1.143-.408*t)
+  const u=sharp(c),v=sharp(s)
+  const notch=(side>0?32:9)*Math.exp(-sq((t-.4)/.233))*sq((1-c)*.5)*range(s,-.7,.6)
+  const x=64-13*t+6.6*Math.sin(2.73*t)+f*(u*56.8*r+notch)
+  const z=25-26*t+12*Math.sin(t*Math.PI)+f*(v*92.6*r+1.5*r*u)
+  const base=412+(side<0?5:-5)
+  const apex=619+(side>0?2:-1)
+  const y=mix(base,apex,t)-f*sq(1-t)*(34*c*r+53*r*r-21*s*r)
   return V(x*side,y,z)
 }
 function membrane(side:number,forms:Forms){
- const n=80,m=66,start=forms.count
- for(let j=0;j<=m;j++){
-   const t=.00002+(1-.00004)*j/m
+ const n=92,m=72,start=forms.count
+ const face=(a:number,b:number,c:number)=>forms.I.push(a,side>0?b:c,side>0?c:b)
+ // Single pole at each end. The surfaces are closed and consistently
+ // wound. Use a cosine grid to resolve the reflected pleural folds.
+ forms.vertex(shell(side,0,0),Y.clone().negate(),side,0,0)
+ for(let j=1;j<m;j++){
+   const t=.5-.5*Math.cos(Math.PI*j/m)
    for(let i=0;i<n;i++){
      const a=i*full/n
      const h=diff(shell(side,a+.001,t),shell(side,a-.001,t))
@@ -36,12 +42,14 @@ function membrane(side:number,forms:Forms){
      const normal=plane(k,h).multiplyScalar(side)
      forms.vertex(shell(side,a,t),normal,side,a,t,1)
    }
-   if(j){
-     const base=start+(j-1)*n
-     if(side===1)forms.strip(base+n,base,n)
-     else forms.strip(base,base+n,n)
-   }
+   const row=forms.count-n
+   if(j===1)for(let i=0;i<n;i++)face(start,row+i,row+(i+1)%n)
+   else if(side===1)forms.strip(row,row-n,n)
+   else forms.strip(row-n,row,n)
  }
+ const last=forms.count
+ forms.vertex(shell(side,0,1),Y,side,0,1)
+ for(let i=0;i<n;i++)face(last,last-n+(i+1)%n,last-n+i)
 }
 import {conductingTree} from '../../engine/biology'
 const section=conductingTree.map(([a,b])=>(a+b)/2)
@@ -110,7 +118,9 @@ function bronchus(o:Forms,side:number){
  extend(fork,V(34*side,side>0?520:514,35),points,1,V(0,-1,0))
 }
 const vert=flowShader+`
-attribute vec4 coat;
+attribute vec4 coat,slopes;
+uniform vec3 cage;
+uniform float shell;
 varying vec3 P,N,local;
 varying vec4 info,values;
 void main(){
@@ -118,13 +128,17 @@ void main(){
   info=coat;
   values=interpolateFlow(coat.x);
   vec3 pos=local;
-  float f=lung-.65;
-  float v=1.-smoothstep(314.,532.,pos.y);
-  pos.y-=f*(10.+43.*v)*v;
-  pos.x*=1.+f*.168;
-  pos.z+=(pos.z-12.)*f*.22;
+  if(shell<.5){
+     pos.x*=cage.x;
+     pos.z=29.+(pos.z-29.)*cage.z;
+     pos.y-=slopes.w*cage.y;
+  }
   P=(modelMatrix*vec4(pos,1.)).xyz;
-  N=normalize((vec4(normalMatrix*normal,0.)*viewMatrix).xyz);
+  // Analytic inverse transpose of the local deformation.
+  vec3 n=normal;
+  n.y/=max(.001,1.-slopes.y*cage.y);
+  n.xz=(n.xz+n.y*slopes.xz*cage.y)/cage.xz;
+  N=normalize((vec4(normalMatrix*n,0.)*viewMatrix).xyz);
   gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
 }`
 const branch=flowShader+`
@@ -164,21 +178,77 @@ void main(){
    vec3 amber=vec3(1.,.257,.044);
    vec3 light=amber*((.036+.094*mottled)*(1.+live)+.45*rim+.073*seam);
    light+=vec3(1.,.41,.13)*hot*.69;
-   gl_FragColor=vec4(light,1.);
+   // Preserve the entry depth of the pleura in the spare channel.
+   // The later glass pass can reveal the lung behind either arm.
+   gl_FragColor=vec4(light,-1./gl_FragCoord.w);
 }`
+// Store the gradient of the diaphragm displacement with the geometry.
+// The conducting tree is deformed on the GPU. The smaller shell is
+// also used for picking, so its position is updated in world.pose.
+function slopes(o:Mesh){
+ const a=o.geometry.attributes.position
+ const s=new BufferAttribute(new Float32Array(4*a.count),4)
+ for(let i=0;i<a.count;i++){
+    const x=a.getX(i),y=a.getY(i),z=a.getZ(i),eps=.05
+    const dx=(excursion(x+eps,y,z)-excursion(x-eps,y,z))/(2*eps)
+    const dy=(excursion(x,y+eps,z)-excursion(x,y-eps,z))/(2*eps)
+    const dz=(excursion(x,y,z+eps)-excursion(x,y,z-eps))/(2*eps)
+    s.setXYZW(i,dx,dy,dz,excursion(x,y,z))
+ }
+ o.geometry.setAttribute('slopes',s)
+}
+export function expand(p:Vector3,dx:number,v:Motion){
+ p.x*=v.x
+ p.y-=v.delta*dx
+ p.z=fork.z+(p.z-fork.z)*v.z
+ return p
+}
 export class Lungs{
  root=new Group()
  branches:Mesh
  shell:Mesh
+ cage=V(1,0,1)
+ profile:PulmonaryShape
+ motion!:Motion
+ rest:BufferAttribute
  constructor(air:AirField){
    const o=new Forms(),t=new Forms()
    for(const s of [-1,1]){
       membrane(s,o);bronchus(t,s)
    }
-   const material=(fragmentShader:string)=>new ShaderMaterial({vertexShader:vert,fragmentShader,
-     uniforms:air.uniforms,transparent:true,depthWrite:false,side:FrontSide,blending:AdditiveBlending})
+   const material=(fragmentShader:string,shell=0)=>new ShaderMaterial({vertexShader:vert,fragmentShader,
+     uniforms:{...air.uniforms,cage:{value:this.cage},shell:{value:shell}},transparent:true,depthWrite:false,side:FrontSide,blending:AdditiveBlending})
    this.branches=t.mesh(material(branch),'lungs',this.root)
-   this.shell=o.mesh(material(outer),'lungs',this.root)
+   const pleura=material(outer,1)
+   pleura.blending=CustomBlending
+   pleura.blendSrc=OneFactor;pleura.blendDst=OneFactor
+   pleura.blendSrcAlpha=OneFactor;pleura.blendDstAlpha=ZeroFactor
+   this.shell=o.mesh(pleura,'lungs',this.root)
    this.branches.renderOrder=4;this.shell.renderOrder=3
+   slopes(this.shell);slopes(this.branches)
+   this.branches.frustumCulled=false
+   const g=this.shell.geometry
+   const a=g.attributes.position as BufferAttribute,u=g.attributes.slopes
+   this.rest=a.clone()
+   a.setUsage(DynamicDrawUsage)
+   const reference=contents(g)*.000001
+   for(let i=0;i<a.count;i++)a.setY(i,a.getY(i)-u.getW(i))
+   const slope=contents(g)*.000001-reference
+   a.copyArray(this.rest.array)
+   this.profile={reference,slope}
+ }
+ update(s:State){
+   const g=this.shell.geometry
+   const {position:a,slopes:u}=g.attributes
+   const p=V(),rest=this.rest
+   const v=this.motion=thoracicMotion(s,this.profile)
+   this.cage.set(v.x,v.delta,v.z)
+   for(let i=0;i<a.count;i++){
+      p.fromBufferAttribute(rest,i)
+      expand(p,u.getW(i),v)
+      a.setXYZ(i,p.x,p.y,p.z)
+   }
+   a.needsUpdate=true
+   g.boundingSphere=null;g.boundingBox=null
  }
 }

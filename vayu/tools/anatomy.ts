@@ -1,6 +1,6 @@
 import {ShaderMaterial,Vector3,Matrix4} from 'three'
 import {MeshBVH} from 'three-mesh-bvh'
-import {contents} from '../stage/sinus'
+import {contents} from '../stage/forms'
 import {Simulation,respiration,expansion,sinuses,profileAt,oralSection} from '../../engine/library'
 import {figure,oralFrame} from '../stage/player'
 import {Throat} from '../stage/throat'

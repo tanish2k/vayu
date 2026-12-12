@@ -1,5 +1,6 @@
 import {Mesh,Material,Vector3,Quaternion,BufferAttribute} from 'three'
 import {Frame,V,Q,X,Y,Z,yaw,tilt,roll,vec,clamp,mix,range,ease,diff,basis,plane,pivot} from './space'
+import {thoracicVolumes} from '../../engine/pulmonary'
 import {expansion} from '../../engine/biology'
 import {Surface,skin} from './surface'
 import human from '../art/anatomy.json'
@@ -167,12 +168,17 @@ export class Player{
  update(st:State){
    this.posture(st)
    const {raw,src}=this.surf,c=this.chest,m=this.face,d=this.def
-   const v=expansion(st)-.65
+   const {delta}=thoracicVolumes(st)
+   // Combine outward bucket-handle motion with the anterior rise of
+   // the ribs. Both respond to gas in the chest, including compression.
    for(let i=0;i<c.length;i+=2){
-     const k=c[i],w=c[i+1]*v
-     d[k]=raw[k]*(1+.072*w)
-     d[k+1]=raw[k+1]+w*6
-     d[k+2]=raw[k+2]+w*(raw[k+2]+74)*.134
+     const k=c[i],w=c[i+1],x=raw[k],y=raw[k+1],z=raw[k+2]
+     const breadth=.106+.04*delta
+     const sternum=.158+.052*delta
+     const back=.18+.064*delta
+     d[k]=x*(1+breadth*w*range(Math.abs(x),223,137))
+     d[k+1]=y+w*(1.31*delta)
+     d[k+2]=z+(z-18)*mix(back,sternum,range(z,-27,53))*w*range(Math.abs(x),219,133)
    }
    const stress=clamp((st.tension-120)/460)
    const cheekDepth=clamp(.43*st.wall[49],-.38,2.33)
