@@ -15,7 +15,7 @@ struct Scope {
             auto &l=v.s.lips;
             x=l.top.x*1000.;y=l.top.y*1000.;
             x2=l.bottom.x*1000.;y2=l.bottom.y*1000.;gap=l.gap*1000.;
-            jet=l.jet*1000.;speed=l.speed;sweep=l.sweep*1000.;
+            jet=l.jet*1000.;speed=l.speed;sweep=(l.sweep-l.storage)*1000.;
             area=l.slit*1e6;pc=v.s.cup.pc;pm=v.s.tract.mouth;
             if(v.human.emb.source==1){
                 for(int j=0;j<10;j++)blade[j]=l.reed.gapAt(j)*1000.;
@@ -129,7 +129,7 @@ struct Scope {
         float *extra=out+160+count;
         extra[0]=confidence;extra[1]=t>0?1:0;extra[2]=mix(a.pc,b.pc,w);extra[3]=mix(a.pm,b.pm,w);
         extra[4]=v.human.recoil;extra[5]=v.human.exertion;
-        extra[6]=v.human.alveolar;extra[7]=v.human.intakeRate;
+        extra[6]=v.human.alveolar;extra[7]=v.s.tract.distributed?fmax(0.,v.human.inspiration):v.human.intakeRate;
         extra[8]=v.human.overload;extra[9]=v.human.demand;
         if(v.human.emb.source==1){
             for(int j=0;j<14;j++)extra[10+j]=mix(a.blade[j],b.blade[j],w);

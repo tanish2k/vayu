@@ -7,12 +7,22 @@
         // Half-step velocity = free + up * Pmouth - down * Pcup.
         double free,up,down,A,B,M,K,R,compliance;
         void set(double m,double omega,double q,double a,double b,double beta,double z,
-                 double v,double f=0.){
+                 double v,double excursion,double f=0.){
             A=a;B=b;M=m;
             double k=m*omega*omega;
             R=m*omega/q;
             double h=beta*z*z;
             K=k*(1.+3.*h);
+            // Passive end range. Collagen and surrounding tissue enter
+            // gradually on lengthening. This cubic extension is outside
+            // the fitted small-amplitude range. Coefficient is estimated.
+            double excess=fabs(z)-excursion;
+            if(excess>0.){
+                double stiff=1.92e9*excess*excess;
+                f-=copysign(stiff*excess,z);
+                K+=3.*stiff;
+                R+=1.21*sqrt(3.*stiff*m);
+            }
             double d=2.*rate*m;
             compliance=1./(d+R+.5*dt*K);
             free=(d*v-k*z*(1+h)+f)*compliance;
@@ -53,9 +63,9 @@
             double ax=.5*width*e.pivot*(depth-lip.y);
             double ay=.5*width*e.pivot*lip.x;
             double b=e.recruit/(depth*depth);
-            x.set(m*e.axialMass,2.*pi*freq*e.roll,e.quality,ax,ax,b,lip.x-restX,lip.vx);
+            x.set(m*e.axialMass,2.*pi*freq*e.roll,e.quality,ax,ax,b,lip.x-restX,lip.vx,.00154+.165*depth);
             y.set(m,2.*pi*freq*e.stretch,e.quality,ay,ay-chamber,b*2.,
-                  lip.y-restGap,lip.vy,-sticky+dynamic*chamber);
+                  lip.y-restGap,lip.vy,.00082+.117*depth,-sticky+dynamic*chamber);
         };
         prepare(top,1.+.42*e.symmetry,x1,y1);
         prepare(bottom,1.-.58*e.symmetry,x2,y2);

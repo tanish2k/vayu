@@ -1,0 +1,29 @@
+{
+  "normal": {
+    "n": 2048,
+    "faults_before": 0,
+    "faults": 0,
+    "max_gap_mm": 5.4028,
+    "max_forward_mm": 6.2135,
+    "max_cup_pa": 28591.1,
+    "max_jet_ms": 248.54
+  },
+  "low": {
+    "n": 2048,
+    "faults_before": 22,
+    "faults": 0,
+    "max_gap_mm": 6.3518,
+    "max_forward_mm": 6.6061,
+    "max_cup_pa": 56037.6,
+    "max_jet_ms": 322.42
+  },
+  "edges": {
+    "n": 2048,
+    "faults_before": 33,
+    "faults": 0,
+    "max_gap_mm": 6.8522,
+    "max_forward_mm": 6.3464,
+    "max_cup_pa": 64225.4,
+    "max_jet_ms": 326.88
+  }
+}

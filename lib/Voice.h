@@ -44,6 +44,21 @@ struct Human : Chest {
     double shearStrength{},eddyStrength{};
     bool seeded=false;
     double inspiration{},mouthWave{},origin{},inPose{},lagIn{},jawShape{},draw{};
+    double cavity{},archHeight{},placement{},tipSeal{};
+    // Bound commanded speed, independently of the acoustic wall response.
+    // A 0.36 L/s volume slew corresponds to 180 mm/s at a 20 cm² surface.
+    // The smaller active region at the tongue tip is allowed to move faster.
+    void articulate(double cc,double high,double forward,double constrict){
+        if(!cavity){cavity=cc;archHeight=high;placement=forward;tipSeal=constrict;}
+        auto move=[](double &p,double x,double speed){
+            double step=x-p;
+            p+=step/sqrt(1.+sq(step/speed));
+        };
+        move(cavity,cc,.36);
+        move(archHeight,high,.026);
+        move(placement,forward,.019);
+        move(tipSeal,constrict,.118);
+    }
     Drift motor[10];
     double phase{},pulsePhase{},pTarget{},fTarget{},gTarget{};
     double drive{},leak{},turb{},tubeAir{},jetForce{},lipLevel{},flowMean{};
@@ -132,7 +147,7 @@ struct Human : Chest {
         double out=s.tick(drive,emb);
         if(s.tract.distributed){
             volume-=1000.*dt*s.tract.inlet;
-            inspiration+=.0011*(fmax(0.,-1000.*s.tract.inlet)-inspiration);
+            inspiration+=.00048*(-1000.*s.tract.inlet-inspiration);
             mouthWave+=.384*(s.tract.air.vent.emission-mouthWave);
         }else exchange(s.tract.inlet,leak);
         flowMean+=.001*(fabs(s.lips.jet)*1000.-flowMean);
@@ -228,8 +243,9 @@ struct Voice {
             double dorsum=mix(v[tongue],.526-.141*delta+.033*shift,relax*.89);
             double place=mix(v[tonguePlace],.947-.15*fabs(delta)-.026*shift,relax*.938);
             double cc=mix(v[mouth],53.+5.*human.inPose-.88*shift,relax*.72);
-            a.set(cc,limit(dorsum,0.,1.),sq(1.-v[seal]*(1.-a.lift)),
-                  mix(v[glottis],125.+102.*h,a.lift),v[tractLength],place,v[wallMass]);
+            human.articulate(cc,limit(dorsum,0.,1.),limit(place,0.,1.),v[seal]*(1.-a.lift));
+            a.set(human.cavity,human.archHeight,sq(1.-human.tipSeal),
+                  mix(v[glottis],125.+102.*h,a.lift),v[tractLength],human.placement,v[wallMass]);
         }
         else s.tract.set(v[mouth],v[tongue],sq(1-v[seal]),v[glottis]);
     }

@@ -11,6 +11,29 @@ struct Airway {
     static constexpr double theta=.504;
     static constexpr double d=dt*theta,inv=1./theta;
     static constexpr int lower=24, oral=28, N=lower+oral;
+    struct WallDrive {
+        // Voluntary change in cavity volume, not the passive wall motion W.
+        // A cubic cardinal spline spreads each 1 ms volume increment over
+        // four intervals. Its translates sum to one for every substep phase,
+        // so the total displaced volume is exact even for a single command.
+        double volume{},history[3]{},flow{},d1{},d2{},d3{};
+        void set(double next,double shift){
+            // Also transport the compressed gas and wall displacement
+            // already present when area or axial length changes.
+            const double x0=volume>0.?1000.*(next-volume+shift):0.;
+            const double x1=history[0],x2=history[1],x3=history[2];
+            volume=next;history[2]=x2;history[1]=x1;history[0]=x0;
+            constexpr double h=dt*1000.;
+            double a=(x1+4.*x2+x3)/6.,b=.5*(x1-x3)*h;
+            double c=.5*(x1-2.*x2+x3)*h*h;
+            double d=(x0-3.*x1+3.*x2-x3)*h*h*h/6.;
+            flow=a+.5*b+.25*c+.125*d;
+            d1=b+2.*c+3.25*d;d2=2.*c+9.*d;d3=6.*d;
+        }
+        double tick(){
+            double q=flow;flow+=d1;d1+=d2;d2+=d3;return q;
+        }
+    } motion[oral];
     struct Cell {
         double P{},U{},W{},D{}; // pressure, flow through inlet, wall speed, dilation
         double mass{},conduct{},loss{},quadratic{};
@@ -36,13 +59,13 @@ struct Airway {
             quadratic=0.;drive=0.;
         }
         // Thevenin reduction, advancing one branch towards the lips.
-        void reduce(double head,double z){
+        void reduce(double head,double z,double expansion=0.){
             double r=loss+quadratic*fabs(q);
             admit=1./(z+mass+r);
             q0=admit*(head+drive+mass*U);
             w0=yield*(body*W-spring*D);
             res=1./(conduct+admit+surface*yield);
-            p0=res*(conduct*P+q0-surface*w0);
+            p0=res*(conduct*P+q0-surface*w0-expansion);
         }
         // Continuity, from the end of the mouth back to the lungs.
         double solve(double u){
@@ -117,6 +140,7 @@ struct Airway {
             else if(k==tip+1||k==tip-2)S*=.5+.5*seal;
             double h=dx*(i==0||i==oral-1?.52:1.036923076923);
             oralVolume+=S*h;
+
             double extra=0.,linear=0.;
             if(k==lower){
                 glottisArea=glottisMM*1.e-6;
@@ -124,7 +148,11 @@ struct Airway {
                 extra=rho*(.0012+1.61*sqrt(glottisArea/pi))/glottisArea;
                 linear=.026*rho*c/glottisArea;
             }
-            node[k].set(S,h,1.,previous,16.*wallScale,13800.*sqrt(wallScale),0.,linear,extra);
+            auto &cell=node[k];
+            double c0=cell.conduct,s0=cell.surface;
+            cell.set(S,h,1.,previous,16.*wallScale,13800.*sqrt(wallScale),0.,linear,extra);
+            double shift=(cell.conduct-c0)*d*cell.P+(cell.surface-s0)*cell.D;
+            motion[k-lower].set(S*h*1.e-6,shift);
             previous=.5*rho*h/(S*1.e-6);
         }
         node[lower].quadratic=.59*rho/sq(glottisArea);
@@ -163,8 +191,14 @@ struct Airway {
         double q=capacity/d;
         res=1./(q+1./trachealR);
         p0=lungs+terminal*q*res;
-        for(auto &cell:node){
+        for(int i=0;i<lower;i++){
+            auto &cell=node[i];
             cell.reduce(p0,res);
+            p0=cell.p0;res=cell.res;
+        }
+        for(int i=lower;i<N;i++){
+            auto &cell=node[i];
+            cell.reduce(p0,res,motion[i-lower].tick());
             p0=cell.p0;res=cell.res;
         }
         vent.reduce(p0,res,cornerInput);

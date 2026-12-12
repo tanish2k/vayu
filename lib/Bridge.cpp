@@ -74,9 +74,9 @@ EXPORT(snapshot) float *snapshot(){
     double data[]={
         v.human.drive,v.s.tract.mouth,v.s.cup.pc,v.human.volume,
         averageFlow,l.gap*1000.,l.top.x*1000.,l.top.y*1000.,l.bottom.x*1000.,l.bottom.y*1000.,
-        l.speed,l.sweep*1000.,p.flux()*1000.,cupPeak,v.studio.peak,
+        l.speed,(l.sweep-l.storage)*1000.,p.flux()*1000.,cupPeak,v.studio.peak,
         scope.pitch(cupPeak),
-        v.human.emb.hz,v.human.fill,v.s.tract.rearP,p.horn.valves[0].pos,p.horn.valves[1].pos,p.horn.valves[2].pos,
+        v.human.emb.hz,v.s.tract.distributed?fmax(0.,v.human.inspiration)/1.16:v.human.fill,v.s.tract.rearP,p.horn.valves[0].pos,p.horn.valves[1].pos,p.horn.valves[2].pos,
         double(resets),l.jet*1000.,level,v.raw,v.breathP,l.slit*1e6,
         v.s.cup.ut*1000.,v.s.tract.inlet*1000.,v.s.tract.pastTongue*1000.,v.current.v[seal]
     };for(double d:data)meter[i++]=float(d);
