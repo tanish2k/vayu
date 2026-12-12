@@ -73,7 +73,7 @@ struct Body {
     double valves[3]={};
     double spacing=1.27,travelTime=1.,station=1.;
     bool holes=false;
-    double distance=.95,aim=14,shedding=.61;
+    double distance=.95,aim=14,shedding=.61,hardware=.47;
     Chimney port[holesCount]{};
 };
 #include "Toneholes.h"

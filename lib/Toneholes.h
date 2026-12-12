@@ -5,7 +5,9 @@ struct SidePort {
     Delay<16> outward,inward;
     double chimney{},chimTarget{},loss{},ratio{},coupling{},mass{},momentum{};
     double radiation{},air{},linear{},nonlinear{},lift{},target{},flow{},pressure{};
-    double time{},travel{},scale{},gain{},supply{};
+    double time{},travel{},scale{},gain{};
+    double stroke{},motionRate{},hardware{};
+    double impact{},velocity{},timing{};
     double configure(double a,Chimney p,double shedding,double lossFactor,bool init){
         // Debut et al. T-junction end corrections. Advance slightly into
         // the adjacent cylinders for the negative series length.
@@ -27,6 +29,36 @@ struct SidePort {
         if(init){chimney=chimTarget;lift=target;}
         return ta;
     }
+    void setAction(Chimney p,double speed,double level,int number){
+        // The lift control represents the ratio of open area to bore area
+        // of this side branch. A circular gap pi*d*h equals it at h=d/4.
+        stroke=.5*p.radius;
+        timing=.937+.0165*((number*13+7)%9);
+        motionRate=.00361*timing/speed;
+        hardware=level;
+    }
+    // The air held in the chimney moves with the approaching pad. Let most
+    // of it escape sideways while the pad is far from the rim.
+    double speed{};
+    double advance(){
+        // A finger loads the spring against the end stop. Continuous pad
+        // acceleration between control frames avoids a 1 kHz pressure spur.
+        if(speed==0.&&target==lift&&velocity==0.)return 0.;
+        double aim=target<=.0001?-.141:target>=.9999?1.081:target;
+        speed+=motionRate*(motionRate*(aim-lift)-1.61*speed);
+        lift+=speed;
+        if(lift<=0.||lift>=1.){
+            if(target!=limit(lift-speed,0.,1.))impact=speed*stroke*rate;
+            lift=limit(lift,0.,1.);
+            speed=0.;
+        }
+        // Local pad compliance smooths the final contact with the rim.
+        velocity+=.046*(speed*stroke*rate-velocity);
+        if(fabs(velocity)<1.e-10&&fabs(speed)<1.e-10&&fabs(lift-target)<1.e-8){
+            speed=velocity=0.;lift=target;
+        }
+        return rho*c*velocity*hardware/(1.+sq(lift*6.));
+    }
     void setDistance(double axial,double distance,double angle,bool init){
         double metres=sqrt(sq(distance)+sq(axial)+2.*axial*distance*angle);
         travel=limit(19.+(metres-distance)*rate/c,2.,1019.);
@@ -41,7 +73,7 @@ struct SidePort {
     // shunt flow for a pressure-continuity junction.
     double scatter(double sum){
         chimney+=.014*(chimTarget-chimney);
-        lift+=.008*(target-lift);
+        double wall=advance();
         double b=loss*read(inward,chimney);
         double f=loss*read(outward,chimney);
         double q=(sum-2.*b+mass*momentum)*coupling;
@@ -50,9 +82,9 @@ struct SidePort {
         pressure=sum-q*.5;
         // At full closure, the termination reflects pressure with sign +1.
         if(lift<.00002){
-            inward.write(f);
+            inward.write(f-wall);
             air*=.85;
-            flow=0.;
+            flow=wall/ratio;
         }else{
             // z = s L / (1 + s L / R), R = .8216² / .5.
             // Add a constriction as the effective area decreases.
@@ -63,11 +95,11 @@ struct SidePort {
             double k=rim*l*r;
             double resistance=1.+k+linear*gap+.012*(gap-1.);
             double n=nonlinear*sq(gap);
-            double drive=2.*f+k*air;
+            double drive=2.*f-wall+k*air;
             double v=2.*drive/(resistance+sqrt(sq(resistance)+4.*n*fabs(drive)));
             air+=2.*rim*r*(v-air);
-            inward.write(f-v);
-            flow=v/ratio;
+            inward.write(f-v-wall);
+            flow=(v+wall)/ratio;
         }
         return q*.5;
     }
@@ -116,6 +148,7 @@ struct Fingerboard {
             Chimney p=b.port[i];
             double x=limit(tube*p.at,last+(i==0?3.:1.)*gap,tube-(holesCount-i)*gap);
             double corr=ports[i].configure(b.radius,p,b.shedding,b.loss,init)*.5;
+            ports[i].setAction(p,b.travelTime,b.hardware,i);
             ports[i].setDistance(tube-x,b.distance,angle,init);
             double d=x-last+corr+old;
             if(i==0)leading=d*rate/c;

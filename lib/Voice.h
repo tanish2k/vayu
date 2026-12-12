@@ -133,6 +133,7 @@ struct Voice {
     }
     Studio studio;
     Fittings keys;
+    KeyStrip levers;
     HalfBand decimate;
     bool fresh=true;
     int clock=0;
@@ -159,6 +160,7 @@ struct Voice {
         }
         b.holes=v[holes]>.5;
         if(b.holes){
+            b.hardware=v[hardware];b.travelTime=v[actionTime];
             b.distance=v[distance];b.aim=v[aim];b.shedding=v[shedding];
             for(int j=0;j<holesCount;j++){
                 b.port[j]={v[at0+j]*.01,v[vent0+j]*.001,v[wall0+j]*.001,v[lift0+j]};
@@ -180,6 +182,7 @@ struct Voice {
         raw=decimate.tick(a,b);
         breathP=human.radiate(s,v[air]);
         double metal=s.pipe.flared?keys.tick(s.pipe.horn.valves)*v[hardware]:0.;
+        if(s.pipe.ported)metal+=levers.tick(s.pipe.board)*v[hardware];
         studio.tick(raw,breathP,v[distance],v[room],v[gain],pair,metal);
     }
 };

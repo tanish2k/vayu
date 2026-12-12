@@ -9,6 +9,7 @@ struct Scope {
     static constexpr double fs=12000.;
     struct Frame {
         float pipe[bins];
+        float blade[14];
         float x,y,x2,y2,gap,jet,speed,sweep,area,pc,pm;
         void sample(const Voice &v){
             auto &l=v.s.lips;
@@ -16,6 +17,11 @@ struct Scope {
             x2=l.bottom.x*1000.;y2=l.bottom.y*1000.;gap=l.gap*1000.;
             jet=l.jet*1000.;speed=l.speed;sweep=l.sweep*1000.;
             area=l.slit*1e6;pc=v.s.cup.pc;pm=v.s.tract.mouth;
+            if(v.human.emb.source==1){
+                for(int j=0;j<10;j++)blade[j]=l.reed.gapAt(j)*1000.;
+                blade[10]=l.reed.force;blade[11]=l.reed.load;
+                blade[12]=l.reed.touch;blade[13]=l.reed.attached?1:0;
+            }
         }
         void column(const Pipe &p){
             auto &h=p.horn;
@@ -125,6 +131,16 @@ struct Scope {
         extra[4]=v.human.recoil;extra[5]=v.human.exertion;
         extra[6]=v.human.alveolar;extra[7]=v.human.intakeRate;
         extra[8]=v.human.overload;extra[9]=v.human.demand;
+        if(v.human.emb.source==1){
+            for(int j=0;j<14;j++)extra[10+j]=mix(a.blade[j],b.blade[j],w);
+        }
+        if(v.s.pipe.ported){
+            for(int j=0;j<holesCount;j++){
+                auto &p=v.s.pipe.board.ports[j];
+                extra[24+j]=p.lift;
+                extra[43+j]=p.flow*1000./v.s.pipe.z;
+            }
+        }
     }
 };
 } // namespace sotto

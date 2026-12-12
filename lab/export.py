@@ -25,8 +25,10 @@ def tube():
 def performances():
     from music import blue,arc
     from phrases import window
+    from understory import leaf
     return tube()+[clip('blue','Blue hour','Trumpet · close','bb',blue()),
                    clip('arc','Half turn','Trumpet · slurs','bb',arc()),
-                   window().take('night','Night window','Trumpet · slow air')]
+                   window().take('night','Night window','Trumpet · slow air'),
+                   leaf().take('leaf','Understory','Willow · two registers','willow')]
 if __name__=='__main__':
     Path('data/etudes.json').write_text(json.dumps(performances(),separators=(',',':')))

@@ -50,3 +50,61 @@ struct Fittings {
         return .019*(1.57*body+1.63*middle+clatter);
     }
 };
+
+// Levers and pads. A short bending transient propagates through the frame.
+// The separate pneumatic excitation enters the *inside* of each chimney.
+struct KeyStrip {
+    RNG grains;
+    struct Arm {
+        Tone flex,head;
+        double pad{},strike{},force{},tail{};
+        int count=0;
+        void hit(const SidePort &hole){
+            // Cantilever approximation for the effective key-arm span, SI.
+            double span=.01765+.58*hole.stroke+.019*(hole.timing-1.);
+            double m=.00124+47.*sq(hole.stroke);
+            double k=3.*99.e9*pi*.25*sq(sq(.00097))/pow(span,3.);
+            double f=sqrt(k/m)/(2.*pi);
+            flex.set(f,18.9);
+            head.set(f*2.49,21.);
+            // The pad seats on wood. The return stop is faced with felt.
+            double v=hole.impact;
+            force=v*(v<0.?1.:.37)*m*1.e3;
+            strike+=force;
+            tail+=fabs(force);
+            count=2890;
+        }
+        double tick(double n,double &residual){
+            count--;
+            double r=.176*strike;
+            strike-=r;tail*=.9908;
+            pad+=.226*(r-pad);
+            double air=tail*n/(1.+.31*tail);
+            residual+=r+.013*air;
+            return flex.band(pad+.056*air)+.19*head.band(r+.073*air);
+        }
+    } lever[holesCount];
+    Tone body[4];
+    int decay=0;
+    bool warm=false;
+    double tick(Fingerboard &board){
+        double local=0.,coupling=0.;
+        for(int j=0;j<holesCount;j++){
+            auto &port=board.ports[j];auto &m=lever[j];
+            if(port.impact!=0.){
+                m.hit(port);port.impact=0.;decay=3930;
+            }
+            if(m.count>0)local+=m.tick(grains.white(),coupling);
+        }
+        if(!decay)return 0.;
+        if(!warm){
+            body[0].set(438.,10.2);body[1].set(1346.,18.);
+            body[2].set(2360.,26.2);body[3].set(5293.,33.3);
+            warm=true;
+        }
+        decay--;
+        double frame=body[0].band(coupling)+.47*body[1].band(coupling)
+                    +.21*body[2].band(coupling)+.061*body[3].band(coupling);
+        return 7.16*(local+.31*frame);
+    }
+};

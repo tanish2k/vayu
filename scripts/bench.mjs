@@ -8,9 +8,15 @@ const keys=Array.from(fs.readFileSync('lib/Controls.def','utf8').matchAll(/PARAM
 if(e.sizeOfPanel()!==keys.length)throw new Error('Wrong parameter count')
 const v=new Float64Array(e.memory.buffer,e.sliders(),keys.length)
 const audio=new Float32Array(e.memory.buffer,e.samples(),256)
-for (const horn of [0,1]){
+const willow=JSON.parse(fs.readFileSync('data/willow.json','utf8'))
+for (const [name,settings] of Object.entries({
+ Straight:{pressure:2700,hz:232,gain:.27},
+ Flared:{horn:1,pressure:2700,hz:232,gain:.27,length:1355,radius:5.825,cup:1.645,throat:1.752,neck:10.37},
+ Willow:{...willow.body,...willow.notes[1][16]},
+ Clarion:{...willow.body,...willow.notes[2][30]}
+})){
  e.init(37)
- for(const [k,x] of Object.entries({horn,pressure:2700,hz:232,gain:.27,...(horn?{length:1355,radius:5.825,cup:1.645,throat:1.752,neck:10.37}:{})}))v[keys.indexOf(k)]=x
+ for(const [k,x] of Object.entries(settings))v[keys.indexOf(k)]=x
  e.commit()
  const times=[]
  let max=0
@@ -25,5 +31,5 @@ for (const horn of [0,1]){
  times.sort((a,b)=>a-b)
  const snap=new Float32Array(e.memory.buffer,e.snapshot(),32)
  if(!(max>.005&&max<.8)||snap[22]!==0)throw new Error('Invalid audio')
- console.log(horn?'Flared':'Straight','peak',max.toFixed(4),'ms per block avg',avg.toFixed(4),'p99',times[5940].toFixed(4),'vs budget 2.667 ms,',Math.round(2.667/avg)+'x real time.')
+ console.log(name,'peak',max.toFixed(4),'ms per block avg',avg.toFixed(4),'p99',times[5940].toFixed(4),'vs budget 2.667 ms,',Math.round(2.667/avg)+'x real time.')
 }

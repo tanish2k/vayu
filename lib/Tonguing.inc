@@ -27,18 +27,29 @@
             const double cross=(last>=69)!=(last-interval>=69);
             double shift=(1.-smooth(t/54.))*d[slurring];
             d[pressure]*=1.-(.017+.066*cross)*shift;
-            if(cross&&last<69){
-                // Lower the jaw to interrupt an overblown mode. There is
-                // no reset of the reed, the returning wave or the tract.
-                double strong=smooth((d[pressure]-2440.)/1860.);
-                double relax=(1.-smooth((t-18.-13.*strong)/26.))*d[slurring];
-                d[pressure]*=1.-(.55+.236*strong)*relax;
-                d[gap]+=(.29+.085*strong)*relax;
-                d[jaw]=limit(d[jaw]-.114*relax,0.,1.);
+            if(cross&&last<69&&interval<=-7){
+                // A large descent can remain trapped on the overblown mode.
+                // Momentarily obstruct the airway with the tongue while
+                // softening the jaw. Do not erase the energy in the bore.
+                double release=interval<=-10?20.:15.;
+                double relax=(1.-smooth((t-release)/6.8))*d[slurring];
+                d[pressure]*=1.-.18*relax;
+                d[gap]+=.175*relax;
+                d[seal]=mix(d[seal],.957,relax);
+                d[freeSpan]*=1.+.053*relax;
             }
             if(last>=69&&last<=74&&(cross||last-interval>=75)){
                 double lift=(1.-smooth((t-20.)/32.))*d[slurring];
                 d[lift1]=mix(d[lift1],last<=72?.49:.268,lift);
+            }
+            if((last==75||last==76)&&cross){
+                double vent=(1.-smooth((t-16.)/38.))*d[slurring];
+                d[lift0]=mix(d[lift0],.84,vent);
+                if(last-interval>=63){
+                    // Suppress a coincident fifth partial on this fingering.
+                    double stop=(1.-smooth((t-14.)/6.3))*d[slurring];
+                    d[seal]=mix(d[seal],.958,stop);
+                }
             }
             d[jaw]=limit(d[jaw]-.026*shift,0.,1.);
             d[tongue]=limit(d[tongue]+.052*shift,0.,1.);
@@ -52,7 +63,7 @@
             }
             const double on=t-lead;
             const double soft=smooth((.407-a)/.217)*(.35+.65*r)*smooth(dur/102.);
-            const double dwell=soft*fmin(325.,1.65*dur);
+            const double dwell=(last>=80?.78:1.)*soft*fmin(293.,(1.16+.49*smooth((.228-a)/.139))*dur);
             if(on<dur+dwell){
                 const double u=fmin(1.,on/dur);
                 double start=.086+.19*a+.11*latent;
@@ -78,8 +89,9 @@
         double fade=smooth((u-1250.)/1130.);
         double swell=.062*a*(1.-smooth(u/155.))-(.060+.02*choice)*dip+.114*lift-.083*fade;
         d[pressure]*=1.+r*swell;
-        d[gap]+=r*(-.021*dip+.043*lift-.026*fade);
-        d[jaw]=limit(d[jaw]+r*(.011*dip-.014*lift),0.,1.);
+        double give=.28+.72*smooth((d[gap]-.475)/.33);
+        d[gap]+=r*give*(-.019*dip+.039*lift-.023*fade);
+        d[jaw]=limit(d[jaw]+r*give*(.008*dip-.012*lift),0.,1.);
         d[tongue]=limit(d[tongue]+r*(.024-.047*dip+.029*lift),0.,1.);
         d[vibrato]*=1.-r*(1.-smooth((u-74.)/536.));
     }

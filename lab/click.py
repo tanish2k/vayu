@@ -44,3 +44,18 @@ def simulation(response=1.,noise=.47):
         summarize('generated',x,fs)
         sf.write('lab/cache/keys.wav',x/abs(x).max()*.42,fs)
     return y,z
+
+def wood(st=1,noise=.47,notes=(58,59,58,60,56,55,54,50,68,69,62,53)):
+    from willow import pose,score,synth,fs
+    p=np.vstack([score(.178,**{**pose(n,st),'pressure':0.,'hardware':noise,'gain':1.,'room':.13,'motion':0.,'vibrato':0.}) for n in notes])
+    y,z=synth(p,diag=True)
+    a=y.mean(1).astype(float)
+    if abs(a).max():
+        sf.write('lab/cache/pads.wav',a*.46/abs(a).max(),fs)
+        summarize('all',a,fs)
+        for i in [1,2,4,6,len(notes)-2]:
+            seg=slice(round(i*.178*fs),round((i*.178+.026)*fs))
+            b=a[seg]
+            print('onset to',notes[i], 'max %.5f Pa RMS %.5f Pa pneumatic %.5f'%(abs(b).max(),b.std(),z[seg,0].std()))
+            summarize('click',b,fs)
+    return a,z

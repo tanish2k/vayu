@@ -56,7 +56,7 @@ export class Performer {
     if(e.sizeOfPanel()!==keys.length)throw new Error('Mismatch between control panel and solver')
     this.p=new Float64Array(e.memory.buffer,e.sliders(),keys.length)
     this.y=new Float32Array(e.memory.buffer,e.samples(),512)
-    this.meters=new Float32Array(e.memory.buffer,e.snapshot(),170+keys.length)
+    this.meters=new Float32Array(e.memory.buffer,e.snapshot(),222+keys.length)
     this.ids=Object.fromEntries(keys.map((k,i)=>[k,i]))
   }
   private set(values:Pose){
