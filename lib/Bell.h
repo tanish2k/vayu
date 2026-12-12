@@ -8,6 +8,9 @@ struct Bell {
     alignas(16) static constexpr float standard[size]={
         #include "Bell.inc"
     };
+    alignas(16) static constexpr float concert[size]={
+        #include "Concert.inc"
+    };
     // Mirror the ring to give the dot products a contiguous recent history.
     alignas(16) float input[2048]{};
     int head=0;
@@ -17,6 +20,17 @@ struct Bell {
         if(bank==now)return;
         old=now;now=bank;
         portion=0.;
+    }
+    // Hand the same interface to the real-time and laboratory engines.
+    // Custom profiles use a new field from the worker. While it is being
+    // solved, retain the most recently installed load.
+    const float *preset=standard;
+    void reference(double b5,bool fresh){
+        if(fabs(b5-.0075)<1e-9)preset=concert;
+        else if(fabs(b5-.00724)<1e-9)preset=standard;
+        if(now!=standard&&now!=concert)return;
+        install(preset);
+        if(fresh)portion=1.;
     }
     void look(double cosine){
         sight=acos(limit(cosine,-1.,1.))*(views-1)/pi;

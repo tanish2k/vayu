@@ -66,6 +66,7 @@ struct Horn {
     double rigid()const{return lined?261*c/rate:fixed;}
     void set(const Body &b){
         exterior=b.exterior;lined=b.lining&&exterior;
+        if(exterior)bell.reference(b.profile[5],fresh);
         postTarget=fmax(0.,b.length-rigid()-.04)*(1.-b.station)*rate/c;
         if(fresh){post=postTarget;fresh=false;}
         postF.set(fmax(0.,postTarget-1)*c/rate,b.radius,b.loss);

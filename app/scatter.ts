@@ -63,7 +63,7 @@ export class Scatter {
  follow(v:Pose){
    const active=v?.horn>.5&&v.fieldModel>.5
    const profile=active?defaultBell.map((x,i)=>v['b'+(5+i)]??x):defaultBell
-   const key=profile.every((r,i)=>Math.abs(r-defaultBell[i])<1e-6)?'':profile.join(',')
+   const key=profile.every((r,i)=>Math.abs(r-defaultBell[i])<1e-6||(i===0&&Math.abs(r-7.5)<1e-6))?'':profile.join(',')
    if(this.last===key)return
    this.last=key
    clearTimeout(this.timer)

@@ -40,7 +40,7 @@ EXPORT(bank) float *bank(){return banks[slot];}
 EXPORT(bankSize) int bankSize(){return Bell::size;}
 EXPORT(loadBell) void loadBell(int custom){
     auto &b=player.s.pipe.horn.bell;
-    const float *h=custom?banks[slot]:Bell::standard;
+    const float *h=custom?banks[slot]:b.preset;
     if(custom)slot^=1;
     b.install(h);
     if(player.fresh)b.portion=1.;
