@@ -1,0 +1,77 @@
+import {ShaderMaterial,FrontSide,DoubleSide} from 'three'
+import lighting from './reflections.glsl'
+
+const vertexShader=`
+attribute vec4 coat;
+varying vec3 P,N,local;
+varying vec4 info;
+void main(){
+  P=(modelMatrix*vec4(position,1.)).xyz;
+  N=normalize((vec4(normalMatrix*normal,0.)*viewMatrix).xyz);
+  local=position;
+  info=coat;
+  gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
+}`
+
+const fragmentShader=lighting+`
+varying vec3 P,N,local;
+varying vec4 info;
+uniform float openShell;
+uniform int shell;
+void main(){
+  float kind=info.x;
+  vec3 n=normalize(N);
+  vec3 v=normalize(cameraPosition-P);
+  if(!gl_FrontFacing)n=-n;
+  float nv=sat(dot(n,v));
+  float shaft=step(1.5,kind)*step(kind,2.5);
+  float pearl=step(2.5,kind)*step(kind,3.5);
+  float dark=step(3.5,kind)*step(kind,4.5);
+  float cut=step(4.5,kind)*step(kind,5.5);
+  float bell=step(5.5,kind)*step(kind,6.5);
+  float inner=step(6.5,kind)*step(kind,7.5);
+  float tone=step(7.5,kind);
+  vec3 gold=vec3(.96,.554,.16);
+  if(kind<.5)gold=vec3(.925,.397,.088);
+  gold=mix(gold,vec3(.79,.77,.719),shaft);
+  gold=mix(gold,vec3(.12,.063,.032),dark);
+  gold=mix(gold,vec3(.17,.125,.087),cut);
+  gold=mix(gold,vec3(.887,.325,.095),tone);
+  // Thin clear lacquer, brushed nickel on the moving ports, and shell inlay.
+  float roughness=.016+.04*shaft+.034*cut+.042*dark;
+  float fade=1.-smoothstep(.07,.47,fwidth(info.z));
+  float brushing=fade*(sin(info.z*68.)+.8*sin(info.z*102.+sin(info.z*5.)));
+  float ripple=sin(info.y*389.56)*.00036;
+  n=normalize(n+vec3(ripple+.00052*brushing,(.00044+.004*shaft)*brushing,ripple));
+  vec3 r=reflect(-v,n);
+  vec3 env=studio(P,r,roughness);
+  vec3 f=fresnel(gold,nv);
+  float lacquer=.045+.72*pow(1.-nv,5.);
+  f=mix(f,vec3(1.),lacquer*.62);
+  float edge=pow(1.-nv,3.);
+  vec3 col=env*f*vec3(.91,.79,.66);
+  col+=gold*(.057+.205*edge)*warm;
+  col+=sun*f*glare(r,vec3(.62,.88,-.42)-P*.00021,.00055)*23.;
+  col+=warm*f*glare(r,vec3(-.6,.6,.61),.00045)*6.;
+  if(inner>.5){
+     float d=clamp((local.x-430.)/110.,0.,1.);
+     float a=atan(r.z,r.y);
+     vec3 reflected=studio(P,normalize(r+vec3(.46,.22,-.35)),.053);
+     col=(.27*col+gold*reflected*.27+gold*candle*(.11+sq(sin(2.*a))*.34))*(.14+1.28*d);
+  }
+  if(pearl>.5){
+    float p=.5+.5*sin(local.x*.9+sin(local.z*1.4)+local.z*.5+sin(local.x*.4));
+    col=mix(vec3(.81,.58,.42),vec3(1.,.91,.79),p)*(.32+1.22*max(dot(n,normalize(vec3(-.15,1.,.26))),0.))+.15*env;
+  }
+  float alpha=1.;
+  if(shell==1){
+    float bevel=smoothstep(.18,.67,nv);
+    alpha=1.-openShell*bevel*.96;
+    col+=warm*edge*.8*openShell;
+  }
+  gl_FragColor=vec4(col,alpha);
+  #include <colorspace_fragment>
+}`
+export function alloy(shell=false){
+ return new ShaderMaterial({vertexShader,fragmentShader,uniforms:{openShell:{value:0},shell:{value:shell?1:0}},transparent:shell,depthWrite:!shell,side:FrontSide})
+}

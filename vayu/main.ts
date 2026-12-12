@@ -1,5 +1,7 @@
 import * as T from 'three'
 import {figure} from './stage/player'
+import {Trumpet} from './stage/trumpet'
+import {steel} from './stage/pistons'
 import {initial} from './stage/state'
 import {V,deg} from './stage/space'
 const canvas=document.querySelector<HTMLCanvasElement>('#stage')!
@@ -16,9 +18,10 @@ scene.background=new T.Color(0x211815)
 const state=initial()
 async function start(){
  const player=await figure(new T.MeshStandardMaterial({color:0xac8881,roughness:.33}))
- scene.add(player.skin)
- const test=(lift=1,angles=[0,0],eye=[245,694,50],h=525,press=[0,0,0])=>{
-    state.lift=lift;state.press=press;player.update(state)
+ const horn=new Trumpet(await steel())
+ scene.add(player.skin,horn.root)
+ const test=(lift=1,angles=[0,0],eye=[245,694,50],h=525,press=[0,0,0],cut=0,shown=true)=>{
+    state.lift=lift;state.press=press;player.update(state);player.horn.place(horn.root);horn.update(state,cut);player.skin.visible=shown
     const r=h*.5/Math.tan(view.fov*deg/2)
     const a=angles[0]*deg,b=angles[1]*deg
     view.aspect=innerWidth/innerHeight
@@ -29,6 +32,6 @@ async function start(){
     return [player.horn.v,...player.shoulders,...player.elbows,...player.wrists].map(v=>v.toArray().map(Math.round))
  }
  const info=test()
- Object.assign(window,{vayu:{test,player,view,renderer,scene,state,info}})
+ Object.assign(window,{vayu:{test,player,horn,view,renderer,scene,state,info}})
 }
 void start()

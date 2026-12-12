@@ -1,0 +1,151 @@
+import {Group,Mesh,Vector3,BufferGeometry} from 'three'
+import {V,X,Y,Z,vec,range,diff,deg} from './space'
+import {Forms,arc,curve,braid,full,type Profile} from './forms'
+import {alloy} from './metal'
+import {Piston,steel,valveCenter,holes} from './pistons'
+import {setup,mouth,shellCenter,end,bellR,slides,lead,tail,profile,bellAt} from './bore'
+import type {State} from './state'
+
+const O=V()
+const gold=0,edge=1,nickel=2,black=4,felt=5
+function collar(o:Forms,c:Vector3,d:Vector3,w:number,r:number){
+ const a=w*.5
+ o.turn(c,d,[[-a,r-.88],[-a,r],[-a+.21,r+.36],[-a+.45,r+.47],[-a+.82,r+.37],[-a+.93,r+.18],[a-.93,r+.18],[a-.82,r+.37],[a-.45,r+.47],[a-.21,r+.36],[a,r],[a,r-.88]],edge)
+ return o
+}
+function brace(o:Forms,a:Vector3,b:Vector3,r=1.73){
+ const axis=diff(b,a).normalize(),len=a.distanceTo(b)
+ o.turn(a,axis,[[0,4.82],[1.1,4.95],[1.6,4.71],[2.4,3.97],[3,2.9],[3.26,2.38],[3.7,2.57],[4.08,2.57],[4.51,2],[6,r],[len-6,r],[len-4.51,2],[len-4.08,2.57],[len-3.7,2.57],[len-3.26,2.38],[len-3,2.9],[len-2.4,3.97],[len-1.6,4.71],[len-1.1,4.95],[len,4.82]],edge,24)
+}
+function cup(){
+ const o=new Forms()
+ const radius=setup.rimRadius+setup.rimWidth
+ const curve:Profile=mouth.map(p=>[p.x,p.r])
+ const r=radius
+ const inner=V()
+ o.turn(O,X,curve.reverse(),gold,80)
+ o.turn(O,X,[[0,10.4],[0,10.65],[.06,r-.45],[.31,r-.1],[.93,r],[2.82,r],[3.14,r-.08],[3.43,r-.38],[3.67,r-.93],[3.72,r-1.21],[4,r-1.35],[5.2,r-1.39],[6.51,r-1.48],[7.87,r-1.73],[9.39,r-2.23],[11.26,r-3.12],[13.06,r-4.57],[14.57,5.59],[15.78,4.72],[17.2,4.34],[18,4.18],[18.84,4.2],[19,4.52],[19.28,4.69],[19.65,4.69],[19.91,4.45],[20.3,4.06],[21,3.97],[23,3.98],[23.19,4.44],[23.53,4.65],[24.81,4.65],[25,4.42],[25.3,4.12],[26,4.15],[45,5.03],[46,5.18],[59.2,5.21],[61.42,5.07],[62.1,4.78],[62.1,3.6]],edge,84)
+ o.ring(V(2.71,0,0),X,r-.02,.107,gold,90,8)
+ return o
+}
+function bell(){
+ const o=new Forms()
+ o.tube(tail,6.59,gold,52)
+ // Separate inside and outside retain the edge profile when seen head-on.
+ const outer:Profile=profile.map(([x,r])=>[x,r+.51])
+ o.turn(shellCenter,X,outer,6,128)
+ o.turn(shellCenter,X,profile.slice().reverse(),7,128)
+ o.ring(bellAt(end),X,bellR+.14,1.21,edge,140,16)
+ o.ring(bellAt(end-1.12),X,bellR-2.41,.26,gold,144,9)
+ for(const x of [131,369]){
+   const r=profile.reduce((a,v)=>Math.abs(v[0]-x)<Math.abs(a[0]-x)?v:a)[1]
+   brace(o,bellAt(x).add(V(0,-.32*r,.87*r)),V(x,2,-5.84))
+ }
+ return o
+}
+function pipe(){
+ const o=new Forms()
+ o.tube([V(55,0,0),V(255,0,0),V(351,0,0)], [5.78,6.33,6.5],gold,56)
+ o.turn(O,X,[[52.2,5.2],[52.3,6.19],[52.67,6.87],[53,7.13],[54,7.13],[54.3,6.93],[73,6.9],[73.7,6.69],[74.5,6.63],[75,6.37],[78,6.09],[86,5.94]],edge,52)
+ collar(o,V(61,0,0),X,5,6.99)
+ o.ring(V(69,0,0),X,6.95,.24,black,48,8)
+ collar(o,V(78,0,0),X,3.4,6.18)
+ for(let i=0;i<3;i++){
+   const x=valveCenter(i).x
+   o.wheel(V(x,0,0),Z,-11.4,-5.22,4.58,gold,24)
+   if(i<2){
+     o.rod(holes[i][0],holes[i+1][1],6.2,edge)
+     o.wheel(V(x,-6,-20),X,9,15,3.02,nickel,24)
+   }
+ }
+ // Little finger hook and its soldered foot.
+ collar(o,V(301,0,0),X,12,6.54)
+ const rest=braid(V(302,6,0),arc([302,16.95,0],11,Y.clone().negate(),X.clone().negate(),0,155,25),V(306,28.1,0))
+ o.tube(rest,1.87,edge,20).ball(rest.at(-1)!,2.06,edge)
+ return o
+}
+function tuning(){
+ const o=new Forms()
+ o.tube(braid(V(338,0,0),lead.slice(1)),6.58,gold,60)
+ const a=lead.at(-1)!.clone(),b=lead.at(-2)!
+ const z=a.z
+ o.wheel(a,X,1,87,7.11,gold,40,.31)
+ for(const x of [343,397]){
+   collar(o,V(x,0,0),X,x===343?13:9,7.08)
+   collar(o,V(x,-59.95,z),X,x===343?13:9,7.1)
+   brace(o,V(x,-6,0),V(x,-54,z))
+ }
+ for(const x of [358,389])o.ring(V(x,0,0),X,6.58,.21,edge)
+ return o
+}
+function waterKey(){
+ const o=new Forms()
+ const a=V(417,-58,-13)
+ o.wheel(a,Z,-5.9,6.8,2.11,edge)
+ o.wheel(a,Z,5.55,7.73,2.63,nickel)
+ o.wheel(V(407,-66,-15),Y,-4.27,-.3,3.2,gold)
+ o.wheel(V(407,-66,-15),Y,-5.8,-4.1,4.5,felt)
+ o.wheel(V(407,-66,-15),Y,-7.1,-5.6,5,edge)
+ o.tube(curve([[407,-72,-15],[420,-66,-9],[426,-60,-6],[433,-48,-4],[437,-29,-2]],21),1.42,edge,18)
+ o.rod(V(424,-61,-7),a,1.76,edge)
+ o.wheel(V(437,-29,-2),X,-.94,1.1,5.4,edge,24,.55)
+ return o
+}
+function slide(i:number){
+ const o=new Forms(),p=slides[i]
+ o.tube(p,6.32,gold,44)
+ const h=p[0],j=p.at(-1)!
+ if(i===1){
+   for(const a of [h,j]){
+    collar(o,a.clone().addScaledVector(Z,5.35),Z,4.15,6.91)
+    collar(o,a.clone().addScaledVector(Z,17.06),Z,8.,7.02)
+   }
+   const s=V(234,-44,27.71)
+   o.wheel(s,Z,-.4,3.8,2.21,edge)
+   o.wheel(s,Z,3.51,5.1,3.52,edge)
+ }else{
+   for(const a of [h,j]){
+     const d=i===0?-1:1,L=i===0?41:91
+     o.wheel(a,X,Math.min(d,d*L),Math.max(d,d*L),6.95,gold,40)
+     for(const t of [6,L-4,i===0?63:113]){
+       collar(o,a.clone().addScaledVector(X,d*t),X,t===L-4?8.14:4.3,7.)
+     }
+   }
+   if(i===0){
+     const s=braid(arc([181,-26,-13.8],12,X,Y,169,370,30))
+     o.tube(s,1.74,edge,20)
+     o.ball(s[0],1.96,edge).ball(s.at(-1)!,1.96,edge)
+     o.wheel(V(181,-40,-13.8),Y,-.2,2.6,3.4,gold)
+   }else{
+     o.ring(V(305,-12,-26.48),Z,11.38,1.79,edge,64,18)
+     o.wheel(V(305,-24,-26.48),Y,-1.48,1.64,3.52,gold)
+     for(const x of [335,368])o.wheel(V(x,-46,-26.62),Y,3,12,2.45,edge,24)
+     o.wheel(V(381,-39,-17.82),Y,-11.5,9.11,1.21,nickel,24)
+     o.wheel(V(381,-39,-17.82),X,-51,4,.86,nickel,18)
+   }
+ }
+ return o
+}
+export class Trumpet{
+ root=new Group()
+ metal=alloy()
+ valves:Piston[]
+ sections:Mesh[]=[]
+ buttons=[0,1,2].map(i=>valveCenter(i).addScaledVector(Y,42.5))
+ constructor(public spools:BufferGeometry[]){
+   this.root.name='B♭ trumpet'
+   const part=(s:Forms,n:string)=>this.sections.push(s.mesh(this.metal,n,this.root))
+   part(cup(),'mouthpiece');part(pipe(),'leadpipe');part(tuning(),'tuning')
+   part(waterKey(),'key');part(bell(),'bell')
+   this.valves=spools.map((g,i)=>{
+     part(slide(i),'slide'+(i+1))
+     return new Piston(i,this.root,this.metal,g)
+   })
+ }
+ update(st:State,cut=0){
+   for(const [i,v] of this.valves.entries()){
+      v.update(st.press[i],cut)
+      this.buttons[i].y=42.5+v.moving.position.y
+   }
+ }
+}
