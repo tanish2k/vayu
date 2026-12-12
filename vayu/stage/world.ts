@@ -29,9 +29,10 @@ export function entry(time:number,aspect=16/9){
  // Frame to width on tall displays. Preserve space above the head for
  // navigation, and below the bell for the parameter rail.
  const narrow=range(aspect,1.33,.68)
- const wide=framing(V(834.96,322,-58.39),2930*Math.pow(w,.31),4,3,18.5)
- const ready=framing(V(220,539,63),830*Math.pow(w,.67),4.5,4,24)
- const singing=framing(V(276,671-narrow*46,38),552*w,10,.52,21.3)
+ const phone=range(aspect,1.02,.49)
+ const wide=framing(V(834.96-narrow*536,322,-58.39),2930*Math.pow(w,.23),4,3,18.5)
+ const ready=framing(V(220,539-phone*116,63),830*Math.pow(w,.733),4.5,4,24)
+ const singing=framing(V(276,671-narrow*43-phone*66*w,38),552*w,10,.52,21.3)
  const r=clamp(time/introLength)
  const t=range(r,0,1)
  const mid=.744
@@ -64,6 +65,7 @@ export class World{
  cutaway!:Cutaway
  player!:Player
  coat:ShaderMaterial
+ get compact(){return this.view.aspect<1.19||this.width<718&&this.height>485}
  width=1
  height=1
  scale=1

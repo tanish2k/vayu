@@ -104,7 +104,7 @@ export class Study{
       const {x,y,span,amount}=w.cutaway
       const start=w.pixels(w.player.horn.at(V(w.horn.buttons[d.selector].x,-96,-13)))
       const left=x-span*.5,right=x+span*.5
-      const horizontal=w.view.aspect>1.19&&w.width>=721
+      const horizontal=!w.compact
       const middle=horizontal?(left+start.x)*.5:start.x
       svg('lineTo').setAttribute('d',`M${start.x} ${start.y} L${middle} ${y} H${left+span*.041}`)
       svg('axis').setAttribute('d',`M${left} ${y} H${right}`)

@@ -60,8 +60,8 @@ export class Gauges{
     const anchors=w.horn.buttons.map(b=>w.pixels(w.player.horn.at(b)))
     const mid=w.pixels(w.player.horn.at(valveCenter(1).add(V(0,buttonY,0))))
     const left=anchors[0]
-    const dx=clamp((mid.x-left.x)*1.28,small?36:32,110)
-    const y=clamp(mid.y-Math.max(50,w.height*.128),small?75:66,w.height*.48)
+    const dx=clamp((mid.x-left.x)*1.28,small?(compact?43:34):32,110)
+    const y=clamp(mid.y-Math.max(50,w.height*(compact?.107:.128)),small&&compact?75:w.height<435?53:66,w.height*.48)
     for(let i=0;i<3;i++){
        const p=anchors[i],b=this.cap[i],path=this.stem[i],dot=this.dot[i]
        const x=mid.x+(i-1)*dx
@@ -86,14 +86,18 @@ export class Gauges{
     txt(read,Math.round(v*100)+'%')
     txt(el('driving'),(Math.max(0,s.pressure)*.001).toFixed(1)+' kPa')
     active(this.breath,s.inspiration>.36||this.audio.hands.inhale>0)
-    if(compact)return
+    if(compact){
+       this.breath.style.removeProperty('left')
+       this.breath.style.removeProperty('top')
+       return
+    }
     const c=w.pixels(w.player.trunk.at(V(0,477,17)))
     const z=w.height/this.d.view.height
     const scale=.92*z
     this.ring.style.width=250*scale+'px';this.ring.style.height=300*scale+'px'
     const cx=c.x+7*scale,cy=c.y+1*scale
     this.ring.style.transform=`translate(${cx-210*scale}px,${cy-170*scale}px)`
-    this.breath.style.left=Math.max(53,cx-180*scale)+'px'
+    this.breath.style.left=Math.max(42,cx-184*scale)+'px'
     this.breath.style.top=(cy-92*scale)+'px'
     if(Math.abs(v-this.previous)>.0003){
        this.previous=v
@@ -139,11 +143,11 @@ export class Gauges{
   }
   paint(rack:boolean){
     const {d}=this,w=d.w
-    const study=d.studying,compact=w.view.aspect<1.19||w.width<718||w.height<443
+    const study=d.studying,compact=w.compact
     const small=w.width<690
     document.body.classList.toggle('compact',compact)
     this.stamps(small,compact,study)
-    const show=!study&&!d.detached&&(!rack||!compact)
+    const show=!study&&!d.detached&&!rack
     el('gauge').hidden=el('tuning').hidden=!show
     if(show){this.respire(compact);this.ribbon(compact)}
   }

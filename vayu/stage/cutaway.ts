@@ -44,12 +44,12 @@ export class Cutaway{
     this.spin=mix(this.spin,this.targetSpin,rate)
     this.pivot.quaternion.copy(yaw(-10)).multiply(roll(90))
     a.root.quaternion.copy(yaw([22,-19,-16][i]+this.spin))
-    const narrow=w.view.aspect<1.19||w.width<721
-    const size=narrow?Math.min(width*.67,height*.54):Math.min(width*.35,height*.68)
+    const narrow=w.compact
+    const size=narrow?Math.min(width*.78,height*.56):Math.min(width*.35,height*.68)
     this.span=size
     const scale=size/232*(.86+.14*touch)
     this.x=width*(narrow?.5:.788)
-    this.y=height*(narrow?.739:.766)+(1-touch)*73
+    this.y=(narrow?Math.min(height*.72,height-146-size*.11):height*.758)+(1-touch)*73
     const camera=this.lens.loupe
     camera.left=-this.x/scale
     camera.right=(width-this.x)/scale
