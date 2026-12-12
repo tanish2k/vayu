@@ -39,4 +39,5 @@ struct HalfBand {
     }
 };
 #include "Room.h"
+#include "Fittings.h"
 } // namespace sotto

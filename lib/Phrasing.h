@@ -46,7 +46,13 @@ struct Phrasing {
             d[pressure]=effort*(1.-z)*(1.+d[taper]*z);
             d[hz]*=1.+h*(d[endHzA]*mid+d[endHzB]*late)-.026*(hold-h)*late;
             d[gap]=limit(d[gap]+h*(d[endGapA]*mid+d[endGapB]*late)+.15*(hold-h)*late,-.38,1.5);
-            d[quality]=limit(d[quality]*(1.+h*d[endQ]*mid),1.2,7.);
+            // At low effort the corners come away from the rim. The larger
+            // resting gap and more compliant support reduce high-register
+            // chirps while allowing a little more air to pass.
+            double away=d[letGo]*smooth((x-.435)/.405)*hold;
+            d[gap]=limit(d[gap]+.176*away,-.38,1.5);
+            d[air]=limit(d[air]*(1.+.39*away),0.,1.5);
+            d[quality]=limit(d[quality]*(1.+h*d[endQ]*mid)*(1.-.496*away),1.2,7.);
             d[stretch]=limit(d[stretch]*(1.+h*d[endStretch]*mid),.6,1.75);
             d[lean]=limit(d[lean]+h*d[endLean]*mid,.2,2.6);
             d[tongue]*=1.-.075*r*hold*late;
@@ -61,7 +67,12 @@ struct Phrasing {
             double span=interval>0?32.:48.;
             double shape=smooth((1.-t/span)*2.1);
             double size=fabs(double(interval));
-            double amount=d[slurring]*(size<2?.09:size<3?.38:size<4?.74:1.);
+            // Upper pressure maxima lie closer in cents. A large downward
+            // effort can skip the desired resonance in this register.
+            double upper=interval<0?smooth((d[hz]-453.)/161.):0.;
+            double amount=d[slurring]*(size<2?(interval<0?.345:.09):size<3?.43:size<4?.69:1.);
+            amount*=1.-.49*upper;
+            if(interval>0)amount*=.59+.41*smooth((d[hz]-224.)/96.);
             d[hz]*=1.+amount*(interval>0?.105:-.15)*shape;
             d[tongue]=limit(d[tongue]+(interval>0?.047:-.041)*shape*amount,0.,1.);
             duration=0.;
@@ -100,7 +111,10 @@ struct Phrasing {
                 d[pressure]*=limit(mix(level,open,z)+.019*r*choice*pre,.009,1.29);
                 d[gap]=limit(d[gap]+(1.-z)*(r*(.136-.11*a)*pre+ease*.293*part)
                     +posture*d[beginGap]+(.12*ease+.011*choice*r)*(1.-smooth(u/.34)),-.38,1.5);
-                d[hz]*=1.-(1.-z)*.026*r*pre+.009*choice*r*part+posture*d[beginHz];
+                // A large downward gap can leave enough stored energy for the
+                // previous register to capture a softly restarted note.
+                double drop=interval<-4?latent*.064*d[slurring]*smooth((1.-on/45.)*1.8):0.;
+                d[hz]*=1.-(1.-z)*.026*r*pre+.009*choice*r*part+posture*d[beginHz]-drop;
                 d[quality]=limit(d[quality]*(1.-(1.-z)*.13*ease*pre+posture*d[beginQ]),1.2,7.);
                 d[stretch]=limit(d[stretch]*(1.+posture*d[beginStretch]),.6,1.75);
                 d[lean]=limit(d[lean]+posture*d[beginLean],.2,2.6);

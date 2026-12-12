@@ -2,41 +2,51 @@
   {
     "name": "01   First light.wav",
     "seconds": 9.8,
-    "rmsDB": -18.681057999168946,
-    "peakDB": -7.521209727650868,
-    "unlimitedPeak": 0.4021340012550354,
-    "minLitres": 2.80780291557312,
-    "maxMeanFlow": 0.14558057487010956,
-    "sha256": "674a42c9b08bf44850425df3d1e4d8f5e00524fa31425c619251e24525790c89"
+    "rmsDB": -18.68484491161889,
+    "peakDB": -7.531479282623349,
+    "unlimitedPeak": 0.4023241400718689,
+    "minLitres": 2.8213930130004883,
+    "maxMeanFlow": 0.14559365808963776,
+    "sha256": "1e1b1865a6ada5a284a08558b79bcfb7997648996e2027c5335c7c081cd667c9"
   },
   {
     "name": "02   Held air.wav",
     "seconds": 9.8,
-    "rmsDB": -17.21815085338302,
-    "peakDB": -5.959347575261285,
-    "unlimitedPeak": 0.493577241897583,
-    "minLitres": 2.75773549079895,
-    "maxMeanFlow": 0.1650896817445755,
-    "sha256": "697fcebaa7a32f83b3bd1937ee1c37d1df543e9e4365c1a49e4508143e06a933"
+    "rmsDB": -17.222194492985707,
+    "peakDB": -5.95431206673746,
+    "unlimitedPeak": 0.49355414509773254,
+    "minLitres": 2.77138614654541,
+    "maxMeanFlow": 0.16479505598545074,
+    "sha256": "02931a9588620374af2f02adc139426d0d558b02f933e5649ca9faddfd10b18b"
   },
   {
     "name": "03   Blue hour.wav",
     "seconds": 17.9,
-    "rmsDB": -25.74200999213783,
-    "peakDB": -11.651598634645095,
-    "unlimitedPeak": 0.25963687896728516,
-    "minLitres": 2.477323532104492,
-    "maxMeanFlow": 0.16828210651874542,
-    "sha256": "77436eaadffb04e3927bd5ea8117d62f3bcd7196f05b75978a2171350d8c7320"
+    "rmsDB": -25.727785817909492,
+    "peakDB": -11.654826702434743,
+    "unlimitedPeak": 0.25862425565719604,
+    "minLitres": 2.514866352081299,
+    "maxMeanFlow": 0.16812624037265778,
+    "sha256": "116c32f98d0e2c10b90d98a1abcf2c0d6cfa240294b833a1b44f3c57af61893c"
   },
   {
     "name": "04   Half turn.wav",
     "seconds": 11.6,
-    "rmsDB": -20.283428829856554,
-    "peakDB": -3.5013783835322005,
-    "unlimitedPeak": 0.6547955274581909,
-    "minLitres": 2.4653923511505127,
-    "maxMeanFlow": 0.2650474011898041,
-    "sha256": "1ee7a13233f61917d4e60b3f562b963a35aa1722aaf1e1907d244c06d9db8c31"
+    "rmsDB": -20.27199430631288,
+    "peakDB": -3.505295643713116,
+    "unlimitedPeak": 0.6565592288970947,
+    "minLitres": 2.486884832382202,
+    "maxMeanFlow": 0.26434773206710815,
+    "sha256": "273e3fb72ca012e6398cc04d6d102b0eec92d99bda4baacfe8337af5ae6462c3"
+  },
+  {
+    "name": "05   Night window.wav",
+    "seconds": 25.94,
+    "rmsDB": -25.504395757834107,
+    "peakDB": -7.8883165012616105,
+    "unlimitedPeak": 0.40265458822250366,
+    "minLitres": 1.771026849746704,
+    "maxMeanFlow": 0.1804615706205368,
+    "sha256": "4b8f4553e151c433c247a6e49a67ba851fbfcad2b7290bcc3e8d7530a8d839e7"
   }
 ]

@@ -69,6 +69,7 @@ struct Body {
     double profile[12]={.002,.00402,.00479,.00522,.00605,.00724,.00931,.01101,.01383,.0175,.03166,.0615};
     double extra[3]={.179,.087,.276};
     double valves[3]={};
+    double spacing=1.27,travelTime=1.,station=1.;
 };
 #include "Horn.h"
 struct Pipe {
@@ -85,6 +86,7 @@ struct Pipe {
         flared=b.horn;
         if(flared)horn.set(b);
         targetDelay=fmax(.018,b.length-(flared?Horn::fixed:0))*rate/c;
+        if(flared)targetDelay-=horn.postTarget;
         if(!delay)delay=targetDelay;
         warp=b.nonlinearity*1.2/bulk;
         // Stretch distance to the radius of the main cylinder. This is an
@@ -92,7 +94,7 @@ struct Pipe {
         // Leff = integral radius / r(x) dx, including the open valve paths.
         extraLength=0.;
         if(flared){
-            extraLength=(horn.lead.dist+horn.flare.dist)*b.radius*rate/c+21.;
+            extraLength=(horn.lead.dist+horn.flare.dist)*b.radius*rate/c+21.+horn.post;
             for(auto &v:horn.valves)extraLength+=v.pos*(v.len-Valve::direct);
         }
         z=rho*c/area(b.radius);

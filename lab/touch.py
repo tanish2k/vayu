@@ -12,6 +12,11 @@ def action(x,notes,style,amp=1.,seed=45363,**over):
         if round(end*1000)<len(x):events[round(end*1000)]=0
     x=np.array(x,dtype=np.float64,order='C',copy=True)
     for k,v in {**feel[style],**over}.items():x[:,keys.index(k)]=v
+    return live_render(x,events,seed)
+def live_render(x,events,seed):
+    x=np.ascontiguousarray(x,dtype=np.float64)
+    events=np.ascontiguousarray(events,dtype=np.int32)
+    assert x.shape==(len(events),len(keys))
     y=np.zeros((len(x)*48,2),np.float32)
     z=np.zeros((len(y),16),np.float32)
     lib.motion_run(x.ctypes.data,len(x),y.ctypes.data,z.ctypes.data,seed,events.ctypes.data)

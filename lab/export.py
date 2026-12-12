@@ -24,7 +24,9 @@ def tube():
             clip('air','Held air','A wider bore','copper',copper_song(copper))]
 def performances():
     from music import blue,arc
+    from phrases import window
     return tube()+[clip('blue','Blue hour','Trumpet · close','bb',blue()),
-                   clip('arc','Half turn','Trumpet · slurs','bb',arc())]
+                   clip('arc','Half turn','Trumpet · slurs','bb',arc()),
+                   window().take('night','Night window','Trumpet · slow air')]
 if __name__=='__main__':
     Path('data/etudes.json').write_text(json.dumps(performances(),separators=(',',':')))

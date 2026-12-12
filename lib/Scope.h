@@ -26,12 +26,19 @@ struct Scope {
                 double u=(j+.5)/bins,val;
                 if(p.flared&&j<20)val=h.lead.pressureAt(j);
                 else if(p.flared&&j>=80)val=h.flare.pressureAt((j-80)*80/48);
-                else if(p.flared&&j>=71){
-                    auto &a=h.valves[(j-71)/3];
-                    val=a.toLeft+a.toRight;
-                }else{
-                    if(p.flared)u=(j-19.5)/51.;
-                    val=p.forward.read(fmax(2,p.delay*u))+p.back.read(fmax(2,p.delay*(1-u)));
+                else {
+                    double axial=p.flared?(p.delay+21.+h.post)*(j-19.5)/60.:u*p.delay;
+                    if(!p.flared||axial<p.delay){
+                        val=p.forward.read(fmax(2,axial))+p.back.read(fmax(2,p.delay-axial));
+                    }else if(axial<p.delay+21.){
+                        double v=(axial-p.delay)/7.;
+                        int k=int(v);
+                        auto &a=h.valves[k];
+                        val=mix(a.left.pressure,a.right.pressure,v-k);
+                    }else{
+                        double d=axial-p.delay-21.;
+                        val=h.afterF.read(fmax(2,d))+h.afterB.read(fmax(2,h.post-d));
+                    }
                 }
                 pipe[j]=float(val);
             }

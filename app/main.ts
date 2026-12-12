@@ -250,8 +250,8 @@ file.onchange=async()=>{
 
 // Physical controls
 const labels:Record<string,string>={
- azimuth:'Position',aim:'Aim',sway:'Sway',space:'Width',decay:'Decay',
- leadIn:'Breath lead',voiceOn:'First motion',attack:'Attack',release:'Release',tonguing:'Tonguing',shaping:'Phrasing',slurring:'Slur effort',support:'Lip support',taper:'Breath taper',
+ station:'Valve location',portSpan:'Stroke / bore',actionTime:'Travel time',hardware:'Mechanism',azimuth:'Position',aim:'Aim',sway:'Sway',space:'Width',decay:'Decay',
+ leadIn:'Breath lead',letGo:'Relax lips',voiceOn:'First motion',attack:'Attack',release:'Release',tonguing:'Tonguing',shaping:'Phrasing',slurring:'Slur effort',support:'Lip support',taper:'Breath taper',
  pressure:'Breath',hz:'Lip tension',gap:'Opening',tongue:'Tongue',air:'Air noise',motion:'Motion',vibrato:'Vibrato',room:'Room',
  lean:'Lip offset',thick:'Lip thickness',quality:'Lip Q',weight:'Moving mass',asym:'Asymmetry',depth:'Lip depth',width:'Lip width',
  glottis:'Glottal area',balance:'Compensation',recoil:'Chest elasticity',seal:'Tongue seal',capacity:'Lung capacity',mouth:'Oral volume',pulse:'Vibrato rate',length:'Length',radius:'Bore radius',cup:'Cup volume',
@@ -259,8 +259,8 @@ const labels:Record<string,string>={
  stretch:'Vertical stiffness',pivot:'Swept volume',contact:'Contact stiffness',loop1:'Loop 1',loop2:'Loop 2',loop3:'Loop 3',valve1:'Valve 1',valve2:'Valve 2',valve3:'Valve 3'
 }
 const front=['pressure','hz','gap','tongue','air','motion','vibrato','room']
-const shapeSet=new Set([...shapeKeys,'length','cup','throat','neck','horn','loop1','loop2','loop3'])
-const percent=['voiceOn','balance','sway','tonguing','slurring','shaping','support','taper','tongue','seal','motion','air','vibrato','room','valve1','valve2','valve3']
+const shapeSet=new Set([...shapeKeys,'length','cup','throat','neck','horn','station','loop1','loop2','loop3'])
+const percent=['actionTime','hardware','station','letGo','voiceOn','balance','sway','tonguing','slurring','shaping','support','taper','tongue','seal','motion','air','vibrato','room','valve1','valve2','valve3']
 const mm=['gap','lean','thick','depth','width','arch','length','radius','throat','neck','loop1','loop2','loop3',...shapeKeys]
 const units=(k:string)=>k==='glottis'?'mm²':k==='aim'||k==='azimuth'?'°':k==='decay'?'s':k==='space'?'m':k==='attack'||k==='release'||k==='leadIn'?'ms':k==='pressure'?'kPa':k==='hz'||k==='pulse'?'Hz':k==='mouth'||k==='cup'?'cm³':k==='capacity'?'L':k==='distance'?'m':percent.includes(k)?'%':mm.includes(k)?'mm':''
 const factor=(k:string)=>k==='pressure'?.001:percent.includes(k)?100:1
@@ -347,10 +347,11 @@ function buildEditor(){
    '<p>Lower compensation to feel the pressure fall as the lungs empty. Hold Shift to take a breath.</p>'+
    group('Mouth',['mouth','tongue','seal','air'])+
    group('Embouchure',['hz','gap','width','thick','lean','depth','weight','quality','asym','arch','stretch','contact','pivot'])+
-   group('Live phrasing',['leadIn','attack','release','voiceOn','tonguing','shaping','slurring','support','taper'])+group('Expression',['motion','vibrato','pulse'])
+   group('Live phrasing',['leadIn','attack','release','voiceOn','tonguing','shaping','slurring','support','letGo','taper'])+group('Expression',['motion','vibrato','pulse'])
  area.innerHTML=tab==='player'?tract:tab==='body'?
  group('Tube',['length','radius','loss','warp'])+group('Mouthpiece',['cup','throat','neck'])+
- (v.horn?group('Valves',['valve1','valve2','valve3','loop1','loop2','loop3'])+group('Bore profile',shapeKeys.filter(k=>k!=='radius')):'<p>Choose a flared instrument to edit the full bore and valve loops.</p>'):
+ (v.horn?group('Valves',['valve1','valve2','valve3','loop1','loop2','loop3','station','portSpan','actionTime','hardware'])+
+ '<p>Location moves the three valves along the straight section. Stroke is measured in bore diameters. Travel time controls piston speed. Mechanism sets the level of the moving parts.</p>'+group('Bore profile',shapeKeys.filter(k=>k!=='radius')):'<p>Choose a flared instrument to edit the full bore and valve loops.</p>'):
  '<canvas id="listener" aria-label="Overhead listening position. Drag the orange dot to move the sound source."></canvas><p>Drag the orange dot to place the instrument. The two white marks are your ears. Aim turns the bell away from you.</p>'+
  group('Placement',['distance','azimuth','aim','sway'])+group('Acoustics',['space','decay','room','gain'])+
  '<p>Distance is measured from the opening. Width sets the room size. Decay is the low-frequency reverberation time. Gain affects the microphone alone.</p>'

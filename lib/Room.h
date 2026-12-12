@@ -92,10 +92,10 @@ struct LimitStereo {
     }
 };
 struct Studio {
-    Delay<4096> bell,breath;
+    Delay<4096> bell,breath,chassis;
     Delay<4096> field[8];
     double damp[8]{},g[8]{},peak{};
-    Path direct,mouth,early[8],airReturn[3];
+    Path direct,mouth,metal,early[8],airReturn[3],metalReturn;
     LimitStereo safety;
     double hp{},motion1{},motion2{},motion3{};
     double sourceAngle{},radius{},directMetres{},mouthMetres{};
@@ -121,6 +121,8 @@ struct Studio {
         directMetres=s.norm();mouthMetres=human.norm();
         direct.set(s,axis,aperture,1.,1.,initial);
         mouth.set(human,axis,.009,1.49,1.,initial);
+        Ray frame=s+axis*(-.47*foldedLength);
+        metal.set(frame,axis,.0018,1.,1.,initial);
         // Image sources. The listener looks along +Z, X points to the right.
         // Avoid a virtual wall passing through a player at an extreme position.
         double w=fmax(roomWidth,2*fmax(fabs(s.x),fabs(human.x))+1.31);
@@ -147,18 +149,21 @@ struct Studio {
             image(early[i],s,i,gain[i],absorb[i],aperture);
             g[i]=exp(-6.907755279*size[i]/(48000.*rt60));
         }
+        image(metalReturn,frame,0,.63,.63,.0018);
         image(airReturn[0],human,0,.64,.55,.009);
         image(airReturn[1],human,1,.56,.45,.009);
         image(airReturn[2],human,2,.61,.48,.009);
         initial=false;
     }
-    void tick(double sound,double air,double distance,double wet,double level,float *stereo){
+    void tick(double sound,double air,double distance,double wet,double level,float *stereo,double mechanism=0.){
         // Direct air and aperture radiation are spatially separate sources.
         hp+=.0049*(sound-hp);
         bell.write(sound-hp);breath.write(air);
         direct.tick(bell);mouth.tick(breath);
-        double l=direct.l+mouth.l,r=direct.r+mouth.r;
-        double a=0,b=0,sum=0;
+        chassis.write(mechanism);
+        metal.tick(chassis);metalReturn.tick(chassis);
+        double l=direct.l+mouth.l+metal.l,r=direct.r+mouth.r+metal.r;
+        double a=metalReturn.l,b=metalReturn.r,sum=0;
         double in[8];
         for(int j=0;j<8;j++){
             auto &h=early[j];h.tick(bell);
@@ -171,6 +176,7 @@ struct Studio {
             damp[j]+=.57*(field[j].tap(size[j])-damp[j]);
             sum+=damp[j];
         }
+        in[0]+=.5*(metalReturn.l+metalReturn.r);
         // Orthogonal Householder reflection, path-dependent pressure decay.
         for(int j=0;j<8;j++)field[j].write((j&1?.78:-.78)*in[j]+(damp[j]-.25*sum)*g[j]);
         double lateL=damp[0]+damp[3]-damp[5]+damp[6];

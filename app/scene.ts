@@ -288,11 +288,19 @@ export class Sculpture{
       let frac=(j+.5)/128
       if(bell){
         const dx=346200/96000
-        const valved=(b.valve1*b.loop1+b.valve2*b.loop2+b.valve3*b.loop3)
-        const middle=len-241*dx
-        frac=j<20?(j+.5)*3*dx/len:j<71?(60*dx+middle*(j-19.5)/51)/len:j<80?(60*dx+middle+(j-70.5)/9*21*dx)/len:(1-(127.5-j)*160/48*dx/len)
+        const middle=len-220*dx
+        frac=j<20?(j+.5)*3*dx/len:j<80?(60*dx+middle*(j-19.5)/60)/len:(1-(127.5-j)*160/48*dx/len)
       }
       this.wave.push([a+frac*(end-a),0,0])
+    }
+    if(bell&&cut){
+      const dx=346200/96000
+      const base=60*dx+Math.max(40,len-241*dx)-Math.max(0,len-241*dx-40)*(1-b.station)
+      for(let i=0;i<3;i++){
+        const x=a+(end-a)*(base+7*dx*(i+.5))/len
+        const r=clamp(.044+b.radius*.013,.068,1.33)+.013
+        turned(g,[[x-.018,r],[x+.018,r]],this.steel,0,0,face)
+      }
     }
     if(cut)this.field()
   }

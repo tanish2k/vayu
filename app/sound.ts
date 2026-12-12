@@ -2,7 +2,7 @@
 // Only the C++ model generates samples. The score is a sparse set of motor controls.
 export type Pose=Record<string,number>
 export type Track=[number,number][] // milliseconds and target value
-export type Piece={id:string, title:string, subtitle:string, patch:string, duration:number, seed:number, base:Pose, tracks:Record<string,Track>}
+export type Piece={id:string, title:string, subtitle:string, patch:string, duration:number, seed:number, base:Pose, tracks:Record<string,Track>,touches?:[number,number][]}
 export type Event =
   | {type:'reset', values:Pose, seed:number, touch?:number}
   | {type:'pose', values:Pose, initial?:boolean, touch?:number}
@@ -34,6 +34,9 @@ export class Performer {
   meters:Float32Array
   ids:Record<string,number>
   motors:Motor[]=[]
+  touches:[number,number][]=[]
+  eventIndex=0
+  on=false
   modelTime=0
   length=0
   scheduled=false
@@ -66,6 +69,7 @@ export class Performer {
     this.modelTime=0; this.length=0; this.end=false
     this.scheduled=false
     this.motors.length=0
+    this.eventIndex=0;this.touches=[];this.on=false
     this.set(v)
   }
   private start(m:Event){
@@ -74,6 +78,7 @@ export class Performer {
       const b=m.piece
       this.reset(b.seed,b.base)
       this.length=b.duration*48
+      this.touches=b.touches??[]
       for(const [k,t] of Object.entries(b.tracks))this.motors.push({k:this.ids[k],i:0,track:t})
       this.scheduled=true
     } else if(m.type==='reset'){
@@ -124,6 +129,12 @@ export class Performer {
       this.p[m.k]=b?a[1]+(b[1]-a[1])*(ms-a[0])/(b[0]-a[0]):a[1]
     }
     this.e.commit()
+    while(this.eventIndex<this.touches.length&&this.touches[this.eventIndex][0]<=ms){
+       const note=this.touches[this.eventIndex++][1]
+       if(!this.on&&note>0)this.e.place()
+       this.e.touch(note)
+       this.on=note>0
+    }
   }
   run(left:Float32Array,right:Float32Array,n=left.length){
     let j=0

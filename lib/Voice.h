@@ -128,6 +128,7 @@ struct Voice {
         }
     }
     Studio studio;
+    Fittings keys;
     HalfBand decimate;
     bool fresh=true;
     int clock=0;
@@ -148,6 +149,7 @@ struct Voice {
         human.command(v);
         Body b={v[length]*.001,v[radius]*.001,v[cup]*1e-6,v[throat]*.001,v[neck]*.001,v[loss],v[warp],v[horn]>.5};
         if(b.horn){
+            b.spacing=v[portSpan];b.travelTime=v[actionTime];b.station=v[station];
             for(int j=0;j<12;j++)b.profile[j]=v[b0+j]*.001;
             for(int j=0;j<3;j++){b.extra[j]=v[loop1+j]*.001;b.valves[j]=v[valve1+j];}
         }
@@ -166,7 +168,8 @@ struct Voice {
         double b=human.push(s,v[air]);
         raw=decimate.tick(a,b);
         breathP=human.radiate(s,v[air]);
-        studio.tick(raw,breathP,v[distance],v[room],v[gain],pair);
+        double metal=s.pipe.flared?keys.tick(s.pipe.horn.valves)*v[hardware]:0.;
+        studio.tick(raw,breathP,v[distance],v[room],v[gain],pair,metal);
     }
 };
 } // namespace sotto

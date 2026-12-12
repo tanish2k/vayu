@@ -38,52 +38,23 @@ struct Mesh {
     }
     double pressureAt(int j)const{return forward[slot][j]+back[slot][j];}
 };
-struct Valve {
-    // The two paths meet at power-normalized three-port junctions.
-    // The unselected path reflects, with losses. Mid stroke attenuates both.
-    Delay<16> shortL,shortR;
-    Delay<512> longL,longR;
-    Loss lp,rp;
-    double l1{},l2{},r1{},r2{},toLeft{},toRight{};
-    double pos{},p0{},p1{},len{},lenTarget{},pinch{},branch{};
-    static constexpr double direct=7.;
-    void set(double ext,double bore,double loss,double h){
-        lenTarget=direct+ext*rate/c;
-        if(!len)len=lenTarget;
-        p1=h;
-        lp.set(ext,bore,loss);rp.set(ext,bore,loss);
-    }
-    void read(){
-        len+=.009*(lenTarget-len);
-        pos+=.007*(p1-pos);
-        if(pos<1e-8)pos=0;
-        if(pos>1-1e-8)pos=1;
-        double a=smooth(pos);
-        p0=sqrt(1.-a);branch=sqrt(a);
-        pinch=1.-1.48*a*(1.-a);
-        l1=shortL.tap(7); r1=shortR.tap(7);
-        l2=lp.process(longL.read(len));r2=rp.process(longR.read(len));
-        toLeft=pinch*(p0*l1+branch*l2);
-        toRight=pinch*(p0*r1+branch*r2);
-    }
-    void tick(double fromLeft,double fromRight){
-        double x=pinch*fromLeft,y=pinch*fromRight;
-        double dl=.86*(branch*l1-p0*l2);
-        double dr=.86*(branch*r1-p0*r2);
-        shortR.write(p0*x+branch*dl);
-        longR.write(branch*x-p0*dl);
-        shortL.write(p0*y+branch*dr);
-        longL.write(branch*y-p0*dr);
-    }
-};
+#include "Valve.h"
 struct Horn {
     Mesh<20,3> lead;
     Mesh<80,2> flare;
     Loss leadF,leadB,flareF,flareB;
     Valve valves[3];
+    Delay<1024> afterF,afterB;
+    Loss postF,postB;
+    double post{},postTarget{};
+    bool fresh=true;
     double rl{},rb{},entrance{},bellZ{},straightIn{},leadEnd{},reflected{},returning{},dipole{};
     static constexpr double fixed=241*c/rate;
     void set(const Body &b){
+        postTarget=fmax(0.,b.length-fixed-.04)*(1.-b.station)*rate/c;
+        if(fresh){post=postTarget;fresh=false;}
+        postF.set(fmax(0.,postTarget-1)*c/rate,b.radius,b.loss);
+        postB.set(fmax(0.,postTarget-1)*c/rate,b.radius,b.loss);
         const double p[]={0,12,26,46,60};
         const double l[]={b.profile[0],b.profile[1],b.profile[2],b.profile[3],b.radius};
         const double q[]={0,32,67,99,121,139,150,156,160};
@@ -94,12 +65,27 @@ struct Horn {
         rb=(sq(b.radius)-sq(flare.first))/(sq(b.radius)+sq(flare.first));
         leadF.set(lead.dist,1,b.loss);leadB.set(lead.dist,1,b.loss);
         flareF.set(flare.dist,1,b.loss);flareB.set(flare.dist,1,b.loss);
-        for(int i=0;i<3;i++)valves[i].set(b.extra[i],b.radius,b.loss,b.valves[i]);
+        for(int i=0;i<3;i++)valves[i].set(b.extra[i],b.radius,b.loss,b.valves[i],b.spacing,b.travelTime,i);
     }
     double prepare(double fwd,Radiation &rad,double &exitFlow){
         for(auto &v:valves)v.read();
-        double t=flareB.process(flare.toLeft()),s=valves[2].toRight;
+        auto &a=valves[0],&b=valves[1],&c2=valves[2];
+        double t=flareB.process(flare.toLeft());
+        // Move the pistons along the central bore without changing its total
+        // length. Below one sample solve feed-through with the last port.
+        post+=.012*(postTarget-post);
+        double k=fmax(0.,1.-post);
+        auto delayed=[this](const Delay<1024> &d,Loss &loss){
+            if(post<1.)return post*d.tap(1);
+            if(post<2.)return loss.process(mix(d.tap(1),d.tap(2),post-1.));
+            return loss.process(d.read(post));
+        };
+        double pastF=delayed(afterF,postF),pastB=delayed(afterB,postB);
+        double last=(pastB+k*(t*(1.-rb)+rb*(pastF+k*c2.right.base)))/(1.-k*k*rb*c2.right.r);
+        double f=c2.right.result(last);
+        double s=pastF+k*f;
         double delta=rb*(s-t);
+        afterF.write(f);afterB.write(t+delta);
         double end=flare.toRight();
         reflected=rad.process(end);
         exitFlow=(end-reflected)/bellZ;
@@ -107,9 +93,10 @@ struct Horn {
         // The sum of the two waves represents pressure, the difference velocity.
         dipole=(end+reflected)/bellZ;
         flare.tick(flareF.process(s+delta),reflected);
-        valves[2].tick(valves[1].toRight,t+delta);
-        valves[1].tick(valves[0].toRight,valves[2].toLeft);
-        valves[0].tick(fwd,valves[1].toLeft);
+        double ab=ValveEnd::join(a.right,b.left),bc=ValveEnd::join(b.right,c2.left);
+        c2.tick(b.right.result(bc),last);
+        b.tick(a.right.result(ab),bc);
+        a.tick(fwd,ab);
         leadEnd=leadF.process(lead.toRight());
         returning=leadB.process(lead.toLeft());
         return valves[0].toLeft;
