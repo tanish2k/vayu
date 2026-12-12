@@ -16,9 +16,21 @@ The breath gauge describes usable reserve. The surface encloses gas and tissue. 
 
 [Houston and colleagues, Table 3](https://thorax.bmj.com/content/49/5/500) measured diaphragm movement with ultrasound. We used seated posterior excursions of 15.1 and 13.7 mm per litre on the right and left. We taper that movement towards the front and the airway junction. The rib cage then expands until the enclosed surface matches the target volume. [Lung volume on CT](https://pmc.ncbi.nlm.nih.gov/articles/PMC4057220/) provides context for the distinction between air and tissue.
 
-We tested nine gas volumes from 1.25 to 8.25 L across 54 poses. The largest relative volume error was below one part in ten million. This test checks the geometry against our assumption. It cannot tell us the actual lung capacity of a particular musician.
+We checked nine gas volumes from 1.25 to 8.25 L at 49 positions between lap and lips. Across those 441 checks, the smallest gap to the chest surface measured 2.65 mm. The volume error stayed below 0.00000003 L. This tests the drawing against the model. It cannot tell us the lung capacity of a particular musician.
 
-The branching tree shows nine generations below the trachea. That gives 1,022 drawn branches. Each generation has an equivalent acoustic path. The model divides its flow among the daughters. It does not compute a different pressure for every terminal twig.
+## Five lobes
+
+Choose Inspect, then Lungs. Move across the horizontal fissure on the player’s right. The upper and middle lobes light up separately. Turn the player to see the lower lobes wrap around the back. On the left, the heart leaves an indentation in the front edge.
+
+We started with five lobe masks from [Jakob Wasserthal’s TotalSegmentator v3.0.0](https://doi.org/10.5281/zenodo.22688904) at University Hospital Basel. The masks label regions of a CT scan. [Wasserthal and colleagues](https://doi.org/10.1148/ryai.230024) describe the project. We smoothed the boundaries, reduced the mesh and fitted it to a seated figure. The fissures retain the boundaries between neighbouring labels. The diaphragm follows the lower surfaces of the two lungs.
+
+The [anatomy of the main bronchi](https://pmc.ncbi.nlm.nih.gov/articles/PMC4775257/) guides the first fork. The right branch runs a shorter, steeper course. Each side divides again near the root of the lung. The intermediate bronchus on the right feeds the middle and lower lobes. The left upper branch also serves the lingula.
+
+The smaller airways are synthetic. We partition points inside each lobe, following the [volume-filling approach of Tawhai and colleagues](https://pubmed.ncbi.nlm.nih.gov/11016416/). Every division serves a smaller territory.
+
+Nine generations of the model supply pressure and volume velocity to 1,022 branches. Each generation shares one acoustic path. We draw two finer divisions at the ends. Those 3,072 twigs use their parent’s last sensor. They have no independent pressure measurement. The spatial curves fit the chest while the sound uses equivalent acoustic lengths.
+
+A second view of the lung surface gives the distance from each visible airway to the front of the tissue. That distance controls how much of the amber light reaches the camera. Rotate the view and the nearest branches change. Inflation and the flow signals change their brightness.
 
 ## Tongue, glottis and nose
 

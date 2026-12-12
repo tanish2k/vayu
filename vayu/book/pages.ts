@@ -181,6 +181,7 @@ function credits(){
    ${step('research','Read the ten studies')}
    <h3>Figure and room</h3>
    <p>The glass player uses a reshaped and posed upper body from the ${ext('https://github.com/makehumancommunity/mpfb2/blob/3dd4b202ab5c2f1ac47e391d89302e0258ca3803/LICENSE.md','MakeHuman community’s MPFB2 asset library')} (CC0). The organ surfaces and moving ducts follow the model.</p>
+   <p>The five lung lobes adapt Jakob Wasserthal’s ${ext('https://doi.org/10.5281/zenodo.22688904','TotalSegmentator v3.0.0')}, University Hospital Basel, 2026, under ${ext('https://creativecommons.org/licenses/by/4.0/','CC BY 4.0')}. We smoothed, simplified and fitted the labelled surfaces, traced the fissures and grew a new airway tree. See the ${ext('https://doi.org/10.1148/ryai.230024','research paper')}.</p>
    <p>Material maps come from ${ext('https://polyhaven.com/license','Poly Haven')} (CC0).</p>
    <ul>
     <li>Rob Tuytel · ${material('brown_leather','Brown Leather')} and ${material('grey_plaster_02','Grey Plaster 02')}</li>

@@ -37,6 +37,7 @@ export class Gestures{
   private prevX=0
   private prevY=0
   private queued?:PointerEvent
+  private stationary?:PointerEvent
   private hoverTime=0
   private rest:Record<string,number>={}
   played=false
@@ -44,7 +45,7 @@ export class Gestures{
     const stage=d.w.renderer.domElement
     stage.addEventListener('pointerdown',e=>this.down(e))
     stage.addEventListener('pointermove',e=>this.move(e))
-    stage.addEventListener('pointerleave',()=>{this.queued=undefined;this.ui.hover()})
+    stage.addEventListener('pointerleave',()=>{this.queued=this.stationary=undefined;this.ui.hover()})
     for(const name of ['pointerup','pointercancel','lostpointercapture'] as const)
        stage.addEventListener(name,e=>this.up(e))
     stage.addEventListener('contextmenu',e=>e.preventDefault())
@@ -73,8 +74,13 @@ export class Gestures{
     this.audio.controls.update()
   }
   tick(ms:number){
-    if(!this.queued||this.touches.size||!this.ui.enabled()||ms-this.hoverTime<36)return
-    const {clientX:x,clientY:y}=this.queued
+    // A moving lobe can pass under a resting pointer as the player
+    // inhales. Resample that intersection at a lower frequency.
+    const lungs=this.d.studying&&this.d.part==='lungs'&&this.d.hud
+    const sample=this.queued??(lungs?this.stationary:undefined)
+    if(!sample||this.touches.size||!this.ui.enabled()||ms-this.hoverTime<(this.queued?36:117))return
+    const {clientX:x,clientY:y}=sample
+    this.stationary=lungs?sample:undefined
     this.queued=undefined
     this.hoverTime=ms
     this.ui.hover(this.d.point(x,y),x,y)
@@ -203,6 +209,7 @@ export class Gestures{
     this.update()
   }
   private down(e:PointerEvent){
+    this.queued=this.stationary=undefined
     if(!this.ui.enabled()||!this.d.entered){
        this.ui.skip();void this.audio.unlock()
        return
@@ -307,7 +314,7 @@ export class Gestures{
     window.clearTimeout(this.strike)
     this.touches.clear();this.held.clear()
     this.breath=-1
-    this.queued=undefined
+    this.queued=this.stationary=undefined
     this.twoFinger=false
     const h=this.audio.hands
     if(h.effort||h.inhale||h.seal||h.valves.some(Boolean))this.audio.controls.clear()

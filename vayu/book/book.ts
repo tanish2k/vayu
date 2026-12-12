@@ -27,7 +27,7 @@ export class Book {
     bind('closeNotes',()=>this.close())
     this.dialog.addEventListener('cancel',e=>{e.preventDefault();this.close()})
     this.dialog.addEventListener('keydown',e=>{
-       if(e.code==='KeyN'&&!e.metaKey&&!e.altKey&&!e.ctrlKey&&!e.repeat){e.preventDefault();e.stopPropagation();this.close()}
+       if(this.open&&e.code==='KeyN'&&!e.metaKey&&!e.altKey&&!e.ctrlKey&&!e.repeat){e.preventDefault();e.stopPropagation();this.close()}
     })
     this.dialog.addEventListener('click',e=>{
        if(e.target===this.dialog){

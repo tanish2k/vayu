@@ -35,10 +35,10 @@ export function entry(time:number,aspect=16/9){
  const phone=range(aspect,1.02,.49)
  const wide=framing(V(834.96-narrow*536,322,-58.39),2930*Math.pow(w,.23),4,3,18.5)
  const ready=framing(V(220,539-phone*116,63),830*Math.pow(w,.733),6.35,4.75,21)
- const singing=framing(V(252,672-narrow*43-phone*66*w,38),565*w,12.84,5.76,17.35)
+ const singing=framing(V(254,665-narrow*43-phone*66*w,49),568*w,12.74,5.1,18.85)
  // Gentle anamorphic framing in performance only. Inspection uses a
  // spherical lens so a measured cross section has equal scales.
- const squeeze=1+.063*range(aspect,.63,1.58)
+ const squeeze=1+.086*range(aspect,.63,1.58)
  const r=clamp(time/introLength)
  const t=range(r,0,1)
  const mid=.744
@@ -63,7 +63,7 @@ export class World{
  scene=new Scene()
  air=new AirField()
  column=new Column(this.air)
- lungs=new Lungs(this.air)
+ lungs!:Lungs
  oral=new Mouth()
  throat=new Throat(this.air)
  bench!:Group
@@ -84,7 +84,9 @@ export class World{
  }
  async setup(stage=(value:number,label:string)=>{}){
    stage(.69,'Forming the glass')
-   const [model,stock,machined,field]=await Promise.all([figure(this.coat),maps(),steel(),RadiationMap.open()])
+   const [model,stock,machined,field,lungs]=await Promise.all([figure(this.coat),maps(),steel(),RadiationMap.open(),Lungs.open(this.air)])
+   this.lungs=lungs
+   lungs.entrance.value=this.lens.exit.texture
    this.column.radiation=new Radiance(field)
    this.column.root.add(this.column.radiation.mesh)
    stage(.76,'Setting the valves')
@@ -156,7 +158,7 @@ export class World{
    u.folds.value.copy(throat.duct.points[40])
    u.lungA.value.copy(player.trunk.at(V(-66,492,31)))
    u.lungB.value.copy(player.trunk.at(V(67,492,31)))
-   u.reveal.value=.45+.54*range(s.lift,.64,1.)
+   u.reveal.value=.74+.25*range(s.lift,.64,1.)
    u.pressure.value=s.effort;u.breath.value=s.fill;u.grip.value=s.grip
  }
  aim(v:View){
@@ -176,7 +178,16 @@ export class World{
    lens.pupil=clamp(18.75*Math.min(1,h/435)**.88+range(h,976,2900)*16.5,1.4,42)
    coat.uniforms.nearClip.value=view.near;coat.uniforms.farClip.value=view.far
  }
- draw(){this.lens.render(this.scene,this.view,this.state.time)}
+ draw(){
+   const {lens,renderer:r,lungs}=this
+   if(lungs.root.visible){
+      r.setRenderTarget(lens.exit)
+      r.setClearColor(0,0)
+      r.clear(true,true,true)
+      r.render(lungs.front,this.view)
+   }
+   lens.render(this.scene,this.view,this.state.time)
+ }
  pixels(point:Vector3){
    const p=point.clone().project(this.view)
    p.x=(p.x+1)*this.width*.5;p.y=(1-p.y)*this.height*.5

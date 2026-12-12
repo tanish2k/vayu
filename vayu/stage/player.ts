@@ -80,7 +80,8 @@ function vermilion(s:Surface){
 }
 export class Player{
  skin:Mesh<Surface>
- bearing={face:0,shoulder:0,gaze:0,lean:0,reach:[.915,.235],fan:[0,0],lap:[169,249.45,256],rest:[-.27,.2,.27],curve:[12,15,132]}
+ // Turn toward the listener once the horn has cleared the lap.
+ bearing={face:3.1,shoulder:-26.2,gaze:.62,lean:-1,reach:[.915,.235],fan:[.01,-.245],lap:[169,249.45,256],rest:[-.27,.2,.27],curve:[12,15,132]}
  trunk=new Frame()
  neck=new Frame()
  head=new Frame()
@@ -167,7 +168,7 @@ export class Player{
    const wanted=diff(ar.w,ar.e).applyQuaternion(wr).normalize().negate()
    wanted.addScaledVector(d,-d.dot(wanted))
    const swivel=Math.atan2(V().crossVectors(u,wanted).dot(d),wanted.dot(u))
-   const axisAngle=swivel*this.bearing.reach[i]+this.bearing.fan[i]
+   const axisAngle=swivel*this.bearing.reach[i]+this.bearing.fan[i]*(right?1:range(l,.49,1))
    u.applyAxisAngle(d,axisAngle*range(l,.01,1))
    const e=this.elbows[i].copy(s).addScaledVector(d,x).addScaledVector(u,y)
    const a=diff(e,s),b=diff(w,e)
@@ -212,7 +213,7 @@ export class Player{
    const effort=st.effort
    const breath=v*9+st.inspiration*1.2
    const sway=.26*st.arm+.065*st.tendon+.162*st.muscle*.001+.41*st.inspiration
-   const torso=yaw(58+(13.4+this.bearing.shoulder)*l+sway*.8).multiply(tilt(-7+(-1.25+this.bearing.lean)*l+effort*1.6-breath*.22))
+   const torso=yaw(58+13.4*l+this.bearing.shoulder*range(l,.29,1)+sway*.8).multiply(tilt(-7+(-1.25+this.bearing.lean)*l+effort*1.6-breath*.22))
    this.trunk.set(pivot1,pivot1.clone().add(V(0,breath*.63,0)),torso)
    const facing=70+(14.05+this.bearing.face)*l+sway
    const gaze=13+(-11.87+this.bearing.gaze)*l-effort*.72+breath*.12
@@ -263,8 +264,11 @@ export class Player{
    // the ribs. Both respond to gas in the chest, including compression.
    for(let i=0;i<c.length;i+=2){
      const k=c[i],w=c[i+1],x=raw[k],y=raw[k+1],z=raw[k+2]
-     const breadth=.106+.04*delta
-     const sternum=.158+.052*delta
+     // The clavicle can slide over the ribs when the player reaches
+     // across the instrument. Preserve the space above the lung apex.
+     const high=range(y,329,491)*range(Math.abs(x),213,143)
+     const breadth=.106+.04*delta+high*(.019+.009*delta)
+     const sternum=.158+.052*delta+high*(.056+.015*delta)
      const back=.18+.064*delta
      d[k]=x*(1+breadth*w*range(Math.abs(x),223,137))
      d[k+1]=y+w*(1.31*delta)

@@ -9,11 +9,11 @@ import lighting from './reflections.glsl'
 // inferior envelope, then form two domes and the intervening saddle.
 // The two surfaces share one axial excursion law at the posterior base.
 function envelope(g:BufferGeometry){
- const width=265,height=200
+ const width=297,height=252
  const table=new Float32Array(width*height).fill(Infinity)
  const a=V(),b=V(),c=V(),index=g.index!,p=g.attributes.position
  const get=(v:Vector3,j:number)=>v.fromBufferAttribute(p,index.getX(j)).add(origin)
- const origin=V(132,0,88)
+ const origin=V(148,0,100)
  for(let j=0;j<index.count;j+=3){
     get(a,j);get(b,j+1);get(c,j+2)
     const xx=Math.min(width-1,Math.max(a.x,b.x,c.x))
@@ -75,7 +75,7 @@ void main(){
    vec3 tissue=mix(candle*strength*(.16+.36*layer*band+.071*layer),tendon,mid);
    vec3 fringe=warm*(.72+.41*abs(muscle))*rim;
    vec3 highlight=studio(P,reflect(-v,n),.185)*(.009+.026*rim);
-   vec3 light=(tissue+fringe+highlight)*(.069+.75*focus);
+   vec3 light=(tissue+fringe+highlight)*(.041+.883*focus*focus);
    gl_FragColor=vec4(light,1.);
 }`
 export class Diaphragm{
@@ -84,18 +84,18 @@ export class Diaphragm{
   private blend=0
   constructor(shell:BufferGeometry,root:Group){
      const check=envelope(shell)
-     const width=117,height=79,count=width*height
+     const width=129,height=97,count=width*height
      const p=new Float32Array(3*count),a=new Float32Array(count)
      const idx:number[]=[]
      for(let j=0;j<height;j++){
         const k=2*j/(height-1)-1
-        const radius=105*(1-Math.abs(k*.997)**2.65)**(1/2.59)
+        const radius=115*(1-Math.abs(k*.997)**2.65)**(1/2.59)
         for(let i=0;i<width;i++){
            const n=j*width+i,x=(2*i/(width-1)-1)*radius
-           const z=23+70*k+Math.max(0,-k)**2*(11.36+3.8*Math.exp(-((x/31)**2)))
-           const r=((Math.hypot(x,17)-53)/72)**2+((z-24)/83)**2
-           const centre=8.2*Math.exp(-((x/21)**2))*(1-.29*k)
-           const upper=415-54*r-centre+.18*(z-26)-6*Math.tanh(x/16)
+           const z=23+84*k+Math.max(0,-k)**2*(10.5+5.8*Math.exp(-((x/31)**2)))
+           const r=((Math.hypot(x,12)-58)/78)**2+((z-22)/87)**2
+           const centre=5.2*Math.exp(-((x/21)**2))*(1-.29*k)
+           const upper=435-37*r-centre+.173*(z-26)-5*Math.tanh(x/24)
            const y=Math.min(upper,check(x,z))
            p[3*n]=x;p[3*n+1]=y;p[3*n+2]=z
            if(i&&j)idx.push(n-width-1,n-1,n-width,n-width,n-1,n)
@@ -103,7 +103,7 @@ export class Diaphragm{
      }
      // Relax local changes of curvature under the pleura. Do not move
      // any point through the opposing surface.
-     for(let j=0;j<6;j++){
+     for(let j=0;j<11;j++){
         const q=p.slice()
         for(let n=width+1;n<count-width-1;n++){
            if(n%width===width-1||n%width===0)continue

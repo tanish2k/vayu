@@ -20,7 +20,7 @@ async function start(){
  let scale=test?1:Math.min(devicePixelRatio,Math.sqrt(2360000/(innerWidth*innerHeight)))
  const size=()=>world.size(innerWidth,innerHeight,scale)
  size()
- await Promise.all([world.renderer.compileAsync(world.scene,world.view),world.renderer.compileAsync(world.lens.glass,world.view)])
+ await Promise.all([world.renderer.compileAsync(world.scene,world.view),world.renderer.compileAsync(world.lens.glass,world.view),world.renderer.compileAsync(lungs.front,world.view)])
  curtain.stage(.89,'Polishing the brass')
  await curtain.next()
  world.prime()

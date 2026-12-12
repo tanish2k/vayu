@@ -115,12 +115,12 @@ void main(){
      float y=P.y-bulb.y;
      float radial=length(cross(view,bulb-P)*vec3(1.,0.,1.));
      float rho=abs(dot(normalize(vec2(view.z,-view.x)),P.xz-bulb.xz));
-     float fade=1.-smoothstep(142.,169.,abs(y));
-     float bar=1.-smoothstep(9.,19.,rho);
+     float fade=1.-smoothstep(126.,155.,abs(y));
+     float bar=1.-smoothstep(5.,11.,rho);
      float hot=exp(-sq(rho/27.));
-     color=vec3(.048,.022,.009)+candle*.52*hot;
-     color+=vec3(7.5,1.82,.24)*fade*bar;
-     color+=vec3(5.8,2.73,.692)*exp(-sq(rho/12.))*fade;
+     color=vec3(.048,.022,.009)+candle*.39*hot;
+     color+=vec3(6.1,1.55,.114)*fade*bar;
+     color+=vec3(4.6,2.1,.33)*exp(-sq(rho/8.))*fade;
      color+=candle*.76*bellCurve(abs(rho)-41.,1.1);
   }else{
      color=vec3(.18,.084,.04)*(.68+.32*sat(nv));

@@ -13,7 +13,8 @@ export const names={
   suit:'Trousers',chair:'Armchair',stage:'Musician'
 } as const
 export type Part=keyof typeof names
-export type Mark={part:Part,spot:Vector3,vertex?:number}
+export const lobeNames=['Lungs','Right upper lobe','Right middle lobe','Right lower lobe','Left upper lobe','Left lower lobe']
+export type Mark={part:Part,spot:Vector3,vertex?:number,lobe?:number}
 export const oralParts:Part[]=['lip','throat','mouthpiece','tongue','nose','maxilla','sphenoid','leadpipe','palate','teeth','vent']
 export const keys=['J','K','L']
 export const valve=(i:number):Part=>('valve'+(i+1)) as Part
@@ -121,7 +122,16 @@ export class Picker{
       const at=first.object.geometry.getAttribute('site').getX(first.face!.a)
       return {part:Math.abs(at-24)<1.7?'glottis':at>49?'lip':'throat',spot}
    }
-   if(first.object===w.lungs.shell)return {part:'lungs',spot}
+   const pleura=(hit:typeof first):Mark=>{
+      const {a,b,c}=hit.face!,r=hit.barycoord??V(1,0,0)
+      const v=w.lungs.shell.geometry.attributes.coat
+      // The same two interpolated distances shade the fissures.
+      const major=v.getY(a)*r.x+v.getY(b)*r.y+v.getY(c)*r.z
+      const minor=v.getZ(a)*r.x+v.getZ(b)*r.y+v.getZ(c)*r.z
+      const lobe=v.getX(a)>0?(major>0?5:4):major>0?3:minor>0?2:1
+      return {part:'lungs',spot:hit.point.clone(),lobe}
+   }
+   if(first.object===w.lungs.shell)return pleura(first)
    if(first.object===r.skin){
      const i=first.face!.a
      const data=r.surf.attributes
@@ -133,7 +143,8 @@ export class Picker{
      const lung=physical.find(v=>v.object===w.lungs.shell||v.object===w.lungs.diaphragm.mesh)
      let part:Part
      if(finger)part=a>b?'fingers':'hand'
-     else if(lung)part=lung.object===w.lungs.shell?'lungs':'diaphragm'
+     else if(lung?.object===w.lungs.shell)return pleura(lung)
+     else if(lung)part='diaphragm'
      else if(a+b>.59)part=a>b?'right':'left'
      else if(bone.distanceTo(lip)<28)part='lip'
      else if(Math.abs(bone.x)<29&&bone.z>137&&bone.y>756&&bone.y<802)part='nose'

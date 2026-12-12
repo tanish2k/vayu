@@ -111,7 +111,7 @@ export class Director{
     if(this.larynx>.998)this.larynx=1
     if(this.larynx<.001)this.larynx=0
     w.pose(dt,cut??this.valve,true,this.opening,+(this.oral||this.studying&&this.flow),this.nose,
-         this.part==='diaphragm'?1:this.part==='lungs'?.46:this.part==='trunk'?.29:0,this.larynx)
+         this.part==='diaphragm'?1:this.part==='lungs'?.21:this.part==='trunk'?.14:0,this.larynx)
     if(this.studying)w.column.update(s,0,+this.flow,this.flow)
     const k=this.part
     const slice=this.studying&&this.flow&&k==='bell'&&this.section
@@ -151,6 +151,9 @@ export class Director{
     this.shown=mix(this.shown,+!!this.hover,a)
     if(this.hover)u.target.value.copy(this.hover.spot)
     u.hover.value=this.shown*.45
+    const lobes=w.lungs.lobar
+    const selected=this.hud&&this.studying&&this.hover?.lobe
+    for(let i=1;i<lobes.length;i++)lobes[i]=mix(lobes[i],+(selected===i),a)
     w.aim(this.view)
   }
 }

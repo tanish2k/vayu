@@ -1,6 +1,6 @@
 import type {Director} from '../stage/director'
 import type {Engine} from '../../engine/audio'
-import {anchor,groupOf,names,type Mark} from '../stage/pick'
+import {anchor,groupOf,names,lobeNames,type Mark} from '../stage/pick'
 import {clamp,V} from '../stage/space'
 import type {Gestures} from './gestures'
 import {el,svg,txt,bind,hold,icon} from './icons'
@@ -54,8 +54,8 @@ export class Hover{
         if(mark){
            d.hover=mark
            this.label.hidden=false
-           txt(this.label,names[mark.part])
-           this.label.style.left=clamp(x+13,14,d.w.width-157)+'px'
+           txt(this.label,mark.lobe?lobeNames[mark.lobe]:names[mark.part])
+           this.label.style.left=clamp(x+13,14,d.w.width-this.label.offsetWidth-13)+'px'
            this.label.style.top=(y<100?y+22:y-35)+'px'
         }
         return

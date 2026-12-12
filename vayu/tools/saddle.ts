@@ -5,7 +5,7 @@ import {AirField} from '../stage/airfield'
 import {chest} from './chest'
 import {initial} from '../stage/state'
 import {V} from '../stage/space'
-const lungs=new Lungs(new AirField()),g=lungs.diaphragm.mesh.geometry
+const lungs=await Lungs.open(new AirField()),g=lungs.diaphragm.mesh.geometry
 const s=initial()
 s.thorax=8.25;s.capacity=7;s.fill=1
 lungs.update(s)

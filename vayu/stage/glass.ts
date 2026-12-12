@@ -85,7 +85,11 @@ void main(){
   float rear=glare(R,vec3(-1.,.22,-.67)-P*.00023,.00072);
   float iris=smoothstep(.15,1.,.2+.57*cosKey+.5*back);
   float roll=pow(nv,.59);
-  vec3 spec=env*f*vec3(1.,.812,.71)*(.099+.173*iris+.22*rim);
+  vec3 spec=env*f*vec3(1.,.812,.71)*(.105+.187*iris+.224*rim);
+  // The narrow ceiling strip picks up the brow, fingers and
+  // longitudinal tendons even in the absence of a front light.
+  float strip=boxLight(R,vec3(.68,.72,.3)-P*.000147,vec2(.87,.018),-.69,.026+foot*.41);
+  spec+=strip*sun*(.045+.43*arm+.22*head)*(.52+iris);
   float aperture1=boxLight(R,vec3(.16,.84,.69)-P*.00036,vec2(.67,.019),-.35,.026+foot*.77);
   float aperture2=boxLight(R,vec3(-.64,.36,.94)-P*.00024,vec2(.375,.021),.49,.01+foot);
   float aperture3=boxLight(R,vec3(-.65,.36,-.36)-P*.00026,vec2(.076,.61),-.18,.04+foot);
@@ -93,11 +97,17 @@ void main(){
   spec+=sun*(aperture1*.226+aperture2*.103+aperture3*.137)*(.27+.68*iris+.085*rim)*rolloff;
   spec+=warm*rim*(.163+.32*iris)*(.42+.58*glare(R,vec3(.37,-.35,-.66),.014));
   spec*=(1.-chest*.69)*(1.-face*.14);
-  spec*=.74+.26*pow(clamp(.5+.5*sin(dot(R,vec3(14.,7.,13.))+.21*P.x),0.,1.),2.);
+  spec*=.77+.23*pow(clamp(.5+.5*sin(dot(R,vec3(14.,7.,13.))+.21*P.x),0.,1.),2.);
   vec3 narrow=normalize(vec3(.58,1.,.82)-P*.00051);
   spec+=sun*glare(R,narrow,.00028+foot*.01)*mix(7.,.5,smoothstep(.01,.12,foot));
   spec+=sun*glare(R,normalize(vec3(-1.,.51,.42)-P*.00032),.00039)*4.1;
   spec+=sun*highlight*5.6+warm*rear*4.2;
+  // Two small kickers outline fine curvature on a rotating finger.
+  vec3 card=vec3(.52,.396,1.)-P*.00024;
+  float tight=glare(R,card,.00063+.013*foot);
+  float wide=glare(R,vec3(-.8,.89,.2),.00198+.004*foot);
+  spec+=sun*(tight*1.66+wide*.93)*(.12+.6*face+1.03*hand+.25*arm)*rolloff;
+  spec+=warm*rim*(.11*arm+.53*hand+.18*face);
   spec+=warm*(.37*rim+.017*inner)*(.05+.75*iris);
   // Refract the room and the internal figure by a short optical path.
   float dz=linearZ(plateZ)-linearZ(gl_FragCoord.z);
@@ -164,28 +174,30 @@ void main(){
   transmitted+=direct*through*vec3(.83,.8,.73)*(.51+.49*nv);
   // Warm reflections seen through the rear surface.
   vec3 body=baseTint*(.56+.66*iris+.29*glancing);
-  vec3 haze=warm*(.012*back+.024*iris+.025*rim+.004*inner);
+  vec3 haze=warm*(.009*back+.02*iris+.022*rim+.004*inner);
   haze+=vec3(.002,.002,.002)*sat(.5+glancing);
   float keySide=sat(dot(n,normalize(vec3(.85,.51,.32))));
-  haze+=vec3(.057,.039,.031)*face*keySide*keySide*.81;
-  haze+=vec3(.011,.006,.004)*arm*keySide;
+  haze+=vec3(.064,.044,.036)*face*keySide*keySide*.83;
+  haze+=vec3(.023,.012,.009)*arm*keySide;
+  haze+=vec3(.071,.032,.02)*hand*(.15+.85*sat(dot(n,normalize(vec3(.2,.85,.65)))));
   haze*=.88-.19*chest;
   vec3 organ=vec3(35.,480.,40.)-P;
   float amber=sat(dot(n,normalize(organ))*.67+.61)*exp(-dot(organ,organ)/99000.);
   haze+=vec3(.087,.027,.008)*amber*arm*(.35+.65*breath);
-  haze+=vec3(.047,.022,.014)*hand*sat(.47-n.y);
+  haze+=vec3(.046,.025,.018)*hand*sat(.47-n.y);
   vec3 light=body+transmitted+haze+internalGlow;
   vec3 g=coord/(20.+2.*arm-6.33*hand);
   g.y+=.24*cos(.082*coord.x-.03*coord.z);
   g.y*=.83;
-  g+=.116*sin(.046*coord.yzx+.025*coord.zxy)+.061*cos(.105*coord.zxy);
+  g+=.163*sin(.046*coord.yzx+.025*coord.zxy)+.087*cos(.105*coord.zxy);
+  g+=.054*sin(.17*coord.zxy-.134*coord.yzx);
   vec2 cells=threads(g);
   float pixel=max(.001,fwidth(cells.x)*.72);
   float lace=bellCurve(cells.x,.014+pixel)*.014/(.014+pixel);
   float node=bellCurve(cells.y,.04+pixel)*.04/(.04+pixel);
   float sparsity=smoothstep(-.4,.87,sin(.038*coord.y+.054*coord.z)*cos(.062*coord.x)+.4*iris);
-  float shine=(lace*.191+node*node*4.61)*(.122+.878*sparsity);
-  float strand=(.7+.48*iris+pressure*.45)*(1.-face*.82)*(1.1-.39*hand);
+  float shine=(lace*.094+node*node*1.73)*(.122+.878*sparsity);
+  float strand=(.76+.48*iris+pressure*.35)*(1.-face*.84)*(.91-.21*hand);
   light+=vec3(1.,.262,.048)*strand*(shine*(.28+iris*.83)+lace*.007);
   light+=sun*node*node*shine*.72;
   // Softer caustic lines carried by the far wall.
@@ -204,7 +216,7 @@ void main(){
   float glass=mix(.98,.89,rim);
   vec3 interiorLight=direct*vec3(.786,.827,.836)+.034*spec+.48*body;
   color=mix(color,interiorLight,glass*crossing);
-  color=mix(color,interiorLight,.44*overLung*chest);
+  color=mix(color,interiorLight,.72*overLung*chest);
   color+=vec3(.012,.69,.76)*hover*exp(-dot(P-target,P-target)/19000.)*(rim*.55+.033);
   if(retraction>.001){
      float interior=1.-smoothstep(.11,.37,nv);

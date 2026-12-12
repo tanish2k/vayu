@@ -25,8 +25,11 @@ await visit(async(p,shot)=>{
  await check('study/passages')
  await p.keyboard.press('Escape')
  await closed()
- await p.keyboard.press('n')
- await check('notes')
+ for(let i=0;i<6;i++){
+    await p.keyboard.press('n')
+    await check('notes')
+    if(i<5){await p.keyboard.press('Escape');await closed()}
+ }
  await click('a[href="#prompts"]')
  assert.deepEqual(await p.locator('.words').allTextContents(),content.briefs.map(b=>b.text))
  await p.keyboard.press('a')

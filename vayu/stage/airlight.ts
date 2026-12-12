@@ -7,8 +7,8 @@ import {full} from './forms'
 // along the ray around its closest approach to the cone axis. Each
 // sample has a radial falloff and separate transmission at the louvres.
 const room=yaw(turn)
-const start=V(1543,2095,-1548).applyQuaternion(room)
-const axis=V(-.918,-1,.285).applyQuaternion(room).normalize()
+const start=V(1368,2085,-1548).applyQuaternion(room)
+const axis=V(-.94,-1,.258).applyQuaternion(room).normalize()
 const lateral=plane(Z,axis),vertical=plane(axis,lateral)
 export function airlight(depth:Texture){
  const uniforms={
@@ -57,7 +57,7 @@ export function airlight(depth:Texture){
      float mid=clamp(T,0.,farZ);
      vec3 a=p+D*mid;
      float v=dot(a,axis);
-     float r=92.+.161*clamp(v,0.,2650.);
+     float r=81.+.129*clamp(v,0.,2650.);
      float rho2=dot(a-axis*v,a-axis*v);
      float amount=0.;
      if(rho2<10.*r*r&&v>-490.&&v<3650.){
@@ -70,34 +70,40 @@ export function airlight(depth:Texture){
          float s=from+(float(i)+offset)*(.1*width);
          vec3 x=p+D*s;
          float u=dot(x,axis);
-         float r=75.+.178*clamp(u,0.,2894.);
+         float r=73.+.149*clamp(u,0.,2894.);
          vec2 b=vec2(dot(x,right),dot(x,up))/r;
          float f=dot(b,b);
          float edge=exp(-.57*f);
          // A finite source behind narrow openings, with a broad skirt.
-         float slits=.141+.66*sq(.5+.5*cos(b.x*16.32+.37))+.6*sq(.5+.5*sin(b.x*6.13+.27));
-         float core=exp(-2.76*f)*slits;
+         // A few separate openings at the top of the room. Their
+         // penumbrae widen with distance and overlap on the floor.
+         float a=b.x+.09*b.y;
+         float widthScale=.81+.43*smoothstep(210.,2150.,u);
+         float slits=.102+.94*exp(-sq((a+.07)/(.128*widthScale)));
+         slits+=.39*exp(-sq((a+.344)/(.09*widthScale)))+.28*exp(-sq((a-.384)/(.218*widthScale)));
+         slits+=.59*exp(-sq((a-.14)/(.053*widthScale)))+.14*exp(-sq((a+.803)/(.113*widthScale)));
+         float core=exp(-1.41*f)*slits;
          vec3 z=x*.0057+clock*vec3(-.049,.063,-.022);
          float haze=.41+1.26*fadeNoise(z);
-         float fall=1./(1.+sq(u/735.));
+         float fall=1./(1.+sq(u/1278.));
          float hi=1.-smoothstep(790.,2379.,u);
          float lo=1.-smoothstep(1199.,3148.,u);
-         amount+=smoothstep(-94.,53.,u)*fall*haze*(core*1.33*hi+.18*edge*lo)*.1*width/r;
+         amount+=smoothstep(-94.,53.,u)*fall*haze*(core*1.16*hi+.139*edge*lo)*.1*width/r;
        }
      }
-     vec3 color=vec3(.505,.181,.046)*amount*energy;
+     vec3 color=vec3(.6,.227,.054)*amount*energy;
      vec3 air=vec3(.0042,.0029,.0022)*(1.-exp(-farZ*.000122));
      gl_FragColor=vec4(color+air,1.);
    }`})
  let s=2430267
  const rand=()=>{s=Math.imul(48271,s)>>>0;return s/4294967296}
- const count=7214
+ const count=5361
  const p=new Float32Array(count*3),life=new Float32Array(count*4)
  for(let i=0;i<count;i++){
    const u=rand()*2706,t=rand()*full,r=(74+u*.141)*Math.sqrt(rand())*1.51
    const x=r*Math.cos(t),y=r*Math.sin(t)
    start.clone().addScaledVector(axis,u).addScaledVector(lateral,x).addScaledVector(vertical,y).toArray(p,i*3)
-   life.set([rand()*full,.27+rand()**3*1.07,u,r],i*4)
+   life.set([rand()*full,.21+rand()**4*.99,u,r],i*4)
  }
  const g=new BufferGeometry()
  g.setAttribute('position',new Float32BufferAttribute(p,3))
@@ -115,16 +121,16 @@ export function airlight(depth:Texture){
      vec3 a=position+offset;
      float r=length(cross(axis,a-source));
      float v=life.z;
-     float f=r/(101.+v*.122);
+     float f=r/(82.+v*.105);
      float sparkle=.55+.45*pow(clamp(.5+.5*sin(life.x*12.72+t*1.21),0.,1.),4.);
      float flux=(1.-smoothstep(806.,2580.,v))*(1.-smoothstep(.31,1.51,f));
      vec4 camera=modelViewMatrix*vec4(a,1.);
      gl_Position=projectionMatrix*camera;
      float pix=projectionMatrix[1][1]*pixels*life.y/max(5.,-camera.z);
      float haze=min(.041*pixels,.43*pupil*abs(1.-targetZ/max(1.,-camera.z)));
-     float d=clamp(1.89*pix+haze,1.38,22.);
+     float d=clamp(1.56*pix+haze*.76,1.38,22.);
      float macro=smoothstep(508.,1696.,targetZ);
-     bright=flux*sparkle*min(2.87,pix*pix/(d*d)*11.8)*(.47+.36*life.y)*(.077+.87*macro);
+     bright=flux*sparkle*min(2.87,pix*pix/(d*d)*11.8)*(.37+.28*life.y)*(.07+.75*macro);
      gl_PointSize=d;
    }`,
    fragmentShader:`
