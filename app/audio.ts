@@ -36,7 +36,11 @@ export class AudioBus{
   info?:Packet
   lastFile?:Blob
   active=false
-  readonly scatter=new Scatter(kernel=>this.send({type:'field',kernel}),message=>this.notify(message))
+  bell?:Float32Array|null
+  readonly scatter=new Scatter(kernel=>{
+    this.bell=kernel
+    this.send({type:'field',kernel})
+  },message=>this.notify(message))
   constructor(readonly onData:(packet:Packet)=>void,readonly notify:(message:string)=>void,readonly finished:()=>void,readonly interrupted:()=>void){}
   private async boot(){
     let ctx:AudioContext
@@ -81,6 +85,7 @@ export class AudioBus{
   }
   private clear(){
     this.scatter.clear()
+    this.bell=null
     this.unit?.disconnect()
     this.ctx?.close().catch(()=>{})
     this.unit=undefined;this.ctx=undefined;this.promise=undefined;this.queue=[]

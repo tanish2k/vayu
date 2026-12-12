@@ -1,9 +1,12 @@
 import {AudioBus,download,type Packet} from './audio'
 import {icon,mark} from './icons'
 import {port,flatPlayer} from './airway'
+import {Resonance} from './response'
+import {Profile,type Focus} from './profile'
+import {extraLead,hornMin,lined,pipeSurface} from './geometry'
 import {Sculpture,type View} from './scene'
 import panel from './generated/controls.json'
-import {patches,pieces,idx,defaults,feel,clamp,shapeKeys,positions,keyName,maps,fromMap,bound,reedPose,holes,portKeys,portBounds,fitBoard,boardLength,maxHole,type Patch} from './instruments'
+import {patches,pieces,idx,defaults,feel,clamp,shapeKeys,keyName,fromMap,bound,reedPose,holes,portKeys,portBounds,fitBoard,boardLength,maxHole,type Patch} from './instruments'
 import type {Pose,Piece,Event as AudioEvent} from './sound'
 
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id)! as T
@@ -84,6 +87,7 @@ const applied=()=>{
 }
 function sync(initial=false,touch?:number){
  if(playing)return
+ if(measuring())sceneDirty()
  animateUntil=performance.now()+450
  send({type:'pose',values:applied(),initial,touch})
 }
@@ -146,6 +150,7 @@ function playTake(next=take){
  if(next.patch!==patch.id)selectPatch(patches.find(p=>p.id===next.patch)!)
  clearHands()
  take=next;playing=true
+ profileControls()
  sceneDirty()
  showTake()
  state('Performing',true)
@@ -156,7 +161,7 @@ function stopTake(){
  playing=false
  send({type:'leave'})
  send({type:'reset',values:applied(),seed:++seed})
- showTake();refresh();sceneDirty()
+ profileControls();showTake();refresh();sceneDirty()
 }
 click('listen',()=>playing?stopTake():playTake())
 click('next',()=>playTake(pieces[(pieces.indexOf(take)+1)%pieces.length]))
@@ -169,6 +174,7 @@ function selectPatch(p:Patch,values?:Pose){
  handMode=false;followValves=true;offsets={};baseline={...defaults,...patch.body}
  note=58;style=1;octave=0;chosenPort=0
  if(v.holes)fitBoard(v)
+ profileControls('bore')
  configureControls()
  clearHands()
  take=pieces.find(d=>d.id===p.phrase)??pieces[0]
@@ -246,7 +252,7 @@ file.onchange=async()=>{
   }
   pose.horn=patch.body.horn??0
   pose.source=patch.body.source??0;pose.holes=patch.body.holes??0;pose.flexion=1
-  if(pose.horn)pose.length=Math.max(920,pose.length)
+  if(pose.horn)pose.length=Math.max(hornMin(pose),pose.length)
   selectPatch(patch,pose)
   if(Array.isArray(a.overrides))overrides=Object.fromEntries(a.overrides.filter((k:unknown)=>typeof k==='string'&&Object.hasOwn(pose,k)).map((k:string)=>[k,pose[k]]))
   if(Number.isInteger(a.style))style=clamp(a.style,0,2)
@@ -264,6 +270,7 @@ file.onchange=async()=>{
 
 // Physical controls
 const labels:Record<string,string>={
+ curvature:'Cup contour',separation:'Throat loss',receiver:'Receiver gap',venturi:'Venturi radius',leadQuarter:'First quarter',leadTip:'Third quarter',
  grip:'Rim coupling',rimRadius:'Inner radius',rimWidth:'Contact width',padDepth:'Lip pad depth',rimForce:'Hand force',coordinate:'Coordination',
  tractLength:'Path length',tonguePlace:'Tongue position',wallMass:'Wall mass',corner:'Lip corner leak',intake:'Mouth intake',drawArea:'Inlet glottis',
  nasal:'Nasal intake',palate:'Palate leak',shear:'Jet noise',eddy:'Edge noise',bodySound:'Wall sound',
@@ -292,16 +299,16 @@ function configureControls(){
  el('graph').setAttribute('aria-label',v.holes?'Hole positions and radii. Drag a point right to move it down the tube or up to widen it.':'Bore radius at each section. Drag a point up to widen the bore.')
  makeDials()
 }
-const shapeSet=new Set([...portKeys,'facing','rimRadius','rimWidth',...shapeKeys,'length','cup','throat','neck','horn','station','loop1','loop2','loop3'])
+const shapeSet=new Set([...extraLead,'curvature','receiver',...portKeys,'facing','rimRadius','rimWidth',...shapeKeys,'length','cup','throat','neck','horn','station','loop1','loop2','loop3'])
 const percent=['grip','tonguePlace','shear','eddy','bodySound','contraction','nasal',...holes.map(i=>'lift'+i),'tip','jaw','adhesion','vena','actionTime','hardware','station','letGo','voiceOn','balance','sway','tonguing','slurring','shaping','support','taper','tongue','seal','motion','air','vibrato','room','valve1','valve2','valve3']
-const mm=['rimRadius','rimWidth','padDepth','tractLength',...portKeys,'freeSpan','facing','gap','lean','thick','depth','width','arch','length','radius','throat','neck','loop1','loop2','loop3',...shapeKeys]
+const mm=[...extraLead,'receiver','rimRadius','rimWidth','padDepth','tractLength',...portKeys,'freeSpan','facing','gap','lean','thick','depth','width','arch','length','radius','throat','neck','loop1','loop2','loop3',...shapeKeys]
 const units=(k:string)=>k==='rimForce'?'N':k==='caneHz'?'Hz':k==='caneK'?'kPa/mm':['caneArea','glottis','drawArea','corner','intake','palate'].includes(k)?'mm²':k==='aim'||k==='azimuth'?'°':k==='decay'?'s':k==='space'?'m':k==='attack'||k==='release'||k==='leadIn'?'ms':k==='pressure'?'kPa':k==='hz'||k==='pulse'?'Hz':k==='mouth'||k==='cup'?'cm³':k==='capacity'?'L':k==='distance'?'m':percent.includes(k)?'%':mm.includes(k)?'mm':''
 const factor=(k:string)=>/^at\d+$/.test(k)?v.length*.01:k==='pressure'?.001:percent.includes(k)?100:1
 const decimals=(k:string)=>['aim','azimuth'].includes(k)||percent.includes(k)||['length','mouth','leadIn','attack','release','loop1','loop2','loop3'].includes(k)?0:k==='gap'?3:k==='hz'?1:2
 const fmt=(k:string,x:number)=> (Math.abs(x*factor(k))<.5*10**(-decimals(k))?0:x*factor(k)).toFixed(decimals(k))+(units(k)?(units(k)==='%'?'':' ')+units(k):'')
 function limits(k:string){
  let {min:lo,max:hi}=panel[idx[k]]
- if(k==='length'&&v.horn)lo=920
+ if(k==='length'&&v.horn)lo=hornMin(v)
  if(v.holes){
     if(k==='length')lo=boardLength(v)
     if(/^at\d+$/.test(k))return portBounds(v,+k.slice(2))
@@ -413,24 +420,28 @@ function buildEditor(){
     '<p>First mode and stiffness refer to a 25 mm free span. Facing height is the opening before the lower lip loads the reed.</p>':''
  area.innerHTML=tab==='player'?tract:tab==='body'?
  group('Tube',['length','radius','loss','warp'])+ports+group('Mouthpiece',['cup','throat','neck'])+sourcePanel+
+ (v.source===0?selector('profileCup','Cup model','Chamber','Contour'):'')+
+ (v.profileCup>.5?group('Contour',['curvature','separation'])+'<p>Move from a deep funnel to a shallow bowl. The depth changes to preserve cup volume. Open Profile → Cup to edit the section.</p>':'')+
+ (lined(v)?group('Leadpipe',['receiver','venturi','leadQuarter','leadTip'])+'<p>The receiver gap is the space between the end of the shank and the leadpipe. Open Profile → Leadpipe to see the join.</p>':'')+
  (v.source===0&&v.tissue>.5?group('Rim',['rimRadius','rimWidth'])+'<p>Inner radius and contact width set the surface pressing against the lips. Set the hand force under Player.</p>':'')+
  (v.horn?group('Valves',['valve1','valve2','valve3','loop1','loop2','loop3','station','portSpan','actionTime','hardware'])+
  '<p>Location moves the three valves along the straight section. Stroke is measured in bore diameters. Travel time controls piston speed. Mechanism sets the level of the moving parts.</p>'+group('Bore profile',shapeKeys.filter(k=>k!=='radius')):v.holes?'':'<p>Choose a flared instrument to edit the full bore and valve loops.</p>'):
  '<canvas id="listener" aria-label="Overhead listening position. Drag the orange dot to move the sound source."></canvas><p>Drag the orange dot to place the instrument. The two white marks are your ears. Aim turns the bell away from you.</p>'+
  group('Placement',['distance','azimuth','aim','sway'])+group('Acoustics',['space','decay','room','gain'])+
  '<p>Distance is measured from the opening. Width sets the room size. Decay is the low-frequency reverberation time. Gain affects the microphone alone.</p>'
- for(const key of ['airway','tissue','coordinate']){
+ for(const key of ['airway','tissue','coordinate','profileCup']){
     const select=el<HTMLSelectElement>(key)
     if(select)select.onchange=()=>{
       const offset=area.scrollTop
       if(playing)stopTake()
       clearHands()
       overrides[key]=v[key]=+select.value
+      if(key==='profileCup')profileControls()
       send({type:'reset',values:applied(),seed:++seed})
       animateUntil=performance.now()+460
       sceneDirty();buildEditor();area.scrollTop=offset
       document.getElementById(key)?.focus({preventScroll:true})
-      if(patch.keyboard)notice('The new player changes the tuning. Reset restores the original fit.')
+      if(patch.keyboard)notice('Changing the model can change the tuning. Reset restores the original fit.')
     }
  }
  const which=el<HTMLSelectElement>('holeNumber')
@@ -707,6 +718,25 @@ click('midi',async()=>{
 // Displays use a low-rate copy. The graphics thread never reads audio memory.
 const scope=el<HTMLCanvasElement>('scope')
 const graph=el<HTMLCanvasElement>('graph')
+const contour=new Profile()
+const resonance=new Resonance(()=>{if(mode==='profile')sceneDirty()})
+function measuring(){return mode==='profile'&&contour.mode==='response'}
+const rangeSelect=el<HTMLSelectElement>('rangeSelect')
+function profileControls(focus:Focus=contour.mode){
+ const available=contour.available(playing?take.base:v)
+ if(!available.some(([id])=>id===focus))focus='bore'
+ if(focus!==contour.mode||mode!=='profile')resonance.reset()
+ contour.select(focus)
+ for(const id of ['home','minus','plus'])show(id,measuring()||mode!=='profile'&&!!scene)
+ graph.setAttribute('aria-label',measuring()?'Input impedance by frequency. Click to hold or release a reference measurement.':v.holes?'Hole positions and radii. Drag to move.':'Drag a handle to change the instrument.')
+ show('ranges',mode==='profile'&&available.length>1)
+ const options=available.map(([id,name])=>'<option value="'+id+'">'+name+'</option>').join('')
+ rangeSelect.innerHTML=options;rangeSelect.value=focus
+ rangeSelect.onchange=()=>{profileControls(rangeSelect.value as Focus);sceneDirty()}
+ const bar=$('#ranges .tabs')[0]
+ bar.innerHTML=available.map(([id,name])=>'<button data-detail="'+id+'" aria-pressed="'+(focus===id)+'">'+name+'</button>').join('')
+ $('#ranges button').forEach(b=>b.onclick=()=>{profileControls(b.dataset.detail as Focus);sceneDirty()})
+}
 const ctx=scope.getContext('2d')!
 function waveform(p?:Packet){
  const w=scope.width,h=scope.height
@@ -739,10 +769,28 @@ function drawGraph(m?:Float32Array){
  const {w,h,c}=paper(graph)
  if(w<=0||h<24)return
  const a=playing?take.base:v
- const profile=a.holes?holes.map(i=>'vent'+i):a.horn>.5?shapeKeys:['radius','radius']
- const mm=a.holes?holes.map(i=>a.length*a['at'+i]*.01):a.horn>.5?positions(a):[0,a.length]
+ if(measuring()){
+   const p={...a}
+   if(playing&&m){
+      for(const k of ['valve1','valve2','valve3','loop3',...holes.map(j=>'lift'+j)])p[k]=Math.round(m[160+idx[k]]*100)/100
+   }else if(!playing)finger(p)
+   resonance.follow(p,bus.bell)
+   const msg=resonance.draw(c,w,h,m&&m[13]>60?m[15]:0,bus.scatter.status)
+   text('graphInfo',msg)
+   graph.style.cursor='crosshair'
+   return
+ }
+ if(!a.holes){
+   const out=contour.draw(a,c,w,h,bus.scatter.status)
+   text('graphInfo',out.message)
+   graph.style.cursor=out.cursor
+   return
+ }
+ graph.style.cursor='crosshair'
+ const profile=holes.map(i=>'vent'+i)
+ const mm=holes.map(i=>a.length*a['at'+i]*.01)
  const left=w<600?38:52,right=w-14,base=h-30
- if(grab===-1)graphMax=a.holes?Math.ceil(Math.min(a.radius*.94,10)):Math.ceil(Math.max(...profile.map(k=>a[k]))*1.33/5)*5
+ if(grab===-1)graphMax=Math.ceil(Math.min(a.radius*.94,10))
  graphScale=(base-12)/graphMax
  handles=mm.map((x,i)=>({x:left+x*(right-left)/a.length,y:base-a[profile[i]]*graphScale,k:profile[i],mm:x}))
  c.font='10px Plex, monospace';c.textAlign='right'
@@ -787,23 +835,23 @@ function drawGraph(m?:Float32Array){
      (compact?'':'      ·      Drag to move or widen      ·      Filled = open'))
    return
  }
- c.beginPath();for(const t of handles)c.lineTo(t.x,t.y)
- c.strokeStyle='#ffd176';c.lineWidth=1.5;c.stroke()
- c.lineTo(right,base);c.lineTo(left,base)
- const fill=c.createLinearGradient(0,0,0,base)
- fill.addColorStop(0,'#ffbd4f4d');fill.addColorStop(1,'#ffbf4f1a')
- c.fillStyle=fill;c.fill()
- handles.forEach(({x,y},i)=>{
-   c.beginPath();c.arc(x,y,grab===i?6.5:4.35,0,2*Math.PI)
-   c.fillStyle=grab===i?'#ff5928':'#ffd48c';c.fill()
-   c.lineWidth=1.5;c.strokeStyle='#2d2f2b';c.stroke()
- })
- const t=handles[grab]
- text('graphInfo',t?'Radius '+fmt(t.k,a[t.k])+' at '+Math.round(t.mm)+' mm':a.horn?(bus.scatter.status||'Drag a radius to shape the bore'):'Drag to change the tube radius')
 }
 graph.onpointerdown=e=>{
- if(e.button>0||!handles.length)return
+ if(e.button>0)return
+ if(measuring()){
+   e.preventDefault()
+   resonance.pin();resonance.hover(e.offsetX)
+   return
+ }
  if(playing)stopTake()
+ if(!v.holes){
+   if(contour.press(e.offsetX,e.offsetY)){
+     graph.setPointerCapture(e.pointerId);e.preventDefault()
+     sceneDirty()
+   }
+   return
+ }
+ if(!handles.length)return
  const rect=graph.getBoundingClientRect()
  const cost=(t:typeof handles[number])=>Math.hypot(t.x+rect.left-e.clientX,t.y+rect.top-e.clientY)
  grab=handles.reduce((i,t,j)=>cost(t)<cost(handles[i])?j:i,0)
@@ -818,6 +866,11 @@ graph.onpointerdown=e=>{
  graph.setPointerCapture(e.pointerId);e.preventDefault();drawGraph(bus.info?.meters)
 }
 graph.onpointermove=e=>{
+ if(measuring())return resonance.hover(e.offsetX)
+ if(!v.holes){
+    if((!contour.dragging||graph.hasPointerCapture(e.pointerId))&&contour.move(e.offsetX,e.offsetY,v,control,e.altKey))sceneDirty()
+    return
+ }
  if(grab<0||!graph.hasPointerCapture(e.pointerId))return
  if(v.holes){
    const t=moveStart
@@ -827,9 +880,11 @@ graph.onpointermove=e=>{
    control('at'+grab,pos)
    control('vent'+grab,radius)
    editorValue('at'+grab);editorValue('length')
- }else control(handles[grab].k,(graph.getBoundingClientRect().bottom-30-e.clientY)/graphScale)
+ }
 }
-graph.onlostpointercapture=()=>{grab=-1;drawGraph(bus.info?.meters)}
+graph.onpointerleave=()=>{if(measuring())return resonance.leave()
+ if(!v.holes&&!contour.dragging){contour.release();sceneDirty()}}
+graph.onlostpointercapture=()=>{grab=-1;contour.release();drawGraph(bus.info?.meters)}
 function flat(a:Pose,r?:Float32Array){
  const {w,h,c}=paper(el<HTMLCanvasElement>('fallback'))
  if(!w||!h)return
@@ -863,8 +918,7 @@ function flat(a:Pose,r?:Float32Array){
    }else{
      c.moveTo(x0,y0+dir*.156*h)
      c.bezierCurveTo(x0+.06*l,y0+dir*.156*h,x0+.037*l,y0+dir*.05*h,x0+.13*l,y0+dir*.048*h)
-     ;(a.horn?positions(a):[0,a.length]).forEach((mm,i)=>{
-       const rad=a.horn?a[shapeKeys[i]]:a.radius
+     pipeSurface(a).forEach(({x:mm,r:rad})=>{
        c.lineTo(x0+l*(.13+.87*mm/a.length),y0+dir*h*(.032+rad*.00235))
      })
    }
@@ -922,7 +976,7 @@ function paint(){
  if(!frozen)lastDisplayed=bus.info
  const data=lastDisplayed?.meters
  if(mode==='profile'){
-    if(dirty||p.holes&&!frozen)drawGraph(data)
+    if(dirty||(p.holes||measuring())&&!frozen)drawGraph(data)
  }else if(scene){
     if(dirty)scene.set(p,mode,resetView,patch.id==='copper')
     if(dirty||!frozen&&(mode!=='body'||p.horn>.5||p.holes>.5))scene.update(data)
@@ -950,8 +1004,8 @@ function view(next:View){
  send({type:'inspect',value:mode==='player'?2:mode==='section'})
  for(const btn of $('#views button'))btn.setAttribute('aria-pressed',String(btn.dataset.view===next))
  show('plot',next==='profile')
+ profileControls()
  show('viewport',next!=='profile')
- for(const id of ['home','minus','plus'])show(id,next!=='profile'&&!!scene)
  text('legend',next==='section'?'Pressure  ·  blue −   amber +':'')
  sceneDirty(true)
 }
@@ -964,9 +1018,9 @@ click('freeze',()=>{
  button('freeze').setAttribute('aria-label',frozen?'Resume display':'Freeze display')
  if(!frozen)paint()
 })
-click('home',()=>scene?.home())
-click('minus',()=>scene?.magnify(1/1.18))
-click('plus',()=>scene?.magnify(1.18))
+click('home',()=>measuring()?resonance.zoom(0):scene?.home())
+click('minus',()=>measuring()?resonance.zoom(-1):scene?.magnify(1/1.18))
+click('plus',()=>measuring()?resonance.zoom(1):scene?.magnify(1.18))
 new ResizeObserver(()=>{if(mode==='profile'||!scene)sceneDirty()}).observe(el('window'))
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sceneDirty()})
 function meter(id:string,value:string){

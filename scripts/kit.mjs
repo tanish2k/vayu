@@ -5,12 +5,14 @@ import {pathToFileURL} from 'node:url'
 import {resolve} from 'node:path'
 const source=`export * from "./app/instruments"
 export {Performer} from "./app/sound"
+export {measure} from "./app/impulse"
+export * from "./app/geometry"
 export {wav} from "./app/audio"`
 const file=resolve('build/laboratory-'+process.pid+'.mjs')
 await build({stdin:{contents:source,resolveDir:process.cwd(),loader:'ts'},bundle:true,target:'node20',platform:'node',format:'esm',outfile:file})
 const api=await import(pathToFileURL(file))
 fs.unlinkSync(file)
-export const {Performer,patches,pieces,idx,defaults,fromMap,keyName,noteHz,wav}=api
+export const {Performer,patches,pieces,idx,defaults,fromMap,keyName,noteHz,wav,measure,cupSurface,cupDepth,pipeSurface,hornMin}=api
 export const keys=Object.keys(defaults)
 export const wasm=new WebAssembly.Module(fs.readFileSync('build/voice.wasm'))
 export function instrument(){return new Performer(wasm,keys)}

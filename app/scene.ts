@@ -2,7 +2,8 @@ import * as T from 'three'
 import panel from './generated/controls.json'
 import {airwayView} from './airway'
 import {willowBody,reedDetail} from './reed'
-import {clamp,positions,shapeKeys,portKeys,idx} from './instruments'
+import {clamp,portKeys,idx} from './instruments'
+import {lined,dx,pipeSurface,cupSurface} from './geometry'
 import type {Pose} from './sound'
 
 const pi=Math.PI, V=T.Vector3, C=T.Color
@@ -203,6 +204,10 @@ export class Sculpture{
   mouthpiece(x:number,y:number,z:number,scale=1,slice=false){
     const g=new T.Group();g.position.set(x,y,z);g.scale.setScalar(scale);this.root.add(g)
     const c=slice?2.82:0
+    if(this.body.profileCup>.5){
+      this.bowl(g,c)
+      return g
+    }
     const outer=[[.014,.225],[0,.244],[.001,.272],[.016,.291],[.042,.297],[.103,.295],[.134,.283],[.144,.258],[.169,.255],[.202,.243],[.223,.239],[.266,.22],[.32,.202],[.377,.151],[.44,.113],[.489,.101],[.53,.111],[.562,.114],[.587,.105],[.601,.101],[1.012,.084],[1.012,.066],[.6,.054],[.44,.042],[.395,.044],[.354,.06],[.306,.108],[.265,.155],[.2,.194],[.153,.207],[.063,.214],[.014,.225]]
     const active=this.body.tissue>.5
     const inner=active?.225*(this.body.rimRadius/8.35):.225
@@ -218,6 +223,35 @@ export class Sculpture{
       for(const a of [.517,.536,.554])ring(g,[a,0,0],.111,.005,this.steel)
     }
     return g
+  }
+  bowl(g:T.Group,slice:number){
+    // Same inner contour as the acoustic grid. The taper of the outside
+    // shank and the relative scale along the axis are for the display.
+    const p=this.body,cup=cupSurface(p)
+    const depth=cup[12].x,throat=depth+p.neck
+    const total=throat+19*dx
+    const L=clamp(1.012*(total/88)**.35,.85,1.38)
+    const X=(v:number)=>.005+(L-.005)*v/total
+    const R=.225/8.35
+    const inner=cup.map(k=>[X(k.x),R*k.r])
+    const right=p.horn?p.b2:p.radius
+    const mid=p.horn?p.b1:p.radius
+    inner.push([X(throat+.06),R*(p.horn?p.b0:p.throat)],[X(throat+10*dx),R*mid],[L,R*right])
+    const rim=inner[0][1],land=.024*p.rimWidth
+    const wall=inner.map(([x,r],i)=>{
+      const outer=i===0?rim+.285*land:i<=3?rim+.321*land:
+          i<=12?(rim+.33*land)+(.053+inner[12][1]-rim-.33*land)*((i-3)/9)**1.52:
+          r+land*(i===13||i===14?.96:i===15?.68:.32)
+      return [x,Math.max(r+.012,outer)]
+    })
+    const points=[[X(0),rim],[0,rim+.14*land],...wall,...inner.slice().reverse()]
+    turned(g,points,this.steel,0,0,slice)
+    if(!slice){
+      for(const i of [4,7,12])ring(g,[wall[i][0],0,0],wall[i][1],.004,this.dark)
+      const at=X(throat)
+      const shoulder=wall[13][1]
+      for(const j of [1,2,3])ring(g,[at-j*.012,0,0],shoulder,.0035,this.steel)
+    }
   }
   trumpet(){
     const g=this.root,m=this.brass,t=this.steel,h=this.highlight,d=this.dark
@@ -284,8 +318,7 @@ export class Sculpture{
     const face=cut?2.42:0
     this.pose=[cut?-.11:-.57,cut?.11:.135,cut?.079:.127,0]
     this.mouthpiece(-4.025,0,0,1.34,cut)
-    const nodes=positions(b)
-    const coords=bell?nodes.map((s,i)=>[a+(end-a)*s/b.length,clamp(.044+b[shapeKeys[i]]*.013,.068,1.33)]):[[a,tube],[end,tube]]
+    const coords=bell?pipeSurface(b).map(({x,r})=>[a+(end-a)*x/b.length,clamp(.044+r*.013,.068,1.33)]):[[a,tube],[end,tube]]
     const R=coords[0][1],rim=coords.at(-1)![1]
     turned(g,coords,m,0,0,face)
     turned(g,coords.map(([x,r])=>[x,r-.021]),this.cavity,0,0,face)
@@ -308,19 +341,18 @@ export class Sculpture{
         post(g,pt(x0,r0),pt(x1,r1),.0107,h)
       }
     }
-    const len=nodes.at(-1)!
+    const len=b.length,front=lined(b)?80:60
     for(let j=0;j<128;j++){
       let frac=(j+.5)/128
       if(bell){
-        const dx=346200/96000
-        const middle=len-220*dx
-        frac=j<20?(j+.5)*3*dx/len:j<80?(60*dx+middle*(j-19.5)/60)/len:(1-(127.5-j)*160/48*dx/len)
+        const middle=len-(front+160)*dx
+        frac=j<20?(j+.5)*front/20*dx/len:j<80?(front*dx+middle*(j-19.5)/60)/len:(1-(127.5-j)*160/48*dx/len)
       }
       this.wave.push([a+frac*(end-a),0,0])
     }
     if(bell&&cut){
-      const dx=346200/96000
-      const base=60*dx+Math.max(40,len-241*dx)-Math.max(0,len-241*dx-40)*(1-b.station)
+      const remaining=len-(front+181)*dx
+      const base=front*dx+Math.max(40,remaining)-Math.max(0,remaining-40)*(1-b.station)
       for(let i=0;i<3;i++){
         const x=a+(end-a)*(base+7*dx*(i+.5))/len
         const r=clamp(.044+b.radius*.013,.068,1.33)+.013

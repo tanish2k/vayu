@@ -246,3 +246,19 @@ button.solid{padding:0 16px}
 }
 @media (max-width:408px){.status{display:none}.tabs button{font-size:8px}}
 @media(max-width:1020px){#how{display:none}}
+
+#ranges{margin-right:4px}
+#ranges .tabs{padding-left:20px;border-left:1px solid #ffffff26;gap:3px}
+#ranges button{font-size:10px;height:26px;padding:0 10px}
+#ranges button[aria-pressed=true]{color:#ffbb86;background:#9247234f}
+#rangeSelect{display:none;background:#393d39;border:1px solid #ffffff40;color:#ffd69f;font:10px var(--mono);padding:3px 5px;border-radius:6px}
+#rangeSelect option{background:#393d39}
+@media(max-width:1030px){
+ #ranges .tabs{display:none}#rangeSelect{display:block}
+}
+@media(max-width:700px){
+ #ranges{position:absolute;right:28px;top:29px;margin:0}
+ #rangeSelect{font-size:9px;max-width:116px}
+ #plot{inset:63px 12px 61px}
+ #graphInfo{letter-spacing:.5px;font-size:8px;bottom:-7px}
+}

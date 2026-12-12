@@ -76,11 +76,7 @@ export const patches:Patch[]=[
   {id:'willow',keyboard:[50,82],name:'Willow',type:'SINGLE REED · 19 HOLES',phrase:'leaf',color:'#715340',body:{
     ...reedBody,...reedPose(58,1,1),motion:.66,air:1.02,vibrato:.031,room:.35}},
 ]
-export const shapeKeys=['b0','b1','b2','b3','radius','b4','b5','b6','b7','b8','b9','b10','b11']
-export const positions=(p:Pose)=>{
-  const mm=346200/96000
-  return [0,12,26,46,60].map(k=>k*mm).concat([32,67,99,121,139,150,156,160].map(k=>p.length+(k-160)*mm))
-}
+export {shapeKeys,positions} from './geometry'
 export function bound(k:string,n:number){
   const c=panel[idx[k]]
   if(!c||!Number.isFinite(n))return defaults[k]??0

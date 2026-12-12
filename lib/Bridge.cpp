@@ -88,3 +88,23 @@ EXPORT(snapshot) float *snapshot(){
 }
 EXPORT(inspect) void inspect(int show){scope.showColumn=show==1;scope.showPlayer=show==2;}
 EXPORT(touch) void touch(int n){player.touch(n);}
+
+// A second instance in a dedicated worker can perform a quiet experiment
+// on the unloaded instrument. Never called in the audio worklet. A unit
+// in the resulting Fourier transform is 10^6 Pa s / m^3.
+EXPORT(probe) int probe(int start){
+    auto &s=player.s;
+    int j=0;
+    if(start){
+        player.target.set(warp,0.);
+        player.control();
+        // Give piston ports and key pads time to reach the requested state.
+        j=-5000;
+    }
+    for(;j<2*quantum;j++){
+        s.cup.prepare(s.pipe.input());
+        s.pipe.send(s.cup.tick(start&&j==0?1.e-10:0.));
+        if(j>=0)audio[j]=float(s.cup.pc*1.e4);
+    }
+    return 2*quantum;
+}
