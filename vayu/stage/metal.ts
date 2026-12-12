@@ -32,7 +32,7 @@ void main(){
   float inner=step(6.5,kind)*step(kind,7.5);
   float tone=step(7.5,kind);
   vec3 gold=vec3(.93,.503,.19);
-  if(kind<.5)gold=vec3(.91,.351,.085);
+  if(kind<.5)gold=vec3(.94,.417,.104);
   gold=mix(gold,vec3(.79,.77,.719),shaft);
   gold=mix(gold,vec3(.12,.063,.032),dark);
   gold=mix(gold,vec3(.17,.125,.087),cut);
@@ -46,21 +46,30 @@ void main(){
   vec3 r=reflect(-v,n);
   float footprint=min(1.2,.52*max(length(dFdx(r)),length(dFdy(r))));
   vec3 env=studio(P,r,roughness+min(.21,footprint));
-  env*=.524/(1.+footprint*.44);
+  env*=.64/(1.+footprint*.44);
+  // Narrow apertures on the lacquer. Integrate over the projected
+  // footprint so highlights on the leadpipe survive camera motion.
+  float streak=boxLight(r,vec3(.15,.88,.92)-.000288*P,vec2(1.5,.074),-.065,.02+.6*footprint);
+  float strip=boxLight(r,vec3(-.44,.19,.87)-.00029*P,vec2(1.78,.026),.031,.033+footprint);
+  float bronze=boxLight(r,vec3(.19,-.56,1.)-.00026*P,vec2(1.62,.094),.033,.072+footprint);
+  env+=warm*.52*bronze+sun*strip*1.93;
   env*=mix(.77,1.,sin(local.x*.036+local.y*.027));
   vec3 f=fresnel(gold,nv);
   float lacquer=.045+.72*pow(1.-nv,5.);
   f=mix(f,vec3(1.),lacquer*.62);
   float edge=pow(1.-nv,3.);
-  vec3 col=env*f*vec3(.91,.79,.66);
+  vec3 col=env*f*vec3(1.,.857,.726);
+  col+=vec3(1.,.869,.739)*streak*(.76+.62*bell+.28*pearl);
+  col+=sun*.103*edge*(.5+sat(n.y));
   col+=gold*(.032+.155*edge)*warm;
   col+=sun*f*glare(r,vec3(.62,.88,-.42)-P*.00021,.00055)*23.;
   col+=warm*f*glare(r,vec3(-.6,.6,.61),.00045)*6.;
   if(inner>.5){
-     float d=clamp((local.x-430.)/110.,0.,1.);
+     float d=clamp((local.x-439.)/98.,0.,1.);
      float a=atan(r.z,r.y);
      vec3 reflected=studio(P,normalize(r+vec3(.46,.22,-.35)),.053);
-     col=(.27*col+gold*reflected*.27+gold*candle*(.11+sq(sin(2.*a))*.34))*(.14+1.28*d);
+     col=(.24*col+gold*reflected*.19+gold*candle*(.039+sq(sin(2.*a))*.185))*(.11+.957*d);
+     col+=.74*warm*bellCurve(local.x-543.,1.9)*(.18+.87*sat(-n.y));
   }
   if(pearl>.5){
     float p=.5+.5*sin(local.x*.9+sin(local.z*1.4)+local.z*.5+sin(local.x*.4));

@@ -92,7 +92,7 @@ export class Player{
    const {right,direction:side,palm,fingers}=ar
    const h=this.horn,l=st.lift
    const s=this.shoulders[i].copy(this.trunk.at(ar.s))
-   s.add(V(18+l*(right?14:2),-23*l+st.effort*1.5,-side*3*l))
+   s.add(V(18+l*(right?36:2),-32*l+st.effort*1.5,-side*3*l))
    const w=this.wrists[i].copy(h.at(palm.p))
    const wr=Q().multiplyQuaternions(h.q,palm.q)
    const d=diff(w,s),r=d.length()
@@ -135,10 +135,10 @@ export class Player{
    const effort=st.effort
    const breath=v*9+st.inspiration*1.2
    const sway=(.28+.85*effort)*Math.sin(.79*t)
-   const torso=yaw(58-5*l+sway*.8).multiply(tilt(-7+4.8*l+effort*1.6-breath*.22))
+   const torso=yaw(58-2*l+sway*.8).multiply(tilt(-7+4.8*l+effort*1.6-breath*.22))
    this.trunk.set(pivot1,pivot1.clone().add(V(0,breath*.63,0)),torso)
-   const facing=70+10.4*l+sway
-   const gaze=13-10.45*l-effort*.72+breath*.12
+   const facing=70+6.35*l+sway
+   const gaze=13-11.33*l-effort*.72+breath*.12
    const neck=torso.clone().slerp(yaw(facing).multiply(tilt(gaze)),.47)
    this.neck.set(pivot2,this.trunk.at(pivot2),neck)
    this.head.set(pivot3,this.neck.at(pivot3),yaw(facing).multiply(tilt(gaze)))

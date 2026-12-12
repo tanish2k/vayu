@@ -18,10 +18,10 @@ function shell(side:number,a:number,t:number,f=1){
   const r=Math.pow(Math.max(0,Math.sin(Math.PI*t)),.414)*(1.197-.446*t)
   const depth=(1-t)*.8+.58
   const notch=(side>0?29:8)*Math.exp(-sq((t-.38)/.233))*sq((1-c)*.5)*range(s,-.65,.58)
-  const x=69.-13*t+9*Math.sin(2.57*t)+f*(c*57*r+notch)
-  const z=23.-21*t+12*Math.sin(t*Math.PI)+f*(s*78*r-7*r*c)
-  const base=413+(side<0?4:-4)
-  const apex=610+(side>0?3:-2)
+  const x=69.-13*t+9*Math.sin(2.57*t)+f*(c*56*r+notch)
+  const z=23.-21*t+12*Math.sin(t*Math.PI)+f*(s*74*r-7*r*c)
+  const base=424+(side<0?4:-4)
+  const apex=606+(side>0?3:-2)
   const y=mix(base,apex,t)-f*sq(1-t)*(36*c*r+22*r*r-15*s*r)
   return V(x*side,y,z)
 }
@@ -141,10 +141,10 @@ void main(){
    float passage=.5+.5*cos(d*1.75+drift*6.);
    float angle=sat(.63+local.z*.008);
    vec3 gold=mix(vec3(1.,.131,.005),vec3(1.,.502,.072),facing*facing*sqrt(level));
-   vec3 tone=mix(gold,vec3(.013,.74,1.),smoothstep(8.,13.,d)*.953);
-   float energy=2.76+2.61*lung+1.12*pressure+flux*(.84+3.6*pow(pulse,6.));
+   vec3 tone=mix(gold,vec3(.002,.529,.628),smoothstep(9.,13.,d)*.989);
+   float energy=2.76+2.61*lung+1.12*pressure+flux*(.84+2.64*pow(sat(pulse),6.));
    float leaf=smoothstep(0.,7.,d);
-   vec3 col=tone*energy*(power+.019)*(.22+.78*angle)*(1.-.65*slow*flux*(1.-passage));
+   vec3 col=tone*energy*(power+.036)*(1.34-.89*smoothstep(8.,12.,d))*(.22+.78*angle)*(1.-.65*slow*flux*(1.-passage));
    gl_FragColor=vec4(col,1.);
 }`
 const outer=flowShader+`
@@ -161,8 +161,8 @@ void main(){
    float seam=exp(-scar*88.);
    float live=lung*.61+drive*.22+breath*.16;
    vec3 amber=vec3(1.,.257,.044);
-   vec3 light=amber*((.064+.143*mottled)*(1.+live)+.69*rim+.053*seam);
-   light+=vec3(1.,.58,.19)*hot*1.24;
+   vec3 light=amber*((.036+.094*mottled)*(1.+live)+.45*rim+.073*seam);
+   light+=vec3(1.,.41,.13)*hot*.69;
    gl_FragColor=vec4(light,1.);
 }`
 export class Lungs{

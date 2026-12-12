@@ -116,7 +116,7 @@ export function airlight(depth:Texture){
      float r=length(cross(axis,a-source));
      float v=life.z;
      float f=r/(101.+v*.122);
-     float sparkle=.55+.45*pow(.5+.5*sin(life.x*12.72+t*1.21),4.);
+     float sparkle=.55+.45*pow(clamp(.5+.5*sin(life.x*12.72+t*1.21),0.,1.),4.);
      float flux=(1.-smoothstep(806.,2580.,v))*(1.-smoothstep(.31,1.51,f));
      vec4 camera=modelViewMatrix*vec4(a,1.);
      gl_Position=projectionMatrix*camera;

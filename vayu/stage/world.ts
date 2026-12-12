@@ -1,4 +1,5 @@
 import {WebGLRenderer,PerspectiveCamera,Scene,Group,ShaderMaterial,Vector3,Vector2,Mesh,Raycaster,Vector4} from 'three'
+import {Column} from './column'
 import {glass} from './glass'
 import {Lens} from './optics'
 import {maps} from './pattern'
@@ -26,9 +27,9 @@ export function entry(time:number,aspect=16/9){
  // Frame to width on tall displays. Preserve space above the head for
  // navigation, and below the bell for the parameter rail.
  const narrow=range(aspect,1.33,.68)
- const wide=framing(V(818.71,322,-174),2930*Math.pow(w,.31),12,3,18.5)
- const ready=framing(V(220,539,63),830*Math.pow(w,.67),13.5,4,24)
- const singing=framing(V(270,661-narrow*46,43),562*w,15,1.25,28.2)
+ const wide=framing(V(834.96,322,-58.39),2930*Math.pow(w,.31),4,3,18.5)
+ const ready=framing(V(220,539,63),830*Math.pow(w,.67),4.5,4,24)
+ const singing=framing(V(291,680-narrow*46,32),554*w,9,4,22.8)
  const r=clamp(time/introLength)
  const t=range(r,0,1)
  const mid=.744
@@ -51,6 +52,7 @@ export class World{
  view=new PerspectiveCamera(15,1,5,32000)
  scene=new Scene()
  air=new AirField()
+ column=new Column(this.air)
  lungs=new Lungs(this.air)
  throat=new Throat(this.air)
  bench!:Group
@@ -70,6 +72,7 @@ export class World{
    const [model,stock,machined]=await Promise.all([figure(this.coat),maps(),steel()])
    this.player=model
    this.horn=new Trumpet(machined)
+   this.horn.root.add(this.column.root)
    this.bench=salon(stock)
    this.room=new Room(stock)
    this.lens.room.add(this.room.root)
@@ -92,7 +95,9 @@ export class World{
    throat.root.visible=shown
    player.horn.place(horn.root)
    horn.update(s,cut)
+   this.column.update(s,cut)
    const u=this.coat.uniforms
+   u.reveal.value=.48*range(s.lift,.73,1.)
    u.pressure.value=s.effort;u.breath.value=s.fill;u.grip.value=s.grip
  }
  aim(v:View){

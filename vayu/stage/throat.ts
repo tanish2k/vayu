@@ -21,14 +21,14 @@ varying vec3 P,N,ft;
 varying vec4 sampleData;
 uniform float central,nose,focus;
 void main(){
-   float v=abs(dot(normalize(N),normalize(cameraPosition-P)));
+   float v=sat(abs(dot(normalize(N),normalize(cameraPosition-P))));
    float rim=pow(1.-v,3.);
-   float ring=pow(.5+.5*cos(ft.y*102.),5.)*(1.-smoothstep(22.8,24.,ft.x));
+   float ring=pow(sat(.5+.5*cos(ft.y*102.)),5.)*(1.-smoothstep(22.8,24.,ft.x));
    float oral=smoothstep(24.,41.,ft.x);
    float level=sampleData.x*.00042;
    float pulse=sampleData.y;
    float intensity=sat(.19+breath*.75+drive*.69+sat(abs(pulse)*3.)*.46);
-   float waves=pow(.5+.5*cos(68.*ft.y-drift*14.),7.);
+   float waves=pow(clamp(.5+.5*cos(68.*ft.y-drift*14.),0.,1.),7.);
    float stripe=.63+.58*waves*sat(abs(jet)*3.+breath);
    float now=mix(stripe,.43+.76*sat(.49+pulse*1.8),slow);
    vec3 c=vec3(.002,.43,.51);

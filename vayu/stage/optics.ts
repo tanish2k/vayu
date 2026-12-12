@@ -1,6 +1,6 @@
 import {airlight} from './airlight'
 import focus from './focus.glsl'
-import {AlwaysDepth,BufferGeometry,BufferAttribute,Mesh,ShaderMaterial,WebGLRenderTarget,WebGLRenderer,PerspectiveCamera,OrthographicCamera,Vector2,Scene,HalfFloatType,UnsignedIntType,DepthTexture,NearestFilter,LinearFilter,Texture,Color} from 'three'
+import {BackSide,AlwaysDepth,BufferGeometry,BufferAttribute,Mesh,ShaderMaterial,WebGLRenderTarget,WebGLRenderer,PerspectiveCamera,OrthographicCamera,Vector2,Scene,HalfFloatType,UnsignedIntType,DepthTexture,NearestFilter,LinearFilter,Texture,Color} from 'three'
 
 // Keep light in linear HDR through the glass and the lens. Only the last
 // pass applies a display curve. The depth of the opaque room controls
@@ -18,6 +18,7 @@ uniform float first;
 varying vec2 uvp;
 vec3 tap(float i,float j){
   vec3 c=texture2D(src,uvp+vec2(i,j)*px).rgb;
+  if(any(isnan(c))||any(isinf(c)))return vec3(0.);
   if(first>.5){
     float l=max(c.r,max(c.g,c.b));
     c*=smoothstep(.28,1.26,l)*mix(.37,1.,smoothstep(.39,3.,l))/(1.+.022*l);
@@ -86,7 +87,25 @@ function background(){
  env.depthTexture=depth
  return env
 }
+// Closest rear interface. Store linear depth in millimetres with a
+// world-space normal so a second refraction and reflection follow the
+// joint pose. Opaque furniture and the instrument remain on their own plate.
+function reverseGlass(){
+ return new ShaderMaterial({side:BackSide,
+   vertexShader:`
+   varying vec3 exitNormal;
+   void main(){
+      exitNormal=normalize((vec4(normalMatrix*normal,0.)*viewMatrix).xyz);
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+   }`,
+   fragmentShader:`
+   varying vec3 exitNormal;
+   void main(){gl_FragColor=vec4(normalize(exitNormal),1./gl_FragCoord.w);}
+   `})
+}
 export class Lens{
+ exit=hdr(true)
+ reverse=reverseGlass()
  room=new Scene()
  backdrop=background()
  gas=airlight(this.backdrop.depthTexture!)
@@ -127,6 +146,7 @@ export class Lens{
    if(this.size.x===width&&this.size.y===height)return
    this.size.set(width,height)
    this.gas.dust.material.uniforms.pixels.value=height
+   this.exit.setSize(width,height)
    this.backdrop.setSize(width,height)
    this.reduced.setSize(Math.ceil(width/2),Math.ceil(height/2))
    this.scattered.setSize(Math.ceil(width/2),Math.ceil(height/2))
@@ -169,6 +189,12 @@ export class Lens{
    f.targetZ.value=this.focalDistance
    this.pass(this.focus,env,this.base)
    r.render(scene,view)
+   r.setRenderTarget(this.exit)
+   r.setClearColor(0,0)
+   r.clear(true,true,true)
+   this.glass.overrideMaterial=this.reverse
+   r.render(this.glass,view)
+   this.glass.overrideMaterial=null
    this.pass(this.plate,this.base,this.film)
    r.clearDepth()
    r.render(this.glass,view)
