@@ -11,3 +11,4 @@ logs/
 *.tgz
 *.zip
 !engine/native/observer.wasm
+!engine/native/radiation.wasm

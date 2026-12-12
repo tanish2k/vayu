@@ -58,7 +58,14 @@ export function probe(g:Layout,s:State,{leg,index=0,mm}:Location):Reading{
    }
    pressure=read(s.borePressure,x)
    flow=x<=s.boreFluxSites-1?read(s.boreFlow,x):null
-   if(leg==='rear'&&mm>=(s.post+160)*dx-1e-4)flow=s.flux
+   if(leg==='rear'&&s.boreFluxSites===128){
+      // The last mesh tap lies half a station in from the rim. The
+      // final observation is the face average at the open disk.
+      const rest=(s.post+160)*dx-mm
+      const u=rest<1e-4?1:clamp(1-rest*96/(160*dx))
+      pressure=mix(pressure,s.bellPressure,u)
+      if(flow!==null)flow=mix(flow,s.flux,u)
+   }
  }else{
     const route=g.routes[index]
     if(!route||leg==='link'&&!index)throw RangeError('No such passage')

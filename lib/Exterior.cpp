@@ -183,7 +183,13 @@ constexpr int pins=12;
 Row lip[shell];
 int rimSize;
 int probes[pins];
-double result[maxSteps][orders+3+pins];
+#ifdef SOTTO_FLUX
+#include "Sections.inc"
+constexpr int width=orders+3+2*pins;
+#else
+constexpr int width=orders+3+pins;
+#endif
+double result[maxSteps][width];
 double properties[14];
 void advance(double incident,double *out){
     for(int j=0;j<nverts;j++){
@@ -192,7 +198,8 @@ void advance(double incident,double *out){
         for(int i=0;i<r.count;i++)x+=r.w[i]*potential[r.index[i]];
         work[j]=x;
     }
-    *out++=source.drive(incident);
+    const double reflected=source.drive(incident);
+    *out++=reflected;
     sphere.apply();
     *out++=aperture.sample();
     double force=0.;
@@ -204,6 +211,11 @@ void advance(double incident,double *out){
     *out++=force/(1.176*c);
     for(int n=0;n<sphere.L;n++)*out++=sphere.far[n];
     for(int j=0;j<pins;j++)*out++=speed[probes[j]]+.5*work[probes[j]];
+#ifdef SOTTO_FLUX
+    const double inletR=pts[source.start+source.count-1].r;
+    const double flow=pi*inletR*inletR*(incident-reflected);
+    sections.measure(force,flow,out);
+#endif
     for(int j=0;j<nverts;j++){
         speed[j]+=work[j];
         potential[j]+=speed[j];
@@ -279,10 +291,23 @@ API(solve) int solve(int n,int m,int inlet,int length,int rim,int ring,int count
     aperture.set(0,rim);
     sphere.set(ring,count,L,R);
     energyIn=energyOut=energyRadiated=0.;
+#ifdef SOTTO_FLUX
+    properties[7]=0.;
+    sections.setup(ring);
+#endif
     for(int i=0;i<factor*ticks;i++)advance(i==0?1.:0.,result[i]);
     double r=pts[inlet+length-1].r;
     properties[0]=energyIn;properties[1]=energyOut;
     properties[2]=energyRadiated/(pi*r*r);
-    properties[3]=orders+3+pins;properties[4]=step;
+    properties[3]=width;properties[4]=step;
+#ifdef SOTTO_FLUX
+    properties[5]=sqrt(sections.error/sections.scale);
+    properties[6]=sections.largest;
+    for(int k=0;k<Sections::slabs;k++){
+        double v=0.;
+        for(int j=0;j<sections.inside;j++)v+=sections.mass[k][j];
+        properties[7]+=v;
+    }
+#endif
     return factor;
 }

@@ -33,6 +33,10 @@ export class AirField{
       f[k+1]+=clamp(dt*14)*(Math.abs(f[k])-f[k+1])
       f[k+3]+=clamp(dt*14)*(Math.abs(f[k+2])-f[k+3])
    }
+   const edge=400
+   f[edge]=s.bellPressure;f[edge+2]=s.flux
+   f[edge+1]+=clamp(dt*9)*(Math.abs(s.bellPressure)-f[edge+1])
+   f[edge+3]+=clamp(dt*11)*(Math.abs(s.flux)-f[edge+3])
    for(let i=0;i<128;i++){
       const k=512+4*i
       f[k]=s.borePressure[i]

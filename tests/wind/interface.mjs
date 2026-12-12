@@ -101,7 +101,7 @@ test('a probe follows both piston routes, through travel, slide and return',asyn
        }
     }
     const v=probe(g,s,{leg:'rear',mm:lens.rear*.94})
-    assert.equal(v.flow,null)
+    assert.ok(Number.isFinite(v.flow)&&Math.abs(v.flow)>1e-6)
     check(probe(g,s,{leg:'rear',mm:lens.rear}).flow,s.flux)
     const a=probe(g,s,{leg:'lead',mm:320})
     const w=travelling(a.pressure,a.flow,trumpet.base.radius)

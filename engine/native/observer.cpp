@@ -6,13 +6,14 @@
 #define SOTTO_DRILLED
 #endif
 #endif
+#define SOTTO_FLUX
 #include "Voice.h"
 namespace sotto {
 struct Branches {
     static constexpr int stride=80, bins=32, summary=3*stride, bores=summary+8;
     static constexpr int streams=bores+128, cup=streams+128, shortFlow=cup+34;
     static constexpr int edges=shortFlow+24, physiology=edges+6, common=physiology+16, walls=common+6;
-    static constexpr int sinus=walls+Airway::N+Airway::Nose::common+2*Airway::Nose::paired, lung=sinus+8, chrono=lung+18, size=chrono+2;
+    static constexpr int sinus=walls+Airway::N+Airway::Nose::common+2*Airway::Nose::paired, lung=sinus+8, chrono=lung+18, aperture=chrono+2, size=aperture+1;
     // One time coordinate for a moving valve, tongue, duct and lip.
     // The fast part of a strike lasts about 10 ms. Read its measured
     // history at 1/8 speed. Rejoin the live view once it has settled.
@@ -79,7 +80,8 @@ struct Branches {
         e[9]=l.openFraction;e[10]=l.touchForce*1000.;
         e[11]=voice.human.emb.arch;e[12]=voice.human.emb.lean;
         e[13]=t.node[t.tip].areaMM;
-        e[14]=p.flared?(h.exterior?106:128):0;
+        e[14]=p.flared||!p.ported?128:0;
+        x[aperture]=p.flared&&h.exterior?float(h.bell.pressure()):0;
         e[15]=s.cup.detailed?17:0;
         // Signed wall displacement, mm. Not included in areaMM, which
         // is the resting area after voluntary motion, in square mm.
@@ -114,7 +116,7 @@ struct Branches {
         if(!p.flared){
             for(int j=0;j<summary;j++)x[j]=0;
             for(int j=shortFlow;j<physiology;j++)x[j]=0;
-            for(int j=common;j<size;j++)x[j]=0;
+            for(int j=common;j<walls;j++)x[j]=0;
             for(int j=0;j<128;j++){
               const double axial=(j+.5)/128.*(p.delay+(p.ported?p.board.length:0.));
               if(p.ported&&axial>=p.delay){
@@ -150,15 +152,22 @@ struct Branches {
             line(p.forward,p.back,p.delay,(j-20)/51.,p.z,pr[j],q[j]);
         for(int j=72;j<80;j++)
             line(h.afterF,h.afterB,h.post,(j-72)/7.,p.z,pr[j],q[j]);
+        double pressure[Bell::taps],flow[Bell::taps];
+        if(h.exterior)for(int k=0;k<Bell::taps;k++){
+            pressure[k]=h.bell.sample(Bell::views+k);
+            flow[k]=1000.*h.bell.sample(Bell::views+Bell::taps+6+k);
+        }
         for(int j=80;j<128;j++){
             double d=160.*(j-80+.5)/48.;
             if(!h.exterior)mesh(h.flare,(j-80)*80/48,pr[j],q[j]);
             else if(d<87.)mesh(h.branch,int(d),pr[j],q[j]);
             else {
-               // The exterior kernel has pressure taps but only one
-               // integrated flow sensor, at the aperture. Do not fabricate
-               // local velocity measurements from that single value.
-               pr[j]=h.bell.along(d);q[j]=0.f;
+               // Centreline pressure and disk-integrated volume
+               // flow come from the same finite-element experiment.
+               const double tap=d<=99.?(d-87.)/3.:4.+(d-99.)*(11./61.);
+               const int k=int(tap);
+               pr[j]=mix(pressure[k],pressure[k+1],tap-k);
+               q[j]=mix(flow[k],flow[k+1],tap-k);
             }
         }
     }

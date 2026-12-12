@@ -9,7 +9,7 @@ export function initial(){
   inspiration:0,flow:0,mouth:0,pressure:0,amplitude:0,
   tension:225,restGap:.08,gap:.08,top:0,bottom:0,topZ:0,bottomZ:0,grip:0,place:.48,tongue:.48,
   slow:false,lag:0,transient:0,frequency:0,confidence:0,peak:0,level:0,
-  slide:0,delay:99,post:17,locked:false,cupPhase:0,mouthPhase:0,flux:0,meanFlow:0,cup:0,
+  slide:0,delay:99,post:17,locked:false,cupPhase:0,mouthPhase:0,bellPressure:0,flux:0,meanFlow:0,cup:0,
   jet:0,power:0,vent:0,alveolar:0,recoil:0,nasal:0,jaw:46,throat:48,dorsal:88,
   arch:0,lean:1.12,thickness:2,tractLength:170,tipArea:0,palate:0,cornerArea:0,nostrils:[0,0],film:0,firm:0,
   through:0,mouthOut:0,sweep:0,storage:0,portPower:0,jetPower:0,tissuePower:0,extent:0,

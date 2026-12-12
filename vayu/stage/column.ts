@@ -39,6 +39,7 @@ void main(){
     float t=(s-run.x+577.)/577.;
     j=t>0.?clamp(80.+48.*t-.5,80.,127.):72.+7.*s/(run.x-577.);
     column=bore(j);
+    column=mix(column,interpolateFlow(100.),sat(1.-96.*(1.-t)));
   }else if(kind<2.5){
     // Opposite faces of the 4.84 mm connector differ by the transit
     // time. Both boundaries have independent pressure and flux taps.

@@ -4,12 +4,22 @@
 // the interface with the time-stepping part of the bore.
 struct Bell {
     static constexpr int tail=640,len=448,views=25,taps=16;
+#ifdef SOTTO_FLUX
+    static constexpr int size=tail+(views+2*taps+6)*len;
+#else
     static constexpr int size=tail+(views+taps+2)*len;
+#endif
     alignas(16) static constexpr float standard[size]={
         #include "Bell.inc"
+#ifdef SOTTO_FLUX
+        #include "BellFlow.inc"
+#endif
     };
     alignas(16) static constexpr float concert[size]={
         #include "Concert.inc"
+#ifdef SOTTO_FLUX
+        #include "ConcertFlow.inc"
+#endif
     };
     // Mirror the ring to give the dot products a contiguous recent history.
     alignas(16) float input[2048]{};
@@ -61,6 +71,10 @@ struct Bell {
         #endif
     }
     double sample(int j)const{
+#ifdef SOTTO_FLUX
+        // A direct wave at the inlet needs a causal response.
+        if(j>=views&&j<views+4)j+=taps+2;
+#endif
         int at=tail+j*len;
         const float *x=input+head;
         double p=dot<len>(x,now+at);
