@@ -226,3 +226,11 @@ PARAM(coordinate, 0, 0, 1, 25)
 PARAM(profileCup, 0, 0, 1, 1)
 PARAM(curvature, 0, -.86, .86, 43)
 PARAM(separation, .275, .05, 1.35, 42)
+// Resolve viscous and thermal boundary layers in the flared pipe.
+PARAM(lining, 0, 0, 1, 1)
+// Lined horn. The shank ends 19 steps after the throat, then the
+// removable leadpipe runs for four sections totalling 220 mm.
+PARAM(receiver, 2.16, 0, 7.2, 43)
+PARAM(venturi, 4.64, 2.3, 16, 43)
+PARAM(leadQuarter, 5.02, 2.35, 17, 43)
+PARAM(leadTip, 5.69, 2.4, 18, 43)

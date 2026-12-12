@@ -75,8 +75,9 @@ struct Body {
     bool holes=false,exterior=false;
     double distance=.95,aim=14,shedding=.61,hardware=.47;
     Chimney port[holesCount]{};
-    bool profileCup=false;
+    bool profileCup=false,lining=false;
     double rim=.00835,curvature=0.,separation=.275;
+    double receiver=.00216,venturi=.00464,leadQuarter=.00502,leadTip=.00569;
 };
 #include "Boundary.h"
 #include "Bowl.h"
@@ -98,7 +99,7 @@ struct Pipe {
     void set(const Body &b){
         flared=b.horn;
         if(flared)horn.set(b);
-        targetDelay=fmax(.018,b.length-(flared?Horn::fixed:0))*rate/c;
+        targetDelay=fmax(.018,b.length-(flared?horn.rigid():0))*rate/c;
         if(flared)targetDelay-=horn.postTarget;
         ported=b.holes&&!flared;
         if(ported)targetDelay=board.configure(b);

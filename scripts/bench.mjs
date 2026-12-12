@@ -17,6 +17,7 @@ for (const [name,settings] of Object.entries({
 })){
  e.init(37)
  for(const [k,x] of Object.entries(settings))v[keys.indexOf(k)]=x
+ if(process.env.BOWL){v[keys.indexOf('profileCup')]=1; v[keys.indexOf('lining')]=1;v[keys.indexOf('neck')]=5}
  if(process.env.FIELD)v[keys.indexOf('fieldModel')]=1
  if(process.env.AIRWAY){v[keys.indexOf('airway')]=1;v[keys.indexOf('glottis')]=32; e.inspect(1)}
  e.commit()

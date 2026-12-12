@@ -3,7 +3,7 @@
 // At each junction, pressure and total volume velocity are continuous.
 template<int N,int Step>
 struct Mesh {
-    double forward[Step][N]{},back[Step][N]{},reflect[N]{};
+    double forward[Step][N]{},back[Step][N]{},reflect[N]{},radial[N]{};
     double first{},last{},dist{};
     int slot=0;
     void profile(const double *knots,const double *radii,int count){
@@ -16,7 +16,7 @@ struct Mesh {
             double r=mix(radii[j],radii[j+1],(x-knots[j])/(knots[j+1]-knots[j]));
             if(!i) first=r;
             else reflect[i-1]=(sq(prev)-sq(r))/(sq(prev)+sq(r));
-            prev=r;dist+=Step*c/(rate*r);
+            radial[i]=r;prev=r;dist+=Step*c/(rate*r);
         }
         last=prev;
     }
@@ -39,12 +39,17 @@ struct Mesh {
     double pressureAt(int j)const{return forward[slot][j]+back[slot][j];}
 };
 #include "Valve.h"
+#include "Lining.h"
 struct Horn {
     Mesh<20,3> lead;
     Mesh<80,2> flare;
     Mesh<87,1> branch;
     Bell bell;
-    bool exterior=false;
+    bool exterior=false,lined=false;
+    Mesh<80,1> entranceMesh;
+    Lined<80> front;
+    Lined<87> rear;
+    double leadPressure(int j)const{return lined?entranceMesh.pressureAt(4*j+1):lead.pressureAt(j);}
     double pressureAt(int j)const{
         if(!exterior)return flare.pressureAt(j*80/48);
         double x=160.*(j+.5)/48.;
@@ -58,8 +63,10 @@ struct Horn {
     bool fresh=true;
     double rl{},rb{},entrance{},bellZ{},straightIn{},leadEnd{},reflected{},returning{},dipole{};
     static constexpr double fixed=241*c/rate;
+    double rigid()const{return lined?261*c/rate:fixed;}
     void set(const Body &b){
-        postTarget=fmax(0.,b.length-fixed-.04)*(1.-b.station)*rate/c;
+        exterior=b.exterior;lined=b.lining&&exterior;
+        postTarget=fmax(0.,b.length-rigid()-.04)*(1.-b.station)*rate/c;
         if(fresh){post=postTarget;fresh=false;}
         postF.set(fmax(0.,postTarget-1)*c/rate,b.radius,b.loss);
         postB.set(fmax(0.,postTarget-1)*c/rate,b.radius,b.loss);
@@ -68,12 +75,12 @@ struct Horn {
         const double q[]={0,32,67,99,121,139,150,156,160};
         const double r[]={b.radius,b.profile[4],b.profile[5],b.profile[6],b.profile[7],b.profile[8],b.profile[9],b.profile[10],b.profile[11]};
         lead.profile(p,l,5);flare.profile(q,r,9);
-        exterior=b.exterior;
         if(exterior){
             branch.profile(q,r,4);
             // Match the pressure wave normalized to the inlet disk area.
             double prev=mix(r[2],r[3],18.5/32.);
             branch.last=mix(r[2],r[3],20./32.);
+            branch.radial[86]=branch.last;
             branch.reflect[85]=(sq(prev)-sq(branch.last))/(sq(prev)+sq(branch.last));
         }
         entrance=rho*c/area(lead.first);bellZ=rho*c/area(flare.last);
@@ -82,12 +89,36 @@ struct Horn {
         rb=(sq(b.radius)-sq(entry))/(sq(b.radius)+sq(entry));
         leadF.set(lead.dist,1,b.loss);leadB.set(lead.dist,1,b.loss);
         flareF.set(flare.dist,1,b.loss);flareB.set(flare.dist,1,b.loss);
+        if(lined){
+            // Shank plus four leadpipe segments. The exposed receiver bore
+            // replaces the first millimetres of pipe. Use the volume of the
+            // uncovered fraction of each cell as the gap moves through it.
+            const double xp[]={0,10.,19.,19.,34.25,49.5,64.75,80.};
+            const double rp[]={l[0],l[1],l[2],b.venturi,b.leadQuarter,l[3],b.leadTip,b.radius};
+            entranceMesh.profile(xp,rp,8);
+            double gap=b.receiver*rate/c;
+            for(int j=19;j<=20;j++){
+                double t=limit(gap-(j-19),0.,1.);
+                double &rr=entranceMesh.radial[j];
+                double sleeve=fmax(1.165*b.venturi,l[2]+.00083);
+                double old=rr;
+                rr=sqrt(mix(sq(rr),sq(sleeve),t));
+                entranceMesh.dist+=c/rate*(1./rr-1./old);
+            }
+            entrance=rho*c/area(entranceMesh.first);
+            rl=(sq(entranceMesh.last)-sq(b.radius))/(sq(entranceMesh.last)+sq(b.radius));
+            lead.dist=entranceMesh.dist;
+            front.set(entranceMesh,b.loss);
+            rear.set(branch,b.loss);
+            double last=fmax(0.,flare.dist-branch.dist);
+            flareF.set(last,1,b.loss);flareB.set(last,1,b.loss);
+        }
         for(int i=0;i<3;i++)valves[i].set(b.extra[i],b.radius,b.loss,b.valves[i],b.spacing,b.travelTime,i);
     }
     double prepare(double fwd,Radiation &rad,double &exitFlow){
         for(auto &v:valves)v.read();
         auto &a=valves[0],&b=valves[1],&c2=valves[2];
-        double t=flareB.process(exterior?branch.toLeft():flare.toLeft());
+        double t=lined?branch.toLeft():flareB.process(exterior?branch.toLeft():flare.toLeft());
         // Move the pistons along the central bore without changing its total
         // length. Below one sample solve feed-through with the last port.
         post+=.012*(postTarget-post);
@@ -103,7 +134,10 @@ struct Horn {
         double s=pastF+k*f;
         double delta=rb*(s-t);
         afterF.write(f);afterB.write(t+delta);
-        if(exterior){
+        if(lined){
+            reflected=flareB.process(bell.send(flareF.process(branch.toRight())));
+            rear.tick(branch,s+delta,reflected);
+        }else if(exterior){
             reflected=bell.send(branch.toRight());
             branch.tick(flareF.process(s+delta),reflected);
         }else{
@@ -119,13 +153,14 @@ struct Horn {
         c2.tick(b.right.result(bc),last);
         b.tick(a.right.result(ab),bc);
         a.tick(fwd,ab);
-        leadEnd=leadF.process(lead.toRight());
-        returning=leadB.process(lead.toLeft());
+        leadEnd=lined?entranceMesh.toRight():leadF.process(lead.toRight());
+        returning=lined?entranceMesh.toLeft():leadB.process(lead.toLeft());
         return valves[0].toLeft;
     }
     double send(double fromCup,double backward){
         double d=rl*(leadEnd-backward);
-        lead.tick(fromCup,backward+d);
+        if(lined)front.tick(entranceMesh,fromCup,backward+d);
+        else lead.tick(fromCup,backward+d);
         straightIn=leadEnd+d;
         return straightIn;
     }

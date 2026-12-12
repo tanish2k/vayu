@@ -98,7 +98,7 @@ struct Airway {
     // The first ten generations of Weibel A with identical daughters in
     // parallel. Split long sections to keep axial dispersion small.
     void set(double cc,double tongue,double seal,double glottisMM,
-             double lengthMM,double forward,double wallScale){
+             double lengthMM,double forward,double wallScale,double returnVolume=0.){
         constexpr double radiusMM[]={9.,6.10,4.15,2.80,2.25,1.75,1.40,1.15,.93,.77};
         constexpr double lengths[]={120.,47.6,19.,7.6,12.7,10.7,9.,7.6,6.4,5.4};
         constexpr int count[]={10,4,2,1,2,1,1,1,1,1};
@@ -139,6 +139,20 @@ struct Airway {
             section[i]=v;sum+=v*(i==0||i==oral-1?.52:1.036923076923);
         }
         tip=N-1-2;
+        // When the tip approaches the palate, much of the muscle moves
+        // from further back in the mouth. Distribute the displaced volume
+        // over that region. WallDrive still sees all the local changes.
+        double rebate=0.;
+        if(returnVolume>0.&&seal<1.){
+            double lost=0.,space=0.;
+            for(int i=1;i<17;i++){
+                double S=section[i]*cc/(sum*dx);
+                if(i==2||i==3)lost+=S-fmax(.92,S*seal);
+                else if(i==1||i==4)lost+=.5*S*(1.-seal);
+                else space+=S*smooth((i-4)/3.)*smooth((17-i)/8.);
+            }
+            rebate=returnVolume*lost/space;
+        }
         oralVolume=0.;dorsalArea=0.;
         for(int i=oral-1;i>=0;i--){
             const int k=N-1-i;
@@ -147,6 +161,7 @@ struct Airway {
             dorsalArea+=S*node[k].fraction;
             if(k==tip||k==tip-1)S=fmax(.92,S*seal);
             else if(k==tip+1||k==tip-2)S*=.5+.5*seal;
+            else if(rebate&&i>=5&&i<17)S*=1.+rebate*smooth((i-4)/3.)*smooth((17-i)/8.);
             double h=dx*(i==0||i==oral-1?.52:1.036923076923);
             oralVolume+=S*h;
 

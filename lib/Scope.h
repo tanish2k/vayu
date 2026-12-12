@@ -71,7 +71,7 @@ struct Scope {
             // before the lumped end losses. The valves occupy nine positions.
             for(int j=0;j<bins;j++){
                 double u=(j+.5)/bins,val;
-                if(p.flared&&j<20)val=h.lead.pressureAt(j);
+                if(p.flared&&j<20)val=h.leadPressure(j);
                 else if(p.flared&&j>=80)val=h.pressureAt(j-80);
                 else {
                     double axial=p.flared?(p.delay+21.+h.post)*(j-19.5)/60.:u*p.delay;

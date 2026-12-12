@@ -32,7 +32,7 @@ def bench(n=58,st=0,seed=7223,**kw):
     return y.mean(1).astype(float)
 def db(x):
     return 20*np.log10(np.maximum(x,1e-10))
-def trace(y,f0):
+def trace(y,f0,curve=False):
     # Demodulate and smooth over about three periods. Obtain the fundamental
     # phase from each strong partial, with more weight on the first harmonics.
     fsig=np.arange(len(y))/fs
@@ -57,6 +57,7 @@ def trace(y,f0):
     power=(block**2)@w
     brightness=freq*(energy@harm)/np.maximum(1.e-16,energy.sum(1))
     level=db(np.sqrt(power))
+    if curve:return cycles,level,freq,brightness,energy
     success=level>np.percentile(level,90)-6
     base=np.median(level[success])
     level-=base

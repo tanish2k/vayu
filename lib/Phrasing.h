@@ -28,6 +28,7 @@ struct Phrasing {
         if(state==idle)return;
         auto d=dest.v;
         const double a=d[tonguing],r=d[shaping],t=elapsed+.5;
+        const bool player=d[horn]>.5&&d[coordinate]>.5&&d[tissue]>.5&&d[airway]>.5;
         if(elapsed<60000)elapsed++;
         if(d[source]==1){reedGesture(d,t,a,r);return;}
         if(d[coordinate]>.5&&d[tissue]>.5&&d[horn]<.5&&d[holes]<.5){
@@ -99,6 +100,17 @@ struct Phrasing {
         }else{
             double lead=d[leadIn]*(1.+.14*r*choice);
             double on=t-lead;
+            if(player){
+                // The tip rises and then withdraws along a smooth path.
+                // The back follows. In rapid playing the gesture is smaller.
+                double span=limit(duration*.733,40.,128.);
+                double lift=limit(lead+.32*duration,14.,73.);
+                double x=smooth(t/lift)*(1.-smooth((t-lift)/span));
+                double touch=smooth(a*1.063)*.996*x;
+                d[seal]=1.-(1.-d[seal])*(1.-touch);
+                d[tongue]=limit(d[tongue]+.049*r*x,0.,1.);
+                d[tonguePlace]=limit(d[tonguePlace]+.036*r*x,0.,1.);
+            }
             duration+=lead;
             if(on<0.){
                 // Preparatory air leaking through open lips before phonation.
@@ -119,7 +131,7 @@ struct Phrasing {
                 const double part=1.-smooth((u-.16)*1.3);
                 const double shape=1.-smooth((u-.23)/.77);
                 // Build pressure behind a partially occluded tongue.
-                d[seal]=1.-(1.-d[seal])*(1.-.993*a*(1.-smooth((u-.07)*2.75)));
+                if(!player)d[seal]=1.-(1.-d[seal])*(1.-.993*a*(1.-smooth((u-.07)*2.75)));
                 double flow=limit(280./fmax(1.,d[pressure]),.045,.266);
                 double rush=1.-(.91-.385*a)*pre;
                 double slow=flow+(1.-flow)*(.74*u+.26*smooth((u-.61)*2.5));
@@ -138,7 +150,7 @@ struct Phrasing {
                 d[quality]=limit(d[quality]*(1.-(1.-z)*.13*ease*pre+posture*d[beginQ]),1.2,7.);
                 d[stretch]=limit(d[stretch]*(1.+posture*d[beginStretch]),.6,1.75);
                 d[lean]=limit(d[lean]+posture*d[beginLean],.2,2.6);
-                d[mouth]+=4.*r*pre;
+                if(!player)d[mouth]+=4.*r*pre;
             }
         }
         // A short accent, settling pressure and recovery of breath support.

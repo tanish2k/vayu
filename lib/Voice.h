@@ -239,7 +239,9 @@ struct Voice {
         human.command(v);
         Body b={v[length]*.001,v[radius]*.001,v[cup]*1e-6,v[throat]*.001,v[neck]*.001,v[loss],v[warp],v[horn]>.5};
         if(b.horn){
-            b.exterior=v[fieldModel]>.5;
+            b.exterior=v[fieldModel]>.5;b.lining=v[lining]>.5;
+            b.receiver=v[receiver]*.001;b.venturi=v[venturi]*.001;
+            b.leadQuarter=v[leadQuarter]*.001;b.leadTip=v[leadTip]*.001;
             b.spacing=v[portSpan];b.travelTime=v[actionTime];b.station=v[station];
             for(int j=0;j<12;j++)b.profile[j]=v[b0+j]*.001;
             for(int j=0;j<3;j++){b.extra[j]=v[loop1+j]*.001;b.valves[j]=v[valve1+j];}
@@ -281,7 +283,7 @@ struct Voice {
             double cc=mix(v[mouth],53.+5.*human.inPose-.88*shift,relax*.72);
             human.articulate(cc,limit(dorsum,0.,1.),limit(place,0.,1.),v[seal]*(1.-a.lift));
             a.set(human.cavity,human.archHeight,sq(1.-human.tipSeal),
-                  mix(v[glottis],(125.+102.*h)*(v[drawArea]/227.),a.lift),v[tractLength],human.placement,v[wallMass]);
+                  mix(v[glottis],(125.+102.*h)*(v[drawArea]/227.),a.lift),v[tractLength],human.placement,v[wallMass],b.horn&&b.lining?.939:0.);
         }
         else s.tract.set(v[mouth],v[tongue],sq(1-v[seal]),v[glottis]);
     }
