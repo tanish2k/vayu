@@ -1,0 +1,42 @@
+[
+  {
+    "name": "01   First light.wav",
+    "seconds": 9.8,
+    "rmsDB": -18.681057999168946,
+    "peakDB": -7.521209727650868,
+    "unlimitedPeak": 0.4021340012550354,
+    "minLitres": 2.80780291557312,
+    "maxMeanFlow": 0.14558057487010956,
+    "sha256": "674a42c9b08bf44850425df3d1e4d8f5e00524fa31425c619251e24525790c89"
+  },
+  {
+    "name": "02   Held air.wav",
+    "seconds": 9.8,
+    "rmsDB": -17.21815085338302,
+    "peakDB": -5.959347575261285,
+    "unlimitedPeak": 0.493577241897583,
+    "minLitres": 2.75773549079895,
+    "maxMeanFlow": 0.1650896817445755,
+    "sha256": "697fcebaa7a32f83b3bd1937ee1c37d1df543e9e4365c1a49e4508143e06a933"
+  },
+  {
+    "name": "03   Blue hour.wav",
+    "seconds": 17.9,
+    "rmsDB": -25.74200999213783,
+    "peakDB": -11.651598634645095,
+    "unlimitedPeak": 0.25963687896728516,
+    "minLitres": 2.477323532104492,
+    "maxMeanFlow": 0.16828210651874542,
+    "sha256": "77436eaadffb04e3927bd5ea8117d62f3bcd7196f05b75978a2171350d8c7320"
+  },
+  {
+    "name": "04   Half turn.wav",
+    "seconds": 11.6,
+    "rmsDB": -20.283428829856554,
+    "peakDB": -3.5013783835322005,
+    "unlimitedPeak": 0.6547955274581909,
+    "minLitres": 2.4653923511505127,
+    "maxMeanFlow": 0.2650474011898041,
+    "sha256": "1ee7a13233f61917d4e60b3f562b963a35aa1722aaf1e1907d244c06d9db8c31"
+  }
+]

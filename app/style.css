@@ -184,3 +184,6 @@ button.solid{padding:0 16px}
 @media(max-width:390px){
  #volume{display:none}#rec>span{font-size:0}#rec{width:16px;gap:0}.master{display:none}.deck .selector{font-size:16px}#bank{min-width:74px}#bank>i{display:none}.zoneLabel .subtle{font-size:0}.status{font-size:0;gap:0}
 }
+
+#listener{display:block;background:radial-gradient(ellipse at 50% 89%,#41463f,#252724);height:173px;width:100%;border-radius:12px;box-shadow:inset 0 1px 4px #181b1570;touch-action:none;cursor:crosshair}
+#listener+p{padding:0 5px}

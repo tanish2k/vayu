@@ -143,6 +143,10 @@ struct Voice {
             for(int j=0;j<3;j++){b.extra[j]=v[loop1+j]*.001;b.valves[j]=v[valve1+j];}
         }
         s.set(b);
+        const double endRadius=b.horn?b.profile[11]:b.radius;
+        const double axial=b.horn?.48+.08*(b.length-1.355):b.length+.064;
+        studio.pose(v[distance],endRadius,axial,v[azimuth],v[aim],v[sway],
+                    human.motor[3].x,human.motor[0].x,v[space],v[decay]);
         s.tract.set(v[mouth],v[tongue],sq(1-v[seal]));
     }
     void tick(float *pair){

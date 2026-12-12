@@ -166,6 +166,8 @@ click('help',()=>open('Playing Sotto',`
 <h3>See inside</h3>
 <p>Drag the model to orbit. Use + or − to zoom. Double-click to restore the view. Pause freezes the display alone. In Section, warmer colors indicate compression. Blue indicates rarefaction. Profile edits the bore.</p>
 <p>Lengths and radii use different display scales. The lips are a schematic. When the pitch is steady, Section and Lips track one cycle in slow motion. Between tones they show the latest sample.</p>
+<h3>Position the player</h3>
+<p>Open Build → Room. Drag the orange dot to place the instrument, then turn the bell with Aim. The mouth and aperture have separate paths to each ear. Room controls the amount of reflected sound.</p>
 <h3>Record and connect</h3>
 <p>Record captures stereo output. Press again to save a WAV. Save setup stores the current physical settings. MIDI uses concert notes, pitch bend, breath (CC2) and vibrato (CC1). MIDI needs a compatible browser.</p>
 <p>The studies use their own settings. Stop playback before editing. This is a reduced physical model of the player, air column and room.</p>`))
@@ -209,6 +211,7 @@ file.onchange=async()=>{
 
 // Physical controls
 const labels:Record<string,string>={
+ azimuth:'Position',aim:'Aim',sway:'Sway',space:'Width',decay:'Decay',
  attack:'Attack',release:'Release',tonguing:'Tonguing',shaping:'Phrasing',slurring:'Slur effort',support:'Lip support',taper:'Breath taper',
  pressure:'Breath',hz:'Lip tension',gap:'Opening',tongue:'Tongue',air:'Air noise',motion:'Motion',vibrato:'Vibrato',room:'Room',
  lean:'Lip offset',thick:'Lip thickness',quality:'Lip Q',weight:'Moving mass',asym:'Asymmetry',depth:'Lip depth',width:'Lip width',
@@ -218,11 +221,11 @@ const labels:Record<string,string>={
 }
 const front=['pressure','hz','gap','tongue','air','motion','vibrato','room']
 const shapeSet=new Set([...shapeKeys,'length','cup','throat','neck','horn','loop1','loop2','loop3'])
-const percent=['tonguing','slurring','shaping','support','taper','tongue','seal','motion','air','vibrato','room','valve1','valve2','valve3']
+const percent=['sway','tonguing','slurring','shaping','support','taper','tongue','seal','motion','air','vibrato','room','valve1','valve2','valve3']
 const mm=['gap','lean','thick','depth','width','arch','length','radius','throat','neck','loop1','loop2','loop3',...shapeKeys]
-const units=(k:string)=>k==='attack'||k==='release'?'ms':k==='pressure'?'kPa':k==='hz'||k==='pulse'?'Hz':k==='mouth'||k==='cup'?'cm³':k==='capacity'?'L':k==='distance'?'m':percent.includes(k)?'%':mm.includes(k)?'mm':''
+const units=(k:string)=>k==='aim'||k==='azimuth'?'°':k==='decay'?'s':k==='space'?'m':k==='attack'||k==='release'?'ms':k==='pressure'?'kPa':k==='hz'||k==='pulse'?'Hz':k==='mouth'||k==='cup'?'cm³':k==='capacity'?'L':k==='distance'?'m':percent.includes(k)?'%':mm.includes(k)?'mm':''
 const factor=(k:string)=>k==='pressure'?.001:percent.includes(k)?100:1
-const decimals=(k:string)=>percent.includes(k)||['length','mouth','attack','release','loop1','loop2','loop3'].includes(k)?0:k==='gap'?3:k==='hz'?1:2
+const decimals=(k:string)=>['aim','azimuth'].includes(k)||percent.includes(k)||['length','mouth','attack','release','loop1','loop2','loop3'].includes(k)?0:k==='gap'?3:k==='hz'?1:2
 const fmt=(k:string,x:number)=> (x*factor(k)).toFixed(decimals(k))+(units(k)?(units(k)==='%'?'':' ')+units(k):'')
 function limits(k:string){
  let {min:lo,max:hi}=panel[idx[k]]
@@ -244,7 +247,7 @@ function control(k:string,x:number){
  v[k]=clamp(x,lo,hi)
  overrides[k]=v[k]
  if(shapeSet.has(k)||k==='tongue'&&mode==='lips')sceneDirty()
- sync();refreshKnob(k);editorValue(k);footer()
+ sync();refreshKnob(k);editorValue(k);footer();if(tab==='space')drawListener()
 }
 const dialTicks=Array.from({length:31},(_,j)=>{
  const b=j%5===0
@@ -299,7 +302,10 @@ function buildEditor(){
  area.innerHTML=tab==='player'?tract:tab==='body'?
  group('Tube',['length','radius','loss','warp'])+group('Mouthpiece',['cup','throat','neck'])+
  (v.horn?group('Valves',['valve1','valve2','valve3','loop1','loop2','loop3'])+group('Bore profile',shapeKeys.filter(k=>k!=='radius')):'<p>Choose a flared instrument to edit the full bore and valve loops.</p>'):
- group('Listening position',['distance','room','gain'])+'<p>Distance changes the direct sound and the balance of reflections. Gain acts on the microphone. It leaves the pressure inside the bore unchanged.</p>'
+ '<canvas id="listener" aria-label="Overhead listening position. Drag the orange dot to move the sound source."></canvas><p>Drag the orange dot to place the instrument. The two white marks are your ears. Aim turns the bell away from you.</p>'+
+ group('Placement',['distance','azimuth','aim','sway'])+group('Acoustics',['space','decay','room','gain'])+
+ '<p>Distance is measured from the opening. Width sets the room size. Decay is the low-frequency reverberation time. Gain affects the microphone alone.</p>'
+ if(tab==='space'&&!el('editor').hidden)startListener()
  for(const n of $('.pages button'))n.classList.toggle('on',n.dataset.tab===tab)
  for(const input of area.querySelectorAll<HTMLInputElement>('input[type=range]')){
   const k=input.id.slice(2)
@@ -649,3 +655,54 @@ makeDials()
 view('body')
 selectPatch(patches[0])
 send({type:'volume',value:+vol.value/100})
+
+function drawListener(){
+ const canvas=el<HTMLCanvasElement>('listener')
+ if(!canvas||el('editor').hidden)return
+ const {w,h,c}=paper(canvas)
+ if(!w||!h)return
+ const cx=w/2,cy=h-23,scale=Math.min((h-25)/3.47,w/5.84)
+ const az=v.azimuth*Math.PI/180,phi=v.aim*Math.PI/180-az
+ const center=[cx+scale*v.distance*Math.sin(az),cy-scale*v.distance*Math.cos(az)]
+ const ray=(x:number,y:number,l:number,a:number)=>[x+Math.sin(a)*l,y+Math.cos(a)*l]
+ const [x,y]=center
+ const mast=v.horn?.48+.00008*(v.length-1355):.064+v.length*.001
+ const [sx,sy]=ray(x,y,-scale*mast,phi)
+ function line(x:number,y:number,x1:number,y1:number,ink:string,lineWidth=1){
+   c.beginPath();c.strokeStyle=ink;c.lineWidth=lineWidth;c.moveTo(x,y);c.lineTo(x1,y1);c.stroke()
+ }
+ function dot(x:number,y:number,r:number,ink:string){
+    c.fillStyle=ink;c.beginPath();c.arc(x,y,r,0,2*Math.PI);c.fill()
+ }
+ for(let j=1;j<=6;j++){
+   c.beginPath();c.arc(cx,cy,j*.5*scale,-2.72,-.42);c.strokeStyle=j%2?'#ffffff14':'#ffffff32';c.lineWidth=.9;c.stroke()
+ }
+ line(cx,cy,cx,10,'#ffffff23')
+ c.font='10px Plex';c.fillStyle='#c5c9bc';c.textAlign='left'
+ c.fillText(v.distance.toFixed(2)+' m',12,19)
+ c.textAlign='right';c.fillText(Math.round(v.azimuth)+'°',w-12,19)
+ c.setLineDash([3,4]);line(x,y,cx,cy,'#fc814f88');c.setLineDash([])
+ const b=v.horn?.24:.61
+ const l=scale*1.52
+ const [l0,l1]=ray(x,y,l,phi-b),[r0,r1]=ray(x,y,l,phi+b)
+ c.fillStyle='#f75c3022';c.beginPath();c.moveTo(x,y);c.lineTo(l0,l1);c.quadraticCurveTo(...ray(x,y,1.24*l,phi) as [number,number],r0,r1);c.closePath();c.fill()
+ line(x,y,sx,sy,'#eacf9c',3)
+ dot(sx,sy,3,'#f4deaa')
+ dot(x,y,7.3,'#f8f5ed');dot(x,y,5.7,'#fb5727')
+ c.beginPath();c.strokeStyle='#8a9087';c.lineWidth=1;c.arc(cx,cy,7.5,0,2*Math.PI);c.stroke()
+ for(const s of [-1,1])line(cx+8.3*s,cy-3,cx+8.3*s,cy+3,'#fffdf2',3.25)
+}
+function startListener(){
+ const canvas=el<HTMLCanvasElement>('listener')
+ const move=(e:PointerEvent)=>{
+    const b=canvas.getBoundingClientRect()
+    const x=e.clientX-b.left-b.width/2,z=b.bottom-23-e.clientY
+    const scale=Math.min((b.height-25)/3.47,b.width/5.84)
+    control('distance',Math.hypot(x,z)/scale)
+    control('azimuth',Math.atan2(x,z)*180/Math.PI)
+ }
+ canvas.onpointerdown=e=>{if(e.button>0)return;canvas.setPointerCapture(e.pointerId);move(e)}
+ canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId))move(e)}
+ drawListener()
+}
+window.addEventListener('resize',drawListener)
