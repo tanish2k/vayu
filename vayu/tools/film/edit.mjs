@@ -1,7 +1,7 @@
 export const fps=30
 export const cuts=[
    [0,     'invitation'],
-   [5.12,  'enter'],
+   [5.34,  'enter'],
    [10.56, 'performance'],
    [15.42, 'respiration'],
    [19.38, 'airway'],

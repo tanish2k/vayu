@@ -1,0 +1,84 @@
+# Three feet away
+
+The solo, the shots and the releases for X are reproducible from the browser instrument. The inputs are [gestures](../../room-score.ts) and [camera positions](camera.mjs). The score carries control values and timing. The instrument synthesises the audio.
+
+## Start from a clean checkout
+
+Run the following commands at the repository root. Use the version of Node.js and npm from the [main guide](../../../README.md).
+
+```sh
+npm ci
+npm run release
+npm run engine
+node vayu/tools/lab.mjs sound
+node vayu/tools/film/record.mjs
+node vayu/tools/film/expose.mjs
+```
+
+Use a machine with WebGL 2 and hardware acceleration. Install Google Chrome or set `CHROME` to its executable. The optional WebKit check uses Playwright. The encoder requires FFmpeg and ffprobe with libx264, AAC and libvmaf. Packaging the transfer copy requires the zip and unzip command line tools. Keep at least 50 GB free for the two image sequences and conversions.
+
+The first pass renders 4,224,000 stereo sample pairs. It records sensors and pressure and flow measurements at 30 fps. The second pass reads the same instrument every 100 audio samples. It compares the source WAV files byte by byte. It also compares live readings and the meters at every frame boundary.
+
+The pitch detector smooths its estimated period at each observation. This can shift the slow view slightly when the observation rate changes. The film uses one consistent 480 Hz observation sequence. Its shutter samples the player and the room within the frame. There is no optical-flow interpolation.
+
+`record.mjs` writes the raw take to `build/film/source.wav`. The film uses `Three-feet-away.wav`. It has 9.6 dB of gain and fades of 40 and 275 ms. There is no compression of dynamics. The extra caption layer and the camera path are for the film. The data, room, materials, HUD, score and player come from VĀYU.
+
+## Review first
+
+```sh
+node vayu/tools/film/render.mjs --out preview --width 960 --shutter --fast --each .14,.5,.86
+node vayu/tools/film/portrait.mjs --out vertical-proof --proof --width 432 --each .2,.4,.85
+```
+
+Choose `--frames 500,803,1207` for individual frames. Number the first frame zero. Use `--start` and the exclusive `--end` for a range. The portrait camera uses indices relative to its own first frame. Use `--clean` on the wide cut to omit titles. Use `--bare` to hide the instrument display as well.
+
+## Render and check
+
+```sh
+node vayu/tools/film/render.mjs --out master --width 3840 --shutter --fast --resume
+node vayu/tools/film/check.mjs master 3840
+node vayu/tools/film/portrait.mjs --out portrait --width 1620 --resume
+node vayu/tools/film/check-portrait.mjs
+node vayu/tools/film/glass.mjs
+```
+
+The wide film has 2,640 frames in 22 shots. The shutter uses up to nine full 3D renders per frame. The separate portrait film has 717 frames in seven shots. The camera reframes seconds 30.4 to 54.3 for a phone. The portrait cut has its own short boundary fades. Run each render separately to limit video memory pressure.
+
+`--fast` changes the PNG compression strategy. The capture remains lossless. `--resume` skips complete images. The take manifest guards against mixing different scores, browser builds or camera programs. Use a fresh output directory after a change. Keep the browser build and graphics hardware consistent across a resumed shot.
+
+`check.mjs` checks the clock, image dimensions, playing positions, valve combinations and lip openings. FFmpeg decodes the complete image sequence. The checker reports luminance changes inside each shot. Review flagged frames and the nearby images. A cut can change the camera instantaneously.
+
+`glass.mjs` renders the same breath with two committed versions, `dc43f8b` and `4731343`. This comparison needs a clone with both objects. The test checks the player readings before it writes its report. The versions differ in arm geometry, a glass pass and how the light changes across the lungs.
+
+## Check Replay from outside the app
+
+Run `npm run preview` in a separate terminal. Then use these commands.
+
+```sh
+node vayu/tools/film/proof.mjs
+node vayu/tools/film/residual.mjs
+```
+
+Set `VAYU_URL=https://playtime.sh/vayu` to test the hosted instrument. The browser uses a fresh temporary profile. The test downloads the built-in score, imports the original gestures and starts playback. It exports a WAV and checks storage after a reload. It requires the imported take to match `source.wav` exactly.
+
+The control interpolation uses JavaScript trigonometric and exponential functions. Different runtimes can round their results differently. The comparison checks the timing and all control values. It also measures the effect on the 24-bit signal. A difference larger than one quantisation step fails the check. Use the supplied `.sotto.json` for exact replay of the source gestures.
+
+## Encode and deliver
+
+```sh
+for edition in uhd x portrait
+do
+    node vayu/tools/film/finish.mjs "$edition" || exit 1
+    node vayu/tools/film/inspect.mjs "$edition" || exit 1
+done
+node vayu/tools/film/pack.mjs
+node vayu/tools/film/page.mjs build/Launch
+node vayu/tools/film/pack.mjs --social
+node vayu/tools/film/page.mjs build/Social
+```
+
+The encoder reads each image sequence directly. All three versions use progressive H.264, Rec. 709, stereo AAC-LC and a front-loaded MP4 header. The quality check decodes both audio channels and the video stream. It measures correlation, level and peak. Twice per second it compares a decoded frame to the original at the same size.
+
+Use `build/Launch/index.html` to review the film and copy drafts. `build/Vayu-for-X.zip` contains the smaller transfer folder, including the two videos for social use. The 4K film stays separate. No tool posts to X. The release folder includes SRT captions, JPEGs, alt text, attribution, the score and an audio master.
+
+Set `WEBKIT=1` to repeat the page test in WebKit. In either folder, use `shasum -a 256 -c Checksums.sha256` to check every file. The browser test intercepts copy actions in its own context. It makes no network requests.
