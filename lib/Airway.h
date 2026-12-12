@@ -78,6 +78,7 @@ struct Airway {
             return q;
         }
     };
+#include "Nasal.inc"
     Cell node[N];
     double p0{},res{},mouth{},inlet{},pastTongue{},rearP{};
     double terminal{},glottisArea{},oralVolume{},tissue{},outArea{};
@@ -163,11 +164,13 @@ struct Airway {
         node[tip].quadratic+=.47*rho/sq(node[tip].areaMM*1.e-6)*(1.-seal);
         outArea=node[N-1].areaMM;
     }
-    void aspiration(double opening,double inhale,double leak,double amount){
+    void aspiration(double opening,double inhale,double leak,double amount,double nasal=0.,double palate=0.){
         // Separately controlled opening, normalized by the motor command.
         lift=smooth(inhale/.39);
         relax=smooth(inhale/.19);
-        vent.set(leak*(1.-lift),opening*(.51*lift+.49*inhale),1.-relax,amount);
+        double seal=1.-relax*(1.-smooth((nasal-.73)/.27));
+        vent.set(leak*(1.-lift),opening*(1.-nasal)*(.51*lift+.49*inhale),seal,amount);
+        nose.set(mix(palate,180.,nasal*lift),amount);
         noise=amount;
     }
     void excite(double lip,double glottis,double tongue,double teeth){
@@ -185,11 +188,12 @@ struct Airway {
         node[N-2].drive=incisors.tick(fmin(0.,vent.v),diam,teeth,noise*.048*lift,.361);
         cornerInput=lip;
     }
-    double cornerInput{};
+    double cornerInput{},nasalL{},nasalR{},nasalV{};
     // Terminal reservoir has a small acoustic compliance in parallel with
     // the DC resistance. Muscular pressure acts behind it.
     static constexpr double capacity=.00050/bulk;
     void prepare(double lungs){
+        if(nose.active)nose.prepare(nasalL,nasalR,nasalV);
         double q=capacity/d;
         res=1./(q+1./trachealR);
         p0=lungs+terminal*q*res;
@@ -201,6 +205,7 @@ struct Airway {
         for(int i=lower;i<N;i++){
             auto &cell=node[i];
             cell.reduce(p0,res,motion[i-lower].tick());
+            if(i==Nose::tap&&nose.active)nose.attach(cell);
             p0=cell.p0;res=cell.res;
         }
         vent.reduce(p0,res,cornerInput);
@@ -213,7 +218,9 @@ struct Airway {
             face+=x.surface*x.acceleration;
         }
         for(int i=lower+oral/2-1;i>=lower;i--){
-            auto &x=node[i];flow=x.solve(flow);
+            auto &x=node[i];
+            if(i==Nose::tap&&nose.active)nose.tick(x.p0-x.res*flow);
+            flow=x.solve(flow);
             neck+=x.surface*x.acceleration;
         }
         for(int i=lower-1;i>=0;i--)flow=node[i].solve(flow);

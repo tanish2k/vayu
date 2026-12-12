@@ -39,7 +39,7 @@ struct Controls {
 };
 #include "Phrasing.h"
 struct Human : Chest {
-    RNG rng,convection;
+    RNG rng,convection,nares;
     JetNoise lipJet,backbore;
     double shearStrength{},eddyStrength{};
     bool seeded=false;
@@ -68,7 +68,7 @@ struct Human : Chest {
     Embouchure emb;
     void init(const Controls &ct){
         emb.hz=ct.v[source]==1?ct.v[caneHz]:ct.v[hz];emb.relax=ct.v[gap];
-        if(!seeded){convection.seed=(rng.seed*1406758973u+2147483648u)|1u;seeded=true;}
+        if(!seeded){convection.seed=(rng.seed*1406758973u+2147483648u)|1u;nares.seed=(rng.seed*3025702099u+16019689u)|1u;seeded=true;}
         low.set(547,2.3);mid.set(1500,4.25);
         upper.set(2740,4.4);breeze.set(4170,3.2);edge.set(3850,1.);
     }
@@ -122,6 +122,12 @@ struct Human : Chest {
         if(s.tract.distributed){
             double a=convection.white(),b=convection.white(),c0=convection.white();
             s.tract.air.excite(a,b,c0,convection.white());
+            auto &airway=s.tract.air;
+            if(airway.nose.active){
+                airway.nasalL=nares.white();
+                airway.nasalR=nares.white();
+                airway.nasalV=nares.white();
+            }
             // Local hydraulic diameter of a moving rectangular aperture.
             double w=.001*emb.width;
             double depth=2.*s.lips.slit/(w+fmax(0.,s.lips.gap));
@@ -148,7 +154,9 @@ struct Human : Chest {
         if(s.tract.distributed){
             volume-=1000.*dt*s.tract.inlet;
             inspiration+=.00048*(-1000.*s.tract.inlet-inspiration);
-            mouthWave+=.384*(s.tract.air.vent.emission-mouthWave);
+            auto &airway=s.tract.air;
+            double emission=airway.vent.emission+(airway.nose.active?airway.nose.pressure:0.);
+            mouthWave+=.384*(emission-mouthWave);
         }else exchange(s.tract.inlet,leak);
         flowMean+=.001*(fabs(s.lips.jet)*1000.-flowMean);
         return out;
@@ -238,7 +246,7 @@ struct Voice {
             human.jawShape+=.035*(human.motor[6].x-human.jawShape);
             double shift=v[motion]*human.jawShape;
             double shape=limit(1.+.056*shift-.24*delta,.64,1.31);
-            a.aspiration(v[intake]*shape,h,v[corner],v[air]);
+            a.aspiration(v[intake]*shape,h,v[corner],v[air],v[nasal],v[palate]);
             double relax=smooth(h/.49);
             double dorsum=mix(v[tongue],.526-.141*delta+.033*shift,relax*.89);
             double place=mix(v[tonguePlace],.947-.15*fabs(delta)-.026*shift,relax*.938);

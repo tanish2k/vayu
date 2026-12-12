@@ -208,3 +208,6 @@ PARAM(channelArea, 1., .05, 1.5, 18)
 PARAM(contraction, .91, .55, 1, 24)
 // Fraction of the compliant wall's displaced air radiated by the player.
 PARAM(bodySound, .68, 0, 1, 21)
+// Nasal participation during intake, residual velopharyngeal area (mm²).
+PARAM(nasal, .24, 0, 1, 28)
+PARAM(palate, 0, 0, 180, 13)
