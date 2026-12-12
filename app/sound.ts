@@ -11,7 +11,7 @@ export type Event =
   | {type:'volume', value:number}
   | {type:'record', value:boolean}
   | {type:'silence'}
-  | {type:'inspect',value:boolean}
+  | {type:'inspect',value:boolean|number}
   | {type:'field',kernel:Float32Array|null}
 export type WasmVoice={
   memory:WebAssembly.Memory
@@ -60,7 +60,7 @@ export class Performer {
     if(e.sizeOfPanel()!==keys.length)throw new Error('Mismatch between control panel and solver')
     this.p=new Float64Array(e.memory.buffer,e.sliders(),keys.length)
     this.y=new Float32Array(e.memory.buffer,e.samples(),512)
-    this.meters=new Float32Array(e.memory.buffer,e.snapshot(),222+keys.length)
+    this.meters=new Float32Array(e.memory.buffer,e.snapshot(),222+keys.length+24+3*83)
     this.ids=Object.fromEntries(keys.map((k,i)=>[k,i]))
   }
   private set(values:Pose){

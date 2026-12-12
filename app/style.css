@@ -236,3 +236,12 @@ button.solid{padding:0 16px}
 #controls .holes .row label{min-width:83px}
 @media(max-width:1120px){.padBank{gap:2px}.woodKey{font-size:9px}.woodKey:first-child{margin-right:2px}}
 @media(max-width:720px){.padBank{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;padding:3px}.woodKey{display:grid;grid-template-columns:44% 56%;align-items:center}.woodKey i{width:89%;margin-left:2px}.woodKey b{grid-column:1/-1;justify-self:center}.woodKey:first-child{margin:0;grid-row:1/3;display:flex;flex-direction:column}.woodKey:first-child i{width:72%;margin:0}}
+
+.pickModel{display:flex;justify-content:space-between;align-items:center;margin:17px 0 10px;font-size:13px;font-weight:600;gap:12px}
+.pickModel select{border:none;font:12px var(--mono);color:inherit;border-radius:7px;background:#e6e6df;min-width:146px;padding:7px 11px}
+.pickModel select:focus-visible{outline:2px solid #f65d27}
+#legend{white-space:pre;max-width:calc(100% - 33px);text-overflow:ellipsis;overflow:hidden}
+@media (max-width:600px){
+ .status{font-size:0;gap:0}.tabs button{padding:0 clamp(2px,1.25vw,6px)}.tabs{gap:0}
+}
+@media (max-width:408px){.status{display:none}.tabs button{font-size:8px}}

@@ -7,9 +7,12 @@ namespace sotto {
 struct Scope {
     static constexpr int N=1024, maxLag=282, window=300, bins=128;
     static constexpr double fs=12000.;
+    using Nose=Airway::Nose;
+    static constexpr int sites=Airway::N+Nose::common+2*Nose::paired;
+    static constexpr int header=24,airValues=header+3*sites;
     struct Frame {
         float pipe[bins];
-        float blade[14];
+        float blade[14],air[airValues];
         float x,y,x2,y2,gap,jet,speed,sweep,area,pc,pm;
         void sample(const Voice &v){
             auto &l=v.s.lips;
@@ -22,6 +25,36 @@ struct Scope {
                 blade[10]=l.reed.force;blade[11]=l.reed.load;
                 blade[12]=l.reed.touch;blade[13]=l.reed.attached?1:0;
             }
+        }
+        void player(const Voice &v){
+            const auto &h=v.human;
+            const auto &t=v.s.tract;
+            const auto &a=t.air;
+            const auto &n=a.nose;
+            const auto &l=v.s.lips;
+            auto x=v.current.v;
+            double info[header]={double(t.distributed),t.distributed?a.glottisArea*1.e6:x[glottis],
+                t.distributed?a.oralVolume:x[mouth],a.dorsalArea,a.vent.a*1.e6,n.a*1.e6,
+                n.active?n.flow*1000.:0.,a.vent.flow*1000.,t.distributed?h.inspiration:h.intakeRate,
+                h.archHeight,h.placement,h.tipSeal,l.sweep*1000.,l.storage*1000.,
+                l.touchForce*1000.,l.openFraction,a.cheek,a.throat,l.film,
+                a.node[a.tip].areaMM,n.active?n.left.flow*1000.:0.,n.active?n.right.flow*1000.:0.,
+                l.tissuePower,l.jetPower};
+            for(int i=0;i<header;i++)air[i]=float(info[i]);
+            int j=header;
+            auto add=[&](double p,double q,double area){
+                air[j]=float(p);air[j+sites]=float(1000.*q);air[j+2*sites]=float(area);
+                ++j;
+            };
+            for(int i=0;i<Airway::N;i++){
+                const auto &b=a.node[i];
+                if(t.distributed)add(b.p,b.q,b.areaMM);
+                else if(i<Airway::lower)add(t.rearP,t.inlet,0.);
+                else add(t.mouth,t.pastTongue,0.);
+            }
+            for(auto &b:n.duct)add(n.active?b.p:0.,n.active?b.q:0.,b.areaMM);
+            for(auto &b:n.left.tube)add(n.active?b.p:0.,n.active?b.q:0.,b.areaMM);
+            for(auto &b:n.right.tube)add(n.active?b.p:0.,n.active?b.q:0.,b.areaMM);
         }
         void column(const Pipe &p){
             auto &h=p.horn;
@@ -54,10 +87,10 @@ struct Scope {
     };
     Frame film[N];
     float p[N];
-    int ptr=0,samples=0,filmLength=0;
-    bool showColumn=false;
+    int ptr=0,samples=0,filmLength=0,airLength=0;
+    bool showColumn=false,showPlayer=false;
     double period=0,confidence=0;
-    void reset(){ptr=samples=filmLength=0;period=confidence=0;}
+    void reset(){ptr=samples=filmLength=airLength=0;period=confidence=0;}
     void observe(double pressure,const Voice &v){
         // Sample every fourth audio frame. This buffer drives graphics only.
         if(samples++%4==0){
@@ -67,6 +100,10 @@ struct Scope {
                 f.column(v.s.pipe);
                 if(filmLength<N)filmLength++;
             }else filmLength=0;
+            if(showPlayer){
+                f.player(v);
+                if(airLength<N)airLength++;
+            }else airLength=0;
         }
         if(samples>=48000000)samples=480000;
     }
@@ -108,7 +145,7 @@ struct Scope {
             t=imax+period*(1-mod);
         }
         int d=int(t);
-        if(showColumn&&d+1>=filmLength)t=d=0;
+        if((showColumn&&d+1>=filmLength)||(showPlayer&&d+1>=airLength))t=d=0;
         auto &a=film[(ptr-d)&(N-1)],&b=film[(ptr-d-1)&(N-1)];
         float w=float(t-d);
         if(samples>0){
@@ -127,6 +164,12 @@ struct Scope {
         // The instantaneous sensor readings stay available at 1 and 2.
         // These additional fields correspond to the frame shown in the viewer.
         float *extra=out+160+count;
+        if(showPlayer&&airLength>1){
+            for(int i=0;i<airValues;i++)extra[62+i]=mix(a.air[i],b.air[i],w);
+        }else{
+            a.player(v);
+            for(int i=0;i<airValues;i++)extra[62+i]=a.air[i];
+        }
         extra[0]=confidence;extra[1]=t>0?1:0;extra[2]=mix(a.pc,b.pc,w);extra[3]=mix(a.pm,b.pm,w);
         extra[4]=v.human.recoil;extra[5]=v.human.exertion;
         extra[6]=v.human.alveolar;extra[7]=v.s.tract.distributed?fmax(0.,v.human.inspiration):v.human.intakeRate;

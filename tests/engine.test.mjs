@@ -195,3 +195,38 @@ test('A tight lip seal can retain pressure after oscillation stops. Continued le
  const d=sustain(v,.58)
  assert.ok(d.hz>210&&d.rms>.035&&d.m[3]<c.m[3]+.015&&d.m[22]===0)
 })
+
+test('The airway sensors preserve the audio and the pressure and flow directions',()=>{
+ function render(show){
+   const v=instrument()
+   v.event({type:'inspect',value:show})
+   v.event({type:'take',piece:pieces.find(e=>e.id==='threshold')})
+   const b=222+keys.length, draw=[],sustain=[]
+   const y=stream(v,174000,128,(m,j)=>{
+     assert.ok(m.length>=b+24+249)
+     assert.ok(m.every(Number.isFinite))
+     assert.equal(m[22],0)
+     assert.equal(m[b],1)
+     if(j>16500&&j<32000)draw.push(m.slice(b))
+     if(j>148000)sustain.push(m.slice(b))
+   })
+   const avg=(a,k)=>a.reduce((total,v)=>total+v[k],0)/a.length
+   const P=24,U=P+83,A=U+83
+   assert.ok(avg(draw,1)>126)
+   assert.ok(avg(draw,5)>18)
+   assert.ok(avg(draw,P+37)<-40)
+   assert.ok(avg(draw,6)>.16&&avg(draw,7)<-.2&&avg(draw,8)>.54)
+   for(const k of [59,71])assert.ok(avg(draw,U+k)>.065)
+   for(const frame of draw){
+     for(let i=0;i<83;i++)assert.ok(frame[A+i]>0)
+     assert.ok(frame[A+61]<frame[A+73])
+     assert.ok(frame[A+55]>frame[A+59])
+   }
+   assert.ok(avg(sustain,P+51)>680)
+   assert.ok(avg(sustain,6)<.001)
+   assert.ok(avg(sustain,8)<0)
+   return y
+ }
+ const without=render(0),withSensors=render(2)
+ assert.ok(without.every((x,i)=>x===withSensors[i]))
+})

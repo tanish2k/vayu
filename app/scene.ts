@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {airwayView} from './airway'
 import {willowBody,reedDetail} from './reed'
 import {clamp,positions,shapeKeys,portKeys,idx} from './instruments'
 import type {Pose} from './sound'
@@ -97,7 +98,7 @@ function dispose(o:T.Object3D){
   })
   o.clear()
 }
-export type View='body'|'section'|'lips'|'profile'
+export type View='body'|'section'|'lips'|'profile'|'player'
 export class Sculpture{
   canvas:HTMLCanvasElement
   renderer:T.WebGLRenderer
@@ -111,6 +112,7 @@ export class Sculpture{
   orange=metal(0xfb5d21,.52,.23)
   highlight=metal(0xffcf74,.23)
   buttons:T.Group[]=[]
+  airProbe?:(x:number,y:number,w:number,h:number,m?:Float32Array)=>string
   dynamics:((m?:Float32Array)=>void)[]=[]
   lipUpdates:(()=>void)[]=[]
   lipData=[0,0,0,0]
@@ -187,7 +189,9 @@ export class Sculpture{
     this.highlight=metal(copper?0xffaf87:0xffca80,.18)
     this.cavity=metal(0x342105,.63,.79);this.orange=metal(0xfa5517,.4,.2)
     this.buttons=[];this.lipUpdates=[];this.dynamics=[];this.wave=[];this.cloud=undefined;this.strip=undefined
-    if(mode==='lips'&&body.source===1)reedDetail(this)
+    this.airProbe=undefined
+    if(mode==='player')airwayView(this)
+    else if(mode==='lips'&&body.source===1)reedDetail(this)
     else if(mode==='lips')this.mouth()
     else if(body.holes>.5)willowBody(this,mode!=='body')
     else if(body.horn>.5&&mode==='body')this.trumpet()
@@ -422,10 +426,10 @@ export class Sculpture{
   render(){
     if(!this.width||!this.height)return
     const [a,b,c,mode]=this.pose
-    const h=mode===1?3.03:mode===2?3.06:2.01
+    const h=mode===3?3.54:mode===1?3.03:mode===2?3.06:2.01
     const half=Math.max(h,9.25/this.camera.aspect)*.5
     this.root.rotation.set(b+this.tilt,a+this.yaw,c,'YXZ')
-    this.root.position.set(mode===2?.18:(mode===1?-.33:-.64)*Math.cos(this.yaw)*Math.min(1,this.camera.aspect/3)*(this.mode==='section'?.29:1),mode===1?-.108:0,0)
+    this.root.position.set(mode===3?0:mode===2?.18:(mode===1?-.33:-.64)*Math.cos(this.yaw)*Math.min(1,this.camera.aspect/3)*(this.mode==='section'?.29:1),mode===1?-.108:0,0)
     this.camera.position.z=half/Math.tan(8*pi/180)/this.zoom+1.49
     this.renderer.render(this.scene,this.camera)
   }

@@ -10,6 +10,7 @@ constexpr int quantum=256;
 float audio[quantum*2];
 double command[count];
 float meter[1024];
+static_assert(222+count+Scope::airValues<=1024);
 int resets=0;
 double cupPeak{},level{},averageFlow{},pitchHP{};
 Scope scope;
@@ -85,5 +86,5 @@ EXPORT(snapshot) float *snapshot(){
     for(auto d:v.current.v)meter[i++]=float(d);
     return meter;
 }
-EXPORT(inspect) void inspect(int show){scope.showColumn=show!=0;}
+EXPORT(inspect) void inspect(int show){scope.showColumn=show==1;scope.showPlayer=show==2;}
 EXPORT(touch) void touch(int n){player.touch(n);}

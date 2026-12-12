@@ -1,5 +1,6 @@
 import {AudioBus,download,type Packet} from './audio'
 import {icon,mark} from './icons'
+import {port,flatPlayer} from './airway'
 import {Sculpture,type View} from './scene'
 import panel from './generated/controls.json'
 import {patches,pieces,idx,defaults,feel,clamp,shapeKeys,positions,keyName,maps,fromMap,bound,reedPose,holes,portKeys,portBounds,fitBoard,boardLength,maxHole,type Patch} from './instruments'
@@ -260,6 +261,9 @@ file.onchange=async()=>{
 
 // Physical controls
 const labels:Record<string,string>={
+ tractLength:'Path length',tonguePlace:'Tongue position',wallMass:'Wall mass',corner:'Lip corner leak',intake:'Mouth intake',drawArea:'Inlet glottis',
+ nasal:'Nasal intake',palate:'Palate leak',shear:'Jet noise',eddy:'Edge noise',bodySound:'Wall sound',
+ axialMass:'Forward mass',roll:'Lip rotation',wet:'Film damping',recruit:'Strain stiffening',channelArea:'Channel volume',contraction:'Jet contraction',
  station:'Valve location',portSpan:'Stroke / bore',actionTime:'Travel time',hardware:'Mechanism',azimuth:'Position',aim:'Aim',sway:'Sway',space:'Width',decay:'Decay',
  leadIn:'Breath lead',letGo:'Relax lips',voiceOn:'First motion',attack:'Attack',release:'Release',tonguing:'Tonguing',shaping:'Phrasing',slurring:'Slur effort',support:'Lip support',taper:'Breath taper',
  pressure:'Breath',hz:'Lip tension',gap:'Opening',tongue:'Tongue',air:'Air noise',motion:'Motion',vibrato:'Vibrato',room:'Room',
@@ -285,9 +289,9 @@ function configureControls(){
  makeDials()
 }
 const shapeSet=new Set([...portKeys,'facing',...shapeKeys,'length','cup','throat','neck','horn','station','loop1','loop2','loop3'])
-const percent=[...holes.map(i=>'lift'+i),'tip','jaw','adhesion','vena','actionTime','hardware','station','letGo','voiceOn','balance','sway','tonguing','slurring','shaping','support','taper','tongue','seal','motion','air','vibrato','room','valve1','valve2','valve3']
-const mm=[...portKeys,'freeSpan','facing','gap','lean','thick','depth','width','arch','length','radius','throat','neck','loop1','loop2','loop3',...shapeKeys]
-const units=(k:string)=>k==='caneHz'?'Hz':k==='caneK'?'kPa/mm':k==='caneArea'||k==='glottis'?'mm²':k==='aim'||k==='azimuth'?'°':k==='decay'?'s':k==='space'?'m':k==='attack'||k==='release'||k==='leadIn'?'ms':k==='pressure'?'kPa':k==='hz'||k==='pulse'?'Hz':k==='mouth'||k==='cup'?'cm³':k==='capacity'?'L':k==='distance'?'m':percent.includes(k)?'%':mm.includes(k)?'mm':''
+const percent=['tonguePlace','shear','eddy','bodySound','contraction','nasal',...holes.map(i=>'lift'+i),'tip','jaw','adhesion','vena','actionTime','hardware','station','letGo','voiceOn','balance','sway','tonguing','slurring','shaping','support','taper','tongue','seal','motion','air','vibrato','room','valve1','valve2','valve3']
+const mm=['tractLength',...portKeys,'freeSpan','facing','gap','lean','thick','depth','width','arch','length','radius','throat','neck','loop1','loop2','loop3',...shapeKeys]
+const units=(k:string)=>k==='caneHz'?'Hz':k==='caneK'?'kPa/mm':['caneArea','glottis','drawArea','corner','intake','palate'].includes(k)?'mm²':k==='aim'||k==='azimuth'?'°':k==='decay'?'s':k==='space'?'m':k==='attack'||k==='release'||k==='leadIn'?'ms':k==='pressure'?'kPa':k==='hz'||k==='pulse'?'Hz':k==='mouth'||k==='cup'?'cm³':k==='capacity'?'L':k==='distance'?'m':percent.includes(k)?'%':mm.includes(k)?'mm':''
 const factor=(k:string)=>/^at\d+$/.test(k)?v.length*.01:k==='pressure'?.001:percent.includes(k)?100:1
 const decimals=(k:string)=>['aim','azimuth'].includes(k)||percent.includes(k)||['length','mouth','leadIn','attack','release','loop1','loop2','loop3'].includes(k)?0:k==='gap'?3:k==='hz'?1:2
 const fmt=(k:string,x:number)=> (x*factor(k)).toFixed(decimals(k))+(units(k)?(units(k)==='%'?'':' ')+units(k):'')
@@ -329,7 +333,7 @@ function control(k:string,x:number){
  if(patch.keyboard&&perKey.includes(k)){
     offsets[k]=scaling.includes(k)&&baseline[k]?v[k]/baseline[k]:v[k]-baseline[k]
  }
- if(shapeSet.has(k)||k==='tongue'&&mode==='lips')sceneDirty()
+ if(shapeSet.has(k)||k==='tongue'&&mode==='lips'||!started&&mode==='player')sceneDirty()
  sync();refreshKnob(k);editorValue(k);footer();if(tab==='space')drawListener();if(tab==='player')drawChest(bus.info?.meters)
 }
 const dialTicks=Array.from({length:31},(_,j)=>{
@@ -379,14 +383,20 @@ function editorValue(k:string){
 function buildEditor(){
  const area=el('controls')
  const group=(name:string,ks:string[])=>'<h3>'+name+'</h3>'+ks.map(k=>'<div class="row"><label for="r-'+k+'">'+(labels[k]||('Radius '+k.substring(1)))+'</label><input id="r-'+k+'" type="range" min="0" max="1" step="any"><input type="text" inputmode="decimal" class="value" aria-label="'+(labels[k]||k)+' value" id="in-'+k+'"></div>').join('')
+ const selector=(id:string,label:string,a:string,b:string)=>'<label class="pickModel"><span>'+label+'</span><select id="'+id+'"><option value="0">'+a+'</option><option value="1" '+(v[id]>.5?'selected':'')+'>'+b+'</option></select></label>'
  const tract='<canvas id="breathing" aria-label="Lung volume, pressure from passive chest recoil, active effort and total pressure"></canvas>'+
+   selector('airway','Airway','Two chambers','Distributed')+
    group('Breathing',['pressure','capacity','recoil','balance','glottis'])+
    '<p>Lower compensation to feel the pressure fall as the lungs empty. Hold Shift to take a breath.</p>'+
-   group('Mouth',['mouth','tongue','seal','air'])+
+   (v.airway>.5?group('Inhale',['intake','drawArea','nasal'])+
+   '<p>Inlet glottis sets the opening for a full breath. Raise Nasal intake to close the corners of the mouth and draw air through the nose.</p>'+
+   group('Mouth',['mouth','tractLength','tongue','tonguePlace','seal','palate','corner','wallMass'])+
+   group('Air sound',['air','bodySound','shear','eddy']):group('Mouth',['mouth','tongue','seal','air']))+
    (v.source===1?group('Lower lip and tongue',['jaw','gap','freeSpan','tip','adhesion'])+
     '<p>Jaw pressure closes the reed. Free span sets how much of the reed can bend. Move Tongue tip toward the reed to touch it, then draw it back to feel adhesion.</p>'+
     group('Live phrasing',['leadIn','attack','release','tonguing','shaping','slurring','support','taper']):
-    group('Embouchure',['hz','gap','width','thick','lean','depth','weight','quality','asym','arch','stretch','contact','pivot'])+
+    selector('tissue','Lip motion','Hinged','Coupled')+group('Embouchure',['hz','gap','width','thick','lean','depth','weight','quality','asym','arch','stretch','contact','pivot'])+
+    (v.tissue>.5?group('Tissue and jet',['axialMass','roll','wet','recruit','channelArea','contraction']):'')+
     group('Live phrasing',['leadIn','attack','release','voiceOn','tonguing','shaping','slurring','support','letGo','taper']))+group('Expression',['motion','vibrato','pulse'])
  const ports=v.holes?'<section class="holes"><div class="portSelect"><label for="holeNumber">Tone hole</label><select id="holeNumber">'+
    holes.map(i=>'<option value="'+i+'" '+(i===chosenPort?'selected':'')+'>'+(i===0?'Register vent':'Hole '+i)+'</option>').join('')+'</select></div>'+
@@ -401,6 +411,20 @@ function buildEditor(){
  '<canvas id="listener" aria-label="Overhead listening position. Drag the orange dot to move the sound source."></canvas><p>Drag the orange dot to place the instrument. The two white marks are your ears. Aim turns the bell away from you.</p>'+
  group('Placement',['distance','azimuth','aim','sway'])+group('Acoustics',['space','decay','room','gain'])+
  '<p>Distance is measured from the opening. Width sets the room size. Decay is the low-frequency reverberation time. Gain affects the microphone alone.</p>'
+ for(const key of ['airway','tissue']){
+    const select=el<HTMLSelectElement>(key)
+    if(select)select.onchange=()=>{
+      const offset=area.scrollTop
+      if(playing)stopTake()
+      clearHands()
+      overrides[key]=v[key]=+select.value
+      send({type:'reset',values:applied(),seed:++seed})
+      animateUntil=performance.now()+460
+      sceneDirty();buildEditor();area.scrollTop=offset
+      document.getElementById(key)?.focus({preventScroll:true})
+      if(patch.keyboard)notice('The new player changes the tuning. Reset restores the original fit.')
+    }
+ }
  const which=el<HTMLSelectElement>('holeNumber')
  if(which)which.onchange=()=>{
     const offset=area.scrollTop
@@ -788,6 +812,7 @@ graph.onlostpointercapture=()=>{grab=-1;drawGraph(bus.info?.meters)}
 function flat(a:Pose,r?:Float32Array){
  const {w,h,c}=paper(el<HTMLCanvasElement>('fallback'))
  if(!w||!h)return
+ if(mode==='player')return flatPlayer(c,w,h,a,r)
  const x0=w*.085,y0=h*.488,l=w*.83
  c.lineJoin='round'
  for(const dir of [-1,1]){
@@ -847,6 +872,27 @@ function flat(a:Pose,r?:Float32Array){
  c.strokeStyle='#ff8458';c.lineWidth=1.7;c.stroke()
 }
 let redraw=0,resetView=false,lastDisplayed:Packet|undefined
+let probe:[number,number]|undefined
+function airwayReadout(p:Pose,m?:Float32Array){
+ const canvas=el('model')
+ const read=probe&&scene?.airProbe?.(...probe,canvas.clientWidth,canvas.clientHeight,m)
+ if(read)return text('legend',read)
+ const active=m?m[port]>.5:p.airway>.5
+ if(!active)return text('legend','Two chambers  ·  change in Build › Player')
+ const glottis=m?.[port+1]??p.glottis
+ const mouth=m?.[port+2]??p.mouth
+ const nose=m?.[port+6]??0
+ text('legend','Glottis '+Math.round(glottis)+' mm²   ·   Mouth '+mouth.toFixed(1)+' cm³   ·   Nose '+Math.round(nose*1000)+' mL/s')
+}
+el('model').addEventListener('pointermove',e=>{
+ if(mode!=='player')return
+ probe=e.buttons?undefined:[e.offsetX,e.offsetY]
+ airwayReadout(playing?take.base:v,lastDisplayed?.meters)
+})
+el('model').addEventListener('pointerleave',()=>{
+ probe=undefined
+ if(mode==='player')airwayReadout(playing?take.base:v,lastDisplayed?.meters)
+})
 function paint(){
  redraw=0
  if(document.hidden)return
@@ -862,6 +908,7 @@ function paint(){
  }else flat(p,data)
  dirty=false;resetView=false
  if(wasDirty||!frozen)waveform(lastDisplayed)
+ if(mode==='player')airwayReadout(p,data)
  if(mode==='lips'){
    const reed=p.source===1
    const opening=Math.max(0,data?.[5]??p.gap)
@@ -876,7 +923,8 @@ function sceneDirty(home=false){
 }
 function view(next:View){
  mode=next
- send({type:'inspect',value:mode==='section'})
+ probe=undefined
+ send({type:'inspect',value:mode==='player'?2:mode==='section'})
  for(const btn of $('#views button'))btn.setAttribute('aria-pressed',String(btn.dataset.view===next))
  show('plot',next==='profile')
  show('viewport',next!=='profile')
@@ -914,8 +962,8 @@ function updateMeters(p:Packet){
    if(!playing)state(inspired?'Inhaling':held?(m[3]<.08?'Inhale':sounding?'Sounding':'Blowing'):sounding?'Release':'Ready',held||inspired||sounding)
    if(!frozen){
      meter('pitch',sounding&&m[15]<1700?m[15].toFixed(1):'—')
-     meter('mouthP',(Math.max(0,m[1])*.001).toFixed(2))
-     meter('flow',String(Math.round(m[4]*1000)))
+     meter('mouthP',(Math.round(m[1]*.1)*.01).toFixed(2))
+     meter('flow',String(Math.round((m[17]>.01&&m[port]? -m[port+8]:m[4])*1000)))
      meter('lungs',Math.max(0,m[3]).toFixed(2))
      if(tab==='player')drawChest(m)
      illuminate(m)
