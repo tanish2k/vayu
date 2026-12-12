@@ -8,25 +8,25 @@ import assert from 'node:assert/strict'
 import {fps,total,nameOf} from './edit.mjs'
 const kind=process.argv[2]||'x'
 const proof=process.argv.includes('--proof')
-const src=({uhd:'Vayu-4K',x:'Vayu-X',portrait:'Vayu-Portrait'})[kind]
-assert.ok(src,'Choose uhd, x or portrait')
-const tall=kind==='portrait'
+const src=({uhd:'Vayu-4K',x:'Vayu-X',depth:'Vayu-Glass',portrait:'Vayu-Portrait'})[kind]
+assert.ok(src,'Choose uhd, x, depth or portrait')
+const tall=kind==='portrait',depth=kind==='depth'
 const assets=proof?'build/film/trials/':'build/Launch/'
 const film='build/film/'
-const frames=tall?'portrait':'master'
+const frames=tall||depth?kind:'master'
 const root=film+src+(proof?'-test':'')
 const movie=assets+src+'.mp4'
-const input=film+(tall?'Portrait':'Three-feet-away')+'.wav'
+const input=film+(tall?'Portrait':depth?'Depth':'Three-feet-away')+'.wav'
 const ff=(args,pipe=true)=>execFileSync('ffmpeg',['-nostdin','-v','error','-xerror','-threads','3',...args],
     {stdio:['ignore',pipe?'pipe':'inherit','inherit'],maxBuffer:96*1024*1024})
 const data=JSON.parse(execFileSync('ffprobe',['-v','error','-show_streams','-show_format','-of','json',movie]))
-const count=proof?120:tall?JSON.parse(readFileSync(join(film,frames,'take.json'))).frames:total
+const count=proof?120:tall||depth?JSON.parse(readFileSync(join(film,frames,'take.json'))).frames:total
 const size=statSync(movie).size
 const [v,a]=data.streams
 assert.equal(data.streams.length,2)
 assert.equal(v.codec_name,'h264');assert.equal(v.profile,'High')
-assert.equal(v.width,tall?1080:kind==='x'?1920:3840)
-assert.equal(v.height,tall?1920:kind==='x'?1080:2160)
+assert.equal(v.width,tall?1080:kind==='x'||depth?1920:3840)
+assert.equal(v.height,tall?1920:kind==='x'||depth?1080:2160)
 assert.equal(v.pix_fmt,'yuv420p')
 assert.equal(v.color_range,'tv')
 assert.equal(v.color_space,'bt709')

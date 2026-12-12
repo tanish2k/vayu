@@ -22,7 +22,7 @@ const read=f=>readFileSync(f,'utf8')
 const copy=(src,f)=>copyFileSync(src,path(f))
 const fmt=f=>(statSync(path(f)).size/1e6).toFixed(1)+' MB'
 const pad=i=>String(i).padStart(2,'0')
-const files=['Vayu-X.mp4','Vayu-Portrait.mp4',...(!social&&!proof?['Vayu-4K.mp4']:[])]
+const files=['Vayu-X.mp4','Vayu-Portrait.mp4',...(!social&&!proof?['Vayu-4K.mp4']:[]),...(!proof?['Vayu-Glass.mp4']:[])]
 for(const child of ['support','stills'])mkdirSync(path(child),{recursive:true})
 for(const f of files){
    if(social)copy('build/Launch/'+f,f)
@@ -61,6 +61,7 @@ write('support/Fonts.txt',read(m+'LICENSE')+'\n\n'+read(p+'LICENSE'))
 for(const f of ['Three-feet-away.wav','Three-feet-away.sotto.json'])copy(film+f,f)
 write(editions[0].captions,captions())
 write(editions[1].captions,captions(true))
+if(!proof)write('Vayu-Glass.en.srt',captions(false,false,true))
 
 const camera=proof?'rolling':'master'
 const exif={Artist:'Saurabh Arora',Copyright:'VAYU - https://playtime.sh/vayu#credits. Adapted lung shapes CC BY 4.0 - J. Wasserthal, University Hospital Basel, https://doi.org/10.5281/zenodo.22688904'}
@@ -103,7 +104,7 @@ for(const post of [single,...series])assert.ok(post.length<=280&&post.images.len
 const choices=q=>q.images.map(p=>'stills/'+p.file).join(', ')
 const drafts=series.map((q,i)=>[
   'POST '+(i+1)+' OF '+series.length+'   ·   '+q.length+'/280',
-  (i===0?'Attach Vayu-X.mp4':i===series.length-1?'Link only. Optional video — Vayu-Portrait.mp4':'Attach '+choices(q)),
+  (i===0?'Attach Vayu-X.mp4':i===series.length-1?'Link only. Optional video — Vayu-Portrait.mp4':'Attach '+choices(q)+(i===4&&!proof?' or Vayu-Glass.mp4':'')),
   '',q.text].join('\n')).join('\n\n\n')
 write('X-drafts.txt',`VĀYU   /   DRAFTS FOR X
 
@@ -140,12 +141,12 @@ Open index.html to watch the films and copy draft text.
 This folder works offline. Keep support/ and stills/ beside index.html.
 
 FILMS
-${files.map((f,i)=>f+'   ·   '+fmt(f)+'   ·   '+['01:28   ·   1920 × 1080 for X','00:23.9   ·   1080 × 1920 portrait','01:28   ·   3840 × 2160 UHD'][i]).join('\n')}
+${files.map((f,i)=>f+'   ·   '+fmt(f)+'   ·   '+(f==='Vayu-Glass.mp4'?'00:07.4   ·   1920 × 1080 comparison':['01:28   ·   1920 × 1080 for X','00:23.9   ·   1080 × 1920 portrait','01:28   ·   3840 × 2160 UHD'][i])).join('\n')}
 
 All versions use H.264 video at 30 fps and stereo AAC audio at 48 kHz.
 The portrait film covers seconds 30.4 to 54.3 of the same performance.
 The full film uses 22 camera shots. The portrait edit uses seven.
-The two English SRT files describe the audible events.
+The English SRT files describe the audible events.
 See the scene guide inside index.html for visual descriptions.
 
 DRAFTS
@@ -153,6 +154,7 @@ Use X-drafts.txt for the single post or the eight-post thread.
 Use Alt-text.txt for the ten frames and two comparison views.
 The last pair uses the same lens and the same performance data in two versions of the app.
 The earlier image uses dc43f8b. The revised image uses 4731343.
+${proof?'':'Vayu-Glass.mp4 shows the same breath in motion. Its captions are in Vayu-Glass.en.srt.'}
 Attach Vayu-X.mp4 to the opening post. Add the optional Vayu.en.srt in Media Studio.
 Use Vayu-Portrait.en.srt for the short film. Check the media preview before publishing.
 Keep the credits link with the stills. This folder has no connection to an X account.
@@ -185,7 +187,7 @@ https://help.x.com/en/using-x/media-studio-faqs
 https://help.x.com/en/using-x/posting-gifs-and-pictures
 `)
 const glass=JSON.parse(read(film+'glass/compare.json')).state
-const kit={short:single,thread:series,pictures,editions,chapters,glass,uhd:files.length===3}
+const kit={short:single,thread:series,pictures,editions,chapters,glass,depth:proof?null:captions(false,true,true),uhd:files.includes('Vayu-4K.mp4')}
 const template=read(fileURLToPath(new URL('press.html',import.meta.url)))
 const page=template.replace('/*release*/',()=>JSON.stringify(kit).replaceAll('<','\\u003c'))
 assert.ok(!page.includes('/*release*/'))

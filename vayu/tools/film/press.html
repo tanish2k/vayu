@@ -130,7 +130,12 @@ dialog::backdrop{background:#080503c9;backdrop-filter:blur(10px)}
 dialog img{display:block;margin:auto;object-fit:contain;border-radius:10px;max-width:100%;max-height:70vh}
 dialog .bar{margin:18px 5px 7px}
 dialog .bar .tools{margin:0}
-#dismiss{font-size:17px;color:var(--light)}
+#duo{width:min(95vw,137vh);max-height:94dvh}
+#duo video{width:100%;display:block;aspect-ratio:16/9;background:#100a05;border-radius:10px}
+#duo .bar{gap:16px;flex-wrap:wrap}
+#duo .file{margin:0;flex-wrap:wrap;gap:16px}
+#motion{margin:18px 0 6px}
+#dismiss,#stopDepth{font-size:17px;color:var(--light)}
 #notice{position:fixed;bottom:4vh;left:50%;transform:translateX(-50%);text-align:center;min-width:130px;border-radius:12px;padding:12px 22px;background:var(--paper);color:var(--night);box-shadow:0 8px 50px #000a;z-index:5}
 footer{border-top:1px solid var(--hair);padding:34px 0 65px;gap:42px;align-items:flex-start}
 footer .note{max-width:650px}
@@ -299,6 +304,7 @@ footer .note:last-child{text-align:right}
     <div id="readings"></div>
     <p class="lead">When the arm disappeared, the lungs seemed to float in front of the player. Now the light dims as it passes through thicker glass. The reflection follows the arm.</p>
     <p class="note" id="compareGuide">Drag the divider or use the arrow keys. Both images use the same lens and take. In VĀYU, hover over the chest to see through the arm. Double-click to explore the lungs.</p>
+    <button type="button" class="primary" id="motion" hidden>Watch both · 7.4 s</button>
     <div class="file"><a href="stills/11-Earlier.jpg" download>Earlier</a><a href="stills/12-Depth.jpg" download>Revised</a></div>
   </div>
 </section>
@@ -317,6 +323,13 @@ footer .note:last-child{text-align:right}
   <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>. We fitted and simplified the surfaces and added synthetic airways.</p>
 </footer>
 <div id="notice" hidden role="status"></div>
+<dialog id="duo" aria-labelledby="together">
+  <div id="compareScreen"></div>
+  <div class="bar">
+    <span class="meta" id="together">Through glass · One breath</span>
+    <div class="file" id="depthTools"><button aria-label="Close comparison" id="stopDepth">×</button></div>
+  </div>
+</dialog>
 <dialog id="lightbox" aria-labelledby="detail">
   <img id="large" alt="">
   <div class="bar">
@@ -506,6 +519,34 @@ function draft(i){
 on('one',()=>draft(-1));on('series',()=>draft(0))
 on('prev',()=>draft(pick-1));on('next',()=>draft(pick+1))
 on('copy',e=>copy(el('post').textContent,e.currentTarget))
+if(kit.depth){
+ const duel=el('duo')
+ el('motion').hidden=false
+ el('depthTools').prepend(saved('Vayu-Glass.mp4','Film'),saved('Vayu-Glass.en.srt','Captions'))
+ let film
+ on('motion',()=>{
+    listen.pause()
+    video.pause()
+    film=node('video')
+    film.src='Vayu-Glass.mp4'
+    film.playsInline=true
+    film.controls=true
+    film.setAttribute('aria-label','The arm in two versions of the same breath, earlier on the left and revised on the right')
+    const tr=node('track')
+    tr.kind='captions';tr.label='English';tr.srclang='en'
+    tr.src='data:text/vtt;charset=utf-8,'+encodeURIComponent(kit.depth)
+    film.append(tr)
+    el('compareScreen').append(film)
+    duel.showModal()
+    film.play().catch(()=>{})
+ })
+ on('stopDepth',()=>duel.close())
+ duel.addEventListener('click',e=>{if(e.target===duel)duel.close()})
+ duel.addEventListener('close',()=>{
+    film.pause()
+    film.remove()
+ })
+}
 const divider=el('divider')
 function slide(){
  el('glass').style.setProperty('--pos',divider.value+'%')

@@ -8,14 +8,15 @@ import assert from 'node:assert/strict'
 
 const film='build/film',editions={
    uhd:{out:'Vayu-4K',width:3840,height:2160,rate:'320k'},
+   depth:{out:'Vayu-Glass',width:1920,height:1080,rate:'256k'},
    x:{out:'Vayu-X',width:1920,height:1080,rate:'256k'},
    portrait:{out:'Vayu-Portrait',width:1080,height:1920,rate:'256k'}
 }
 const kind=process.argv[2]||'x'
 const spec=editions[kind]
-if(!spec)throw Error('Choose uhd, x or portrait')
-const wide=kind!=='portrait',uhd=kind==='uhd'
-const dir=join(film,wide?'master':'portrait')
+if(!spec)throw Error('Choose uhd, x, depth or portrait')
+const depth=kind==='depth',wide=!depth&&kind!=='portrait',uhd=kind==='uhd'
+const dir=join(film,wide?'master':kind)
 const proof=process.argv.includes('--proof')
 const destination=proof?'build/film/trials':'build/Launch'
 mkdirSync(destination,{recursive:true})
@@ -28,9 +29,9 @@ assert.equal(take.width*spec.height,take.height*spec.width)
 assert.ok(take.width>=spec.width&&take.height>=spec.height)
 for(let i=first;i<first+n;i++)assert.ok(statSync(join(dir,nameOf(i)+'.png')).size>5000)
 const duration=(n/fps).toFixed(6),threads=String(process.env.VIDEO_THREADS||6)
-const pcm=join(film,wide?'Three-feet-away.wav':'Portrait.wav')
+const pcm=join(film,wide?'Three-feet-away.wav':depth?'Depth.wav':'Portrait.wav')
 const tmp=output+'.temp.mp4'
-const title=wide?'VĀYU · Three feet away':'VĀYU · The eight paths'
+const title=wide?'VĀYU · Three feet away':depth?'VĀYU · Through glass':'VĀYU · The eight paths'
 const byteLimit=512000000
 const scale='scale='+spec.width+':'+spec.height+':out_color_matrix=bt709:out_range=tv:flags=lanczos+accurate_rnd,format=yuv420p,setparams=range=limited:color_primaries=bt709:color_trc=bt709:colorspace=bt709'
 const codec=uhd?['-crf','15','-level:v','5.1','-maxrate','85M','-bufsize','125M','-refs','4']:

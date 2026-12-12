@@ -91,6 +91,18 @@ try{
    await get('#divider').scrollIntoViewIfNeeded()
    await page.evaluate(()=>Promise.all([...document.querySelectorAll('#glass img')].map(i=>i.decode())))
    await snap('glass','#depth')
+   if(!work){
+      await click('#motion')
+      await page.waitForFunction(()=>document.querySelector('#duo video')?.currentTime>.075)
+      const depth=await get('#duo video').evaluate(e=>{e.pause();e.textTracks[0].mode='hidden';return e.duration})
+      assert.ok(Math.abs(depth-7.4)<.01)
+      await page.waitForFunction(()=>document.querySelector('#duo video').textTracks[0].cues?.length===3)
+      await fit('Two panes')
+      await snap('duo')
+      await click('#stopDepth')
+      await get('#duo video').waitFor({state:'detached'})
+      console.log('Matched views play. Captions',3)
+   }
    await get('#divider').focus()
    await page.keyboard.press('End')
    assert.equal(await get('#glass').evaluate(e=>e.style.getPropertyValue('--pos')),'100%')

@@ -54,8 +54,8 @@ export const chapters=[
   [69.86,'Replay','The player performs the last phrases of Three feet away. The transport advances through the take.'],
   [75.24,'Return','The camera draws back. The musician lowers the horn. The closing card gives playtime.sh/vayu, the creator and the lung credits.']
 ]
-export function captions(tall=false,vtt=false){
-   const first=tall?start/fps:0,last=tall?end/fps:88
+export function captions(tall=false,vtt=false,depth=false){
+   const first=depth?464/fps:tall?start/fps:0,last=depth?686/fps:tall?end/fps:88
    const selected=cues.filter(([a])=>a>=first&&a<last-.1)
    function stamp(n){
       const t=Math.round((n-first)*1000)

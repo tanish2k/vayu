@@ -28,6 +28,7 @@ The pitch detector smooths its estimated period at each observation. This can sh
 ```sh
 node vayu/tools/film/render.mjs --out preview --width 960 --shutter --fast --each .14,.5,.86
 node vayu/tools/film/portrait.mjs --out vertical-proof --proof --width 432 --each .2,.4,.85
+node vayu/tools/film/depth.mjs --proof
 ```
 
 Choose `--frames 500,803,1207` for individual frames. Number the first frame zero. Use `--start` and the exclusive `--end` for a range. The portrait camera uses indices relative to its own first frame. Use `--clean` on the wide cut to omit titles. Use `--bare` to hide the instrument display as well.
@@ -40,6 +41,7 @@ node vayu/tools/film/check.mjs master 3840
 node vayu/tools/film/portrait.mjs --out portrait --width 1620 --resume
 node vayu/tools/film/check-portrait.mjs
 node vayu/tools/film/glass.mjs
+node vayu/tools/film/depth.mjs
 ```
 
 The wide film has 2,640 frames in 22 shots. The shutter uses up to nine full 3D renders per frame. The separate portrait film has 717 frames in seven shots. The camera reframes seconds 30.4 to 54.3 for a phone. The portrait cut has its own short boundary fades. Run each render separately to limit video memory pressure.
@@ -49,6 +51,8 @@ The wide film has 2,640 frames in 22 shots. The shutter uses up to nine full 3D 
 `check.mjs` checks the clock, image dimensions, playing positions, valve combinations and lip openings. FFmpeg decodes the complete image sequence. The checker reports luminance changes inside each shot. Review flagged frames and the nearby images. A cut can change the camera instantaneously.
 
 `glass.mjs` renders the same breath with two committed versions, `dc43f8b` and `4731343`. This comparison needs a clone with both objects. The test checks the player readings before it writes its report. The versions differ in arm geometry, a glass pass and how the light changes across the lungs.
+
+The motion comparison uses both versions too. It covers frames 464 to 685. Run `depth.mjs` after the film renders. The tool compares the measurements at the centre of every exposure. It uses a common stereo track with two short fades. It checks the remaining samples against the original film. The controls in both views come from the same source.
 
 ## Check Replay from outside the app
 
@@ -66,7 +70,7 @@ The control interpolation uses JavaScript trigonometric and exponential function
 ## Encode and deliver
 
 ```sh
-for edition in uhd x portrait
+for edition in uhd x portrait depth
 do
     node vayu/tools/film/finish.mjs "$edition" || exit 1
     node vayu/tools/film/inspect.mjs "$edition" || exit 1
@@ -77,8 +81,8 @@ node vayu/tools/film/pack.mjs --social
 node vayu/tools/film/page.mjs build/Social
 ```
 
-The encoder reads each image sequence directly. All three versions use progressive H.264, Rec. 709, stereo AAC-LC and a front-loaded MP4 header. The quality check decodes both audio channels and the video stream. It measures correlation, level and peak. Twice per second it compares a decoded frame to the original at the same size.
+The encoder reads each image sequence directly. All four versions use progressive H.264, Rec. 709, stereo AAC-LC and a front-loaded MP4 header. The quality check decodes both audio channels and the video stream. It measures correlation, level and peak. Twice per second it compares a decoded frame to the original at the same size.
 
-Use `build/Launch/index.html` to review the film and copy drafts. `build/Vayu-for-X.zip` contains the smaller transfer folder, including the two videos for social use. The 4K film stays separate. No tool posts to X. The release folder includes SRT captions, JPEGs, alt text, attribution, the score and an audio master.
+Use `build/Launch/index.html` to review the film and copy drafts. `build/Vayu-for-X.zip` contains the smaller transfer folder, including the three videos for social use. The 4K film stays separate. No tool posts to X. Choose **Through glass** to compare the two stills. Choose **Watch both** to compare the moving views. The release folder includes SRT captions, JPEGs, alt text, attribution, the score and an audio master.
 
 Set `WEBKIT=1` to repeat the page test in WebKit. In either folder, use `shasum -a 256 -c Checksums.sha256` to check every file. The browser test intercepts copy actions in its own context. It makes no network requests.
