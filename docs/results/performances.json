@@ -42,11 +42,21 @@
   {
     "name": "05   Night window.wav",
     "seconds": 25.94,
-    "rmsDB": -25.504395757834107,
-    "peakDB": -7.8883165012616105,
-    "unlimitedPeak": 0.40265458822250366,
-    "minLitres": 1.771026849746704,
-    "maxMeanFlow": 0.1804615706205368,
-    "sha256": "4b8f4553e151c433c247a6e49a67ba851fbfcad2b7290bcc3e8d7530a8d839e7"
+    "rmsDB": -25.503040089657247,
+    "peakDB": -7.888317785099735,
+    "unlimitedPeak": 0.4026544988155365,
+    "minLitres": 1.7707856893539429,
+    "maxMeanFlow": 0.1804235875606537,
+    "sha256": "42326e0d53b9f89b19fec3346009b7bdb37c1e9614c32d167a90855356f2c12e"
+  },
+  {
+    "name": "06   Understory.wav",
+    "seconds": 23.19,
+    "rmsDB": -23.02472427314438,
+    "peakDB": -7.554114022609132,
+    "unlimitedPeak": 0.39750969409942627,
+    "minLitres": 2.6160712242126465,
+    "maxMeanFlow": 0.23863206803798676,
+    "sha256": "8311e8b19d97927f8f128860d1ef2254435e8849440f9f103ee73ba449db380b"
   }
 ]

@@ -19,7 +19,7 @@ const paths:Record<string,string>={
 }
 export function icon(name:string,size=18){return '<svg aria-hidden="true" stroke-width="1.8" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" fill="none" width="'+size+'" height="'+size+'" viewBox="0 0 24 24">'+paths[name]+'</svg>'}
 export function mark(id:string){
- const graphic=id==='bb'?'<path d="M3 14h24q4 0 4 4a4 4 0 0 1-4 4H11a4 4 0 0 1 0-8M11 14h21l6-4v12l-6-5h-8M13 10v15M17 10v15M21 10v15M12 10h2m2 0h2m2 0h2"/>':
+ const graphic=id==='willow'?'<path d="M2 18l6-3h29v6H8l-6-2ZM10 15v6m23-6v6M14 15v-3m5 3v-3m5 3v-3m5 3v-3M12.6 12h2.8m2.2 0h2.8m2.2 0h2.8m2.2 0h2.8M16 18h1m4 0h1m4 0h1"/>':id==='bb'?'<path d="M3 14h24q4 0 4 4a4 4 0 0 1-4 4H11a4 4 0 0 1 0-8M11 14h21l6-4v12l-6-5h-8M13 10v15M17 10v15M21 10v15M12 10h2m2 0h2m2 0h2"/>':
  '<path d="M2 13h4l4 2h28v5H10l-4 2H2zM6 13v9m6-7v5m23-5v5M20 10h10M24 25h6"/>'
  return '<svg viewBox="0 0 40 35" width="39" height="35" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round" stroke-linecap="round">'+graphic+'</svg>'
 }

@@ -1,11 +1,12 @@
 import * as T from 'three'
-import {clamp,positions,shapeKeys,idx} from './instruments'
+import {willowBody,reedDetail} from './reed'
+import {clamp,positions,shapeKeys,portKeys,idx} from './instruments'
 import type {Pose} from './sound'
 
 const pi=Math.PI, V=T.Vector3, C=T.Color
-type P=[number,number,number]
+export type P=[number,number,number]
 const point=(a:P)=>new V(...a)
-const metal=(color:number,roughness=.217,metalness=.976)=>new T.MeshStandardMaterial({
+export const metal=(color:number,roughness=.217,metalness=.976)=>new T.MeshStandardMaterial({
  color,roughness,metalness,side:T.DoubleSide
 })
 function lightTent(){
@@ -27,31 +28,31 @@ function lightTent(){
   tex.mapping=T.EquirectangularReflectionMapping;tex.needsUpdate=true
   return tex
 }
-function mesh<G extends T.BufferGeometry>(root:T.Object3D,g:G,m:T.Material){
+export function mesh<G extends T.BufferGeometry>(root:T.Object3D,g:G,m:T.Material){
   const item=new T.Mesh(g,m);root.add(item);return item
 }
 // A turned part whose axis is +X. The radial outline is in display coordinates.
-function turned(root:T.Object3D,coords:number[][],mat:T.Material,y=0,z=0,cut=0){
+export function turned(root:T.Object3D,coords:number[][],mat:T.Material,y=0,z=0,cut=0){
   const geom=new T.LatheGeometry(coords.map(([x,r])=>new T.Vector2(r,x)),72,cut/2,pi*2-cut)
   geom.rotateZ(-pi/2);const item=mesh(root,geom,mat);item.position.set(0,y,z);return item
 }
-function ring(root:T.Object3D,where:P,rad:number,t:number,mat:T.Material,vertical=false){
+export function ring(root:T.Object3D,where:P,rad:number,t:number,mat:T.Material,vertical=false){
   const m=mesh(root,new T.TorusGeometry(rad,t,10,64),mat)
   if(vertical)m.rotation.x=pi/2;else m.rotation.y=pi/2
   m.position.set(...where);return m
 }
-function post(root:T.Object3D,p:P,q:P,r:number,mat:T.Material){
+export function post(root:T.Object3D,p:P,q:P,r:number,mat:T.Material){
   const a=point(p),b=point(q)
   const m=mesh(root,new T.CylinderGeometry(r,r,a.distanceTo(b),32),mat)
   m.position.copy(a).lerp(b,.5);m.quaternion.setFromUnitVectors(new V(0,1,0),b.sub(a).normalize())
   return m
 }
-function pipe(root:T.Object3D,points:P[],radius:number,mat:T.Material){
+export function pipe(root:T.Object3D,points:P[],radius:number,mat:T.Material){
   const curve=new T.CatmullRomCurve3(points.map(point))
   return mesh(root,new T.TubeGeometry(curve,Math.max(42,points.length*9),radius,22,false),mat)
 }
 type GeometryCallback=(u:number,t:number)=>P
-function skin(root:T.Object3D,material:T.Material,u:number,v:number,fn:GeometryCallback){
+export function skin(root:T.Object3D,material:T.Material,u:number,v:number,fn:GeometryCallback){
   const geometry=new T.BufferGeometry(),pos=new Float32Array((u+1)*(v+1)*3),idx=[]
   geometry.setAttribute('position',new T.BufferAttribute(pos,3))
   for(let j=0;j<v;j++)for(let i=0;i<u;i++){
@@ -73,7 +74,7 @@ function skin(root:T.Object3D,material:T.Material,u:number,v:number,fn:GeometryC
 }
 // Rounded section of tissue. Cubic interpolation around the sagittal
 // contour and a bevel into a closed front and back surface.
-function cushion(root:T.Object3D,m:T.Material,center:[number,number],outline:number[][],z=.18,breadth=.86){
+export function cushion(root:T.Object3D,m:T.Material,center:[number,number],outline:number[][],z=.18,breadth=.86){
   const n=outline.length
   const sh=skin(root,m,n*5,12,(u,v)=>{
     const i=Math.floor(u*n),t=u*n-i
@@ -110,6 +111,7 @@ export class Sculpture{
   orange=metal(0xfb5d21,.52,.23)
   highlight=metal(0xffcf74,.23)
   buttons:T.Group[]=[]
+  dynamics:((m?:Float32Array)=>void)[]=[]
   lipUpdates:(()=>void)[]=[]
   lipData=[0,0,0,0]
   oral=[.5,0]
@@ -169,6 +171,13 @@ export class Sculpture{
   home(){this.zoom=1;this.tilt=this.yaw=0;this.render()}
   magnify(v:number){this.zoom=clamp(this.zoom*v,.55,4);this.render()}
   set(body:Pose,mode:View,reset=false,copper=false){
+    // Fingering updates should only animate moving parts. Keep ownership of
+    // the same Pose object so an idle instrument can preview manual changes.
+    if(!reset&&body.holes&&this.body.holes&&this.mode===mode&&
+       ['length','radius','facing','cup','source',...portKeys].every(k=>body[k]===this.body[k])){
+        Object.assign(this.body,body)
+        return
+    }
     this.body={...body}
     this.mode=mode
     if(reset)this.zoom=1,this.tilt=0,this.yaw=0
@@ -177,8 +186,10 @@ export class Sculpture{
     this.steel=metal(0xe6eaef,.166);this.dark=metal(0x353437,.4,.5)
     this.highlight=metal(copper?0xffaf87:0xffca80,.18)
     this.cavity=metal(0x342105,.63,.79);this.orange=metal(0xfa5517,.4,.2)
-    this.buttons=[];this.lipUpdates=[];this.wave=[];this.cloud=undefined;this.strip=undefined
-    if(mode==='lips') this.mouth()
+    this.buttons=[];this.lipUpdates=[];this.dynamics=[];this.wave=[];this.cloud=undefined;this.strip=undefined
+    if(mode==='lips'&&body.source===1)reedDetail(this)
+    else if(mode==='lips')this.mouth()
+    else if(body.holes>.5)willowBody(this,mode!=='body')
     else if(body.horn>.5&&mode==='body')this.trumpet()
     else this.column(mode!=='body')
     this.render()
@@ -375,6 +386,7 @@ export class Sculpture{
     this.field()
   }
   update(values?:Float32Array){
+    for(const update of this.dynamics)update(values)
     if(this.buttons.length)for(let i=0;i<3;i++){
       this.buttons[i].position.y=-.174*(values?values[19+i]:this.body['valve'+(i+1)]||0)
     }

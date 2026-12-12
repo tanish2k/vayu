@@ -2,7 +2,7 @@ import {AudioBus,download,type Packet} from './audio'
 import {icon,mark} from './icons'
 import {Sculpture,type View} from './scene'
 import panel from './generated/controls.json'
-import {patches,pieces,idx,defaults,feel,clamp,shapeKeys,positions,keyName,maps,fromMap,bound,type Patch} from './instruments'
+import {patches,pieces,idx,defaults,feel,clamp,shapeKeys,positions,keyName,maps,fromMap,bound,reedPose,holes,portKeys,portBounds,fitBoard,boardLength,maxHole,type Patch} from './instruments'
 import type {Pose,Piece,Event as AudioEvent} from './sound'
 
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id)! as T
@@ -24,14 +24,14 @@ let latch=false,held=false,inspired=false,playing=false,frozen=false
 let take=pieces[0],started=false
 let padX=0,padY=0,bend=0,midiAir=1,midiVib=0
 let seed=4677
-let lastMeter=0,lastRedraw=0,lastPeak=0,dirty=true
+let animateUntil=0,lastMeter=0,lastRedraw=0,lastPeak=0,dirty=true
 let overrides:Pose={},offsets:Pose={},baseline:Pose={}
-let handMode=false,followValves=true
+let handMode=false,followValves=true,chosenPort=0
 const openPitches=[58,65,70,74,77,82]
 const register=el<HTMLSelectElement>('register')
 register.innerHTML=openPitches.map(n=>'<option value="'+n+'">'+keyName(n)+'</option>').join('')
 const scaling=['pressure','hz','weight','width','quality','pivot','contact','stretch']
-const perKey=[...scaling,'tongue','gap','lean','thick','depth','asym','arch','mouth']
+const perKey=[...scaling,'tongue','gap','lean','thick','depth','asym','arch','mouth','jaw','freeSpan']
 const valveDepth=new Map<number,number>()
 const velocities=new Map<number,number|undefined>()
 const heldNotes:number[]=[]
@@ -72,7 +72,9 @@ function finger(a:Pose){
 const applied=()=>{
  const a={...v}
  finger(a)
- a.hz=bound('hz',a.hz*(1+padX*.175+bend*.09))
+ if(a.source===1){
+   a.freeSpan=bound('freeSpan',a.freeSpan*(1.-.087*bend))
+ }else a.hz=bound('hz',a.hz*(1+padX*.175+bend*.09))
  a.pressure=held&&!inspired?bound('pressure',a.pressure*(1+padY*.78)*midiAir):0
  a.inhale=inspired?.98:0
  a.vibrato=clamp(a.vibrato+midiVib)
@@ -80,6 +82,7 @@ const applied=()=>{
 }
 function sync(initial=false,touch?:number){
  if(playing)return
+ animateUntil=performance.now()+450
  send({type:'pose',values:applied(),initial,touch})
 }
 function clearHands(){
@@ -162,10 +165,12 @@ function selectPatch(p:Patch,values?:Pose){
  v={...defaults,...patch.body,...values}
  overrides=values?{...values}:{}
  handMode=false;followValves=true;offsets={};baseline={...defaults,...patch.body}
- note=58;style=1;octave=0
+ note=58;style=1;octave=0;chosenPort=0
+ if(v.holes)fitBoard(v)
+ configureControls()
  clearHands()
  take=pieces.find(d=>d.id===p.phrase)??pieces[0]
- if(mode==='profile'&&!p.body.horn)view('body')
+ if(mode==='profile'&&!p.body.horn&&!p.body.holes)view('body')
  send({type:'reset',values:applied(),seed:++seed})
  text('instrumentNo','Instrument '+String(patches.indexOf(patch)+1).padStart(2,'0'))
  el('engrave').innerHTML=mark(p.id)
@@ -192,6 +197,9 @@ click('help',()=>open('Playing Sotto',`
 <h3>Play by hand</h3>
 <p>Hold <strong>Space</strong> to blow. Hold <strong>Shift</strong> to inhale. Use <strong>Latch</strong> to keep blowing while you adjust a control. Press <strong>Esc</strong> to stop.</p>
 <p>Drag any knob vertically. Double-click to restore its default. On a pipe, move across the pad to change lip tension. Move up to add air. Some settings give only breath.</p>
+<h3>Willow</h3>
+<p>Play D3 to B♭5 at concert pitch. Choose <strong>Pads</strong> for direct fingering. Tap to lift a pad, drag to uncover part of a hole and hold Space to blow. The first pad is the small register vent. Use Build → Instrument to move a hole, change its size or vary the height of its chimney. In the Holes view, drag a point sideways to move it along the bore or up to widen it.</p>
+<p>Jaw pressure closes the reed. A longer free span softens it. The Reed view slows the motion of a measured cycle. Contact shows the reed settling against the curved mouthpiece. Some breath and finger combinations squeak or remain silent.</p>
 <h3>Play a B♭ trumpet</h3>
 <p>Choose B♭ trumpet. Play the keys with <strong>A W S E D F T G Y H U J K</strong>. Use Z and X to shift the keyboard. The keys show concert pitch. Use <strong>1, 2, 3</strong> to press valves. Drag a held note vertically to shape its pressure. Press another key for a slur.</p>
 <p>Each note selects a tested lip posture and valve combination. Adjustments to breath, mouth and lips follow you from one note to the next. Double-click a knob to remove the adjustment. Choose Valves to play the brass directly with the pad. Select the open pitch beside Follow. Press a piston or drag it up for a half valve. With Follow, the player adjusts the lips and breath as the fingers move. Turn it off to hold the same posture. The pitch may change or the lips may stop vibrating.</p>
@@ -232,16 +240,17 @@ file.onchange=async()=>{
     pose[k]=bound(k,f)
   }
   pose.horn=patch.body.horn??0
+  pose.source=patch.body.source??0;pose.holes=patch.body.holes??0;pose.flexion=1
   if(pose.horn)pose.length=Math.max(920,pose.length)
   selectPatch(patch,pose)
   if(Array.isArray(a.overrides))overrides=Object.fromEntries(a.overrides.filter((k:unknown)=>typeof k==='string'&&Object.hasOwn(pose,k)).map((k:string)=>[k,pose[k]]))
   if(Number.isInteger(a.style))style=clamp(a.style,0,2)
-  if(Number.isInteger(a.note))note=clamp(a.note,52,82)
+  if(Number.isInteger(a.note))note=clamp(a.note,...(patch.keyboard??[52,82] as [number,number]))
   for(const k of Object.keys(defaults)){
     if(Number.isFinite(a.baseline?.[k]))baseline[k]=bound(k,a.baseline[k])
     if(perKey.includes(k)&&Number.isFinite(a.offsets?.[k]))offsets[k]=clamp(a.offsets[k],-200,200)
   }
-  handMode=!!(patch.body.horn&&a.handMode)
+  handMode=!!(patch.keyboard&&a.handMode)
   followValves=a.followValves!==false
   renderPlay();notice('Setup loaded')
  }catch{notice('Choose a Sotto setup file.')}
@@ -258,23 +267,43 @@ const labels:Record<string,string>={
  throat:'Throat radius',neck:'Throat length',loss:'Wall losses',distance:'Distance',gain:'Mic gain',warp:'Wave steepening',arch:'Lip curvature',
  stretch:'Vertical stiffness',pivot:'Swept volume',contact:'Contact stiffness',loop1:'Loop 1',loop2:'Loop 2',loop3:'Loop 3',valve1:'Valve 1',valve2:'Valve 2',valve3:'Valve 3'
 }
-const front=['pressure','hz','gap','tongue','air','motion','vibrato','room']
-const shapeSet=new Set([...shapeKeys,'length','cup','throat','neck','horn','station','loop1','loop2','loop3'])
-const percent=['actionTime','hardware','station','letGo','voiceOn','balance','sway','tonguing','slurring','shaping','support','taper','tongue','seal','motion','air','vibrato','room','valve1','valve2','valve3']
-const mm=['gap','lean','thick','depth','width','arch','length','radius','throat','neck','loop1','loop2','loop3',...shapeKeys]
-const units=(k:string)=>k==='glottis'?'mm²':k==='aim'||k==='azimuth'?'°':k==='decay'?'s':k==='space'?'m':k==='attack'||k==='release'||k==='leadIn'?'ms':k==='pressure'?'kPa':k==='hz'||k==='pulse'?'Hz':k==='mouth'||k==='cup'?'cm³':k==='capacity'?'L':k==='distance'?'m':percent.includes(k)?'%':mm.includes(k)?'mm':''
-const factor=(k:string)=>k==='pressure'?.001:percent.includes(k)?100:1
+let front:string[]=[]
+function configureControls(){
+ const reed=v.source===1
+ front=['pressure',reed?'jaw':'hz','gap','tongue','air','motion','vibrato','room']
+ Object.assign(labels,{jaw:'Jaw pressure',freeSpan:'Free span',tip:'Tongue tip',caneK:'Stiffness',caneHz:'First mode',caneArea:'Moving area',facing:'Facing height',
+    adhesion:'Adhesion',vena:'Jet contraction',shedding:'Edge losses',width:reed?'Reed width':'Lip width',
+    thick:reed?'Tip channel':'Lip thickness',quality:reed?'Reed Q':'Lip Q',cup:reed?'Chamber':'Cup volume'})
+ for(const i of holes){
+    labels['at'+i]='Position';labels['vent'+i]='Hole radius';labels['wall'+i]='Chimney';labels['lift'+i]='Open area'
+ }
+ $('#views [data-view=lips]')[0].textContent=reed?'Reed':'Lips'
+ $('#views [data-view=profile]')[0].textContent=v.holes?'Holes':'Profile'
+ text('byHand',v.holes?'Pads':'Valves')
+ el('graph').setAttribute('aria-label',v.holes?'Hole positions and radii. Drag a point right to move it down the tube or up to widen it.':'Bore radius at each section. Drag a point up to widen the bore.')
+ makeDials()
+}
+const shapeSet=new Set([...portKeys,'facing',...shapeKeys,'length','cup','throat','neck','horn','station','loop1','loop2','loop3'])
+const percent=[...holes.map(i=>'lift'+i),'tip','jaw','adhesion','vena','actionTime','hardware','station','letGo','voiceOn','balance','sway','tonguing','slurring','shaping','support','taper','tongue','seal','motion','air','vibrato','room','valve1','valve2','valve3']
+const mm=[...portKeys,'freeSpan','facing','gap','lean','thick','depth','width','arch','length','radius','throat','neck','loop1','loop2','loop3',...shapeKeys]
+const units=(k:string)=>k==='caneHz'?'Hz':k==='caneK'?'kPa/mm':k==='caneArea'||k==='glottis'?'mm²':k==='aim'||k==='azimuth'?'°':k==='decay'?'s':k==='space'?'m':k==='attack'||k==='release'||k==='leadIn'?'ms':k==='pressure'?'kPa':k==='hz'||k==='pulse'?'Hz':k==='mouth'||k==='cup'?'cm³':k==='capacity'?'L':k==='distance'?'m':percent.includes(k)?'%':mm.includes(k)?'mm':''
+const factor=(k:string)=>/^at\d+$/.test(k)?v.length*.01:k==='pressure'?.001:percent.includes(k)?100:1
 const decimals=(k:string)=>['aim','azimuth'].includes(k)||percent.includes(k)||['length','mouth','leadIn','attack','release','loop1','loop2','loop3'].includes(k)?0:k==='gap'?3:k==='hz'?1:2
 const fmt=(k:string,x:number)=> (x*factor(k)).toFixed(decimals(k))+(units(k)?(units(k)==='%'?'':' ')+units(k):'')
 function limits(k:string){
  let {min:lo,max:hi}=panel[idx[k]]
  if(k==='length'&&v.horn)lo=920
+ if(v.holes){
+    if(k==='length')lo=boardLength(v)
+    if(/^at\d+$/.test(k))return portBounds(v,+k.slice(2))
+    if(/^vent\d+$/.test(k))hi=maxHole(v,+k.slice(4))
+ }
  return [lo,hi]
 }
 function range(k:string,x:number,editor=false){
  const [lo,hi]=limits(k)
  if(!editor&&k==='hz')return clamp(Math.log(x/lo)/Math.log(hi/lo))
- return clamp((x-lo)/(hi-lo))
+ return hi-lo>1e-6?clamp((x-lo)/(hi-lo)):0
 }
 function unrange(k:string,x:number,editor=false){
  const [lo,hi]=limits(k)
@@ -289,7 +318,14 @@ function control(k:string,x:number){
  const [lo,hi]=limits(k)
  v[k]=clamp(x,lo,hi)
  overrides[k]=v[k]
- if(patch.id==='bb'&&perKey.includes(k)){
+ if(v.holes&&(k==='length'||k==='radius')){
+    fitBoard(v)
+    for(const key of [...portKeys,'length','radius'])editorValue(key)
+ }
+ if(/^at\d+$/.test(k))editorValue('vent'+k.slice(2))
+ if(/^vent\d+$/.test(k)){editorValue('at'+k.slice(4));editorValue('length')}
+ if(k.startsWith('lift')){illuminate();if(!started||mode==='profile')sceneDirty()}
+ if(patch.keyboard&&perKey.includes(k)){
     offsets[k]=scaling.includes(k)&&baseline[k]?v[k]/baseline[k]:v[k]-baseline[k]
  }
  if(shapeSet.has(k)||k==='tongue'&&mode==='lips')sceneDirty()
@@ -329,7 +365,7 @@ function refreshKnob(k:string,a=v[k]){
 }
 function refresh(){for(const k of front)refreshKnob(k);for(const k in v)editorValue(k);footer()}
 function footer(){
- text('readout',Math.round(v.length)+' mm   ·   Ø '+(v.radius*2).toFixed(2)+' mm   ·   '+v.cup.toFixed(2)+' cm³ cup')
+ text('readout',Math.round(v.length)+' mm   ·   Ø '+(v.radius*2).toFixed(2)+' mm   ·   '+v.cup.toFixed(2)+(v.holes?' cm³ chamber':' cm³ cup'))
 }
 function editorValue(k:string){
  const slider=el<HTMLInputElement>('r-'+k)
@@ -346,15 +382,30 @@ function buildEditor(){
    group('Breathing',['pressure','capacity','recoil','balance','glottis'])+
    '<p>Lower compensation to feel the pressure fall as the lungs empty. Hold Shift to take a breath.</p>'+
    group('Mouth',['mouth','tongue','seal','air'])+
-   group('Embouchure',['hz','gap','width','thick','lean','depth','weight','quality','asym','arch','stretch','contact','pivot'])+
-   group('Live phrasing',['leadIn','attack','release','voiceOn','tonguing','shaping','slurring','support','letGo','taper'])+group('Expression',['motion','vibrato','pulse'])
+   (v.source===1?group('Lower lip and tongue',['jaw','gap','freeSpan','tip','adhesion'])+
+    '<p>Jaw pressure closes the reed. Free span sets how much of the reed can bend. Move Tongue tip toward the reed to touch it, then draw it back to feel adhesion.</p>'+
+    group('Live phrasing',['leadIn','attack','release','tonguing','shaping','slurring','support','taper']):
+    group('Embouchure',['hz','gap','width','thick','lean','depth','weight','quality','asym','arch','stretch','contact','pivot'])+
+    group('Live phrasing',['leadIn','attack','release','voiceOn','tonguing','shaping','slurring','support','letGo','taper']))+group('Expression',['motion','vibrato','pulse'])
+ const ports=v.holes?'<section class="holes"><div class="portSelect"><label for="holeNumber">Tone hole</label><select id="holeNumber">'+
+   holes.map(i=>'<option value="'+i+'" '+(i===chosenPort?'selected':'')+'>'+(i===0?'Register vent':'Hole '+i)+'</option>').join('')+'</select></div>'+
+   group('Dimensions',['at','vent','wall','lift'].map(k=>k+chosenPort))+
+   '<p>Distances start at the end of the mouthpiece. The holes scale with the body length. To keep a custom fingering, choose Pads before you play.</p></section>'+group('Keywork',['actionTime','hardware','shedding']):''
+ const sourcePanel=v.source===1?group('Reed',['caneK','caneHz','quality','caneArea','width','thick','facing','contact','vena'])+
+    '<p>First mode and stiffness refer to a 25 mm free span. Facing height is the opening before the lower lip loads the reed.</p>':''
  area.innerHTML=tab==='player'?tract:tab==='body'?
- group('Tube',['length','radius','loss','warp'])+group('Mouthpiece',['cup','throat','neck'])+
+ group('Tube',['length','radius','loss','warp'])+ports+group('Mouthpiece',['cup','throat','neck'])+sourcePanel+
  (v.horn?group('Valves',['valve1','valve2','valve3','loop1','loop2','loop3','station','portSpan','actionTime','hardware'])+
- '<p>Location moves the three valves along the straight section. Stroke is measured in bore diameters. Travel time controls piston speed. Mechanism sets the level of the moving parts.</p>'+group('Bore profile',shapeKeys.filter(k=>k!=='radius')):'<p>Choose a flared instrument to edit the full bore and valve loops.</p>'):
+ '<p>Location moves the three valves along the straight section. Stroke is measured in bore diameters. Travel time controls piston speed. Mechanism sets the level of the moving parts.</p>'+group('Bore profile',shapeKeys.filter(k=>k!=='radius')):v.holes?'':'<p>Choose a flared instrument to edit the full bore and valve loops.</p>'):
  '<canvas id="listener" aria-label="Overhead listening position. Drag the orange dot to move the sound source."></canvas><p>Drag the orange dot to place the instrument. The two white marks are your ears. Aim turns the bell away from you.</p>'+
  group('Placement',['distance','azimuth','aim','sway'])+group('Acoustics',['space','decay','room','gain'])+
  '<p>Distance is measured from the opening. Width sets the room size. Decay is the low-frequency reverberation time. Gain affects the microphone alone.</p>'
+ const which=el<HTMLSelectElement>('holeNumber')
+ if(which)which.onchange=()=>{
+    const offset=area.scrollTop
+    chosenPort=+which.value;buildEditor();area.scrollTop=offset
+    if(mode==='profile')sceneDirty()
+ }
  if(tab==='space'&&!el('editor').hidden)startListener()
  if(tab==='player'&&!el('editor').hidden)drawChest(bus.info?.meters)
  for(const n of $('.pages button'))n.classList.toggle('on',n.dataset.tab===tab)
@@ -385,7 +436,9 @@ function chooseHands(use:boolean){
  if(handMode===use)return
  if(playing)stopTake()
  clearHands();handMode=use
- if(use){
+ if(v.holes){
+   if(!use)playRecipe(note)
+ }else if(use){
    note=openPitches.reduce((a,b)=>Math.abs(note-a)<=Math.abs(note-b)?a:b)
    playRecipe(note)
    for(const i of [1,2,3])v['valve'+i]=overrides['valve'+i]??0
@@ -404,6 +457,17 @@ register.onchange=()=>{
 }
 function illuminate(m?:Float32Array){
  if(!handMode)return
+ if(v.holes){
+   for(const i of holes){
+     const node=el('hole-'+i)
+     if(!node)continue
+     const h=m?m[184+panel.length+i]:v['lift'+i]
+     node.style.setProperty('--open',String(h))
+     node.setAttribute('aria-valuenow',String(Math.round(h*100)))
+     node.title=(i?'Hole '+i:'Register vent')+' · '+Math.round(h*100)+'% open'
+   }
+   return
+ }
  for(const i of [1,2,3]){
    const op=el('piston-'+i)
    if(!op)continue
@@ -414,20 +478,22 @@ function illuminate(m?:Float32Array){
  }
 }
 function renderPlay(){
- const trumpet=patch.id==='bb'
- text('zoneTitle','Expression');show('zoneTitle',!trumpet);show('inputMode',trumpet)
+ const trumpet=patch.id==='bb',playable=!!patch.keyboard
+ text('zoneTitle','Expression');show('zoneTitle',!playable);show('inputMode',playable)
  el('byHand').classList.toggle('on',handMode);el('byKey').classList.toggle('on',!handMode)
  button('byHand').setAttribute('aria-pressed',String(handMode));button('byKey').setAttribute('aria-pressed',String(!handMode))
- show('how',!handMode);show('handTools',handMode);followMark();register.value=String(note)
- text('how',trumpet?'Concert pitch · Z / X octave':'Drag up for more air · right for more tension')
- el('modeRow').innerHTML=trumpet?['Soft','Open','Bright'].map((s,i)=>'<button class="'+(style===i?'on':'')+'">'+s+'</button>').join(''):''
+ show('how',!handMode||!!v.holes);show('handTools',handMode&&trumpet);followMark();register.value=String(note)
+ text('how',handMode&&v.holes?'Tap a pad · drag up to open':playable?'Concert pitch · Z / X octave':'Drag up for more air · right for more tension')
+ el('modeRow').innerHTML=playable?['Soft','Open','Bright'].map((s,i)=>'<button class="'+(style===i?'on':'')+'">'+s+'</button>').join(''):''
  $('#modeRow button').forEach((b,i)=>b.onclick=()=>{style=i;renderPlay();playRecipe(note,1.)})
  const area=el('playing')
- if(trumpet&&!handMode){
+ if(v.holes&&handMode)return drawPads(area)
+ if(playable&&!handMode){
+   const [low,high]=patch.keyboard!
    let html='',white=0
    const black=(n:number)=>[1,3,6,8,10].includes(n%12)
-   const total=Array.from({length:31},(_,i)=>i+52).filter(n=>!black(n)).length
-   for(let n=52;n<=82;n++){
+   const total=Array.from({length:high-low+1},(_,i)=>i+low).filter(n=>!black(n)).length
+   for(let n=low;n<=high;n++){
      const label=codeKeys[n-firstNote()]?.replace('Key','').replace('Semicolon',';')||''
      html+='<button data-n="'+n+'" class="key '+(black(n)?'black':'')+'" style="'+(black(n)?'left:'+Math.min(white,total-.31)*100/total+'%;width:'+62/total+'%':'')+'" title="'+keyName(n)+'" aria-label="'+keyName(n)+'">'+label+'</button>'
      if(!black(n))white++
@@ -500,24 +566,27 @@ function playRecipe(n:number,expression=1.,force?:number){
  if(playing)stopTake()
  note=n
  if(handMode)register.value=String(n)
- if(patch.id==='bb'){
-    const d=fromMap(n,force??style,expression)
+ if(patch.keyboard){
+    const d:Pose=v.source===1?reedPose(n,force??style,expression):fromMap(n,force??style,expression)
     Object.assign(d,feel[force??style])
     Object.assign(baseline,d)
     for(const k of Object.keys(d)){
        if(k in offsets)d[k]=bound(k,scaling.includes(k)?d[k]*offsets[k]:d[k]+offsets[k])
        if(k in overrides&&(k in feel[force??style]||k==='taper'||k==='voiceOn'))d[k]=overrides[k]
-       if(k.startsWith('valve')&&handMode)d[k]=v[k]
+       if((k.startsWith('valve')||k.startsWith('lift'))&&handMode)d[k]=v[k]
     }
-    const offset=d.loop3-276
-    delete d.loop3
-    d.loop3=clamp((overrides.loop3??276)+offset,25,430)
+    if(v.horn){
+       const offset=d.loop3-276
+       d.loop3=clamp((overrides.loop3??276)+offset,25,430)
+    }
     Object.assign(v,d)
+    if(v.holes&&mode==='profile')sceneDirty()
  }else v.hz=bound('hz',(patch.body.hz||232)*2**((n-60)/12))
  refresh();sync()
 }
 function keyDown(n:number,velocity?:number){
- if(n<52||n>82)return
+ const [low,high]=patch.keyboard??[52,82]
+ if(n<low||n>high)return
  unlock();if(playing)stopTake()
  const i=heldNotes.indexOf(n);if(i>=0)heldNotes.splice(i,1)
  heldNotes.push(n);velocities.set(n,velocity)
@@ -583,7 +652,7 @@ click('midi',async()=>{
     else if(msg===176&&(n===123||n===120))panic()
    }
    el('midi').classList.toggle('on',!!midi.inputs.size)
-   notice(midi.inputs.size?'MIDI connected. Play E3 through B♭5.':'Waiting for a MIDI input.')
+   notice(midi.inputs.size?'MIDI connected. Play in concert pitch.':'Waiting for a MIDI input.')
   }
   midi.onstatechange=connect;connect()
  }catch{notice('MIDI access was unavailable. The on-screen keys still work.')}
@@ -619,14 +688,15 @@ function paper(canvas:HTMLCanvasElement){
 }
 let grab=-1,graphScale=1,graphMax=1
 let handles:{x:number,y:number,k:string,mm:number}[]=[]
-function drawGraph(){
+let moveStart={x:0,y:0,at:0,radius:0,span:1}
+function drawGraph(m?:Float32Array){
  const {w,h,c}=paper(graph)
  if(w<=0||h<24)return
  const a=playing?take.base:v
- const profile=a.horn>.5?shapeKeys:['radius','radius']
- const mm=a.horn>.5?positions(a):[0,a.length]
+ const profile=a.holes?holes.map(i=>'vent'+i):a.horn>.5?shapeKeys:['radius','radius']
+ const mm=a.holes?holes.map(i=>a.length*a['at'+i]*.01):a.horn>.5?positions(a):[0,a.length]
  const left=w<600?38:52,right=w-14,base=h-30
- if(grab===-1)graphMax=Math.ceil(Math.max(...profile.map(k=>a[k]))*1.33/5)*5
+ if(grab===-1)graphMax=a.holes?Math.ceil(Math.min(a.radius*.94,10)):Math.ceil(Math.max(...profile.map(k=>a[k]))*1.33/5)*5
  graphScale=(base-12)/graphMax
  handles=mm.map((x,i)=>({x:left+x*(right-left)/a.length,y:base-a[profile[i]]*graphScale,k:profile[i],mm:x}))
  c.font='10px Plex, monospace';c.textAlign='right'
@@ -641,6 +711,35 @@ function drawGraph(){
    const x=left+i*(right-left)/4
    c.textAlign=i===0?'left':i===4?'right':'center'
    c.fillText(String(Math.round(a.length*i/4))+(i===4?' mm':''),x,base+17)
+ }
+ if(a.holes){
+   const compact=w<615
+   c.textAlign='left'
+   c.fillStyle='#acb0a9'
+   c.fillText('r · mm',left+5,24)
+   const chosen=handles[chosenPort]
+   handles.forEach(({x,y},i)=>{
+     const active=chosenPort===i
+     const lift=m&&m[160+idx.holes]>.5?m[184+panel.length+i]:a['lift'+i]
+     const color=active?'#ff7342':'#ffd089'
+     const wide=compact?3.15:5.75
+     const r=wide+(active?1.55:0)
+     c.beginPath();c.moveTo(x,base);c.lineTo(x,y)
+     c.strokeStyle=active?color:'#ddc59a7f';c.lineWidth=active?2:1;c.stroke()
+     if(!compact||active||!(i%3)){
+       c.fillStyle=active?color:'#cacdc4';c.textAlign='center'
+       c.fillText(String(i||'R'),x,y<21?y+20:y-r-6)
+     }
+     c.lineWidth=active?2:1.45
+     c.beginPath();c.arc(x,y,r,0,2*Math.PI)
+     c.fillStyle='#232522';c.fill();c.strokeStyle=color;c.stroke()
+     if(lift>0.005){
+       c.beginPath();c.arc(x,y,r*Math.sqrt(clamp(lift)),0,Math.PI*2);c.fillStyle=color;c.fill()
+     }
+   })
+   text('graphInfo',(chosenPort?'Hole '+chosenPort:'Vent')+'   ·   '+chosen.mm.toFixed(1)+' mm   ·   r '+fmt(chosen.k,a[chosen.k])+
+     (compact?'':'      ·      Drag to move or widen      ·      Filled = open'))
+   return
  }
  c.beginPath();for(const t of handles)c.lineTo(t.x,t.y)
  c.strokeStyle='#ffd176';c.lineWidth=1.5;c.stroke()
@@ -662,13 +761,29 @@ graph.onpointerdown=e=>{
  const rect=graph.getBoundingClientRect()
  const cost=(t:typeof handles[number])=>Math.hypot(t.x+rect.left-e.clientX,t.y+rect.top-e.clientY)
  grab=handles.reduce((i,t,j)=>cost(t)<cost(handles[i])?j:i,0)
- graph.setPointerCapture(e.pointerId);e.preventDefault();drawGraph()
+ if(v.holes){
+   chosenPort=grab
+   moveStart={x:e.clientX,y:e.clientY,at:v['at'+grab],radius:v['vent'+grab],span:rect.width-14-(rect.width<600?38:52)}
+   if(tab==='body'){
+     const offset=el('controls').scrollTop
+     buildEditor();el('controls').scrollTop=offset
+   }
+ }
+ graph.setPointerCapture(e.pointerId);e.preventDefault();drawGraph(bus.info?.meters)
 }
 graph.onpointermove=e=>{
  if(grab<0||!graph.hasPointerCapture(e.pointerId))return
- control(handles[grab].k,(graph.getBoundingClientRect().bottom-30-e.clientY)/graphScale)
+ if(v.holes){
+   const t=moveStart
+   const pos=t.at+100*(e.clientX-t.x)/t.span
+   const radius=t.radius+(t.y-e.clientY)/graphScale
+   if(radius<v['vent'+grab])control('vent'+grab,radius)
+   control('at'+grab,pos)
+   control('vent'+grab,radius)
+   editorValue('at'+grab);editorValue('length')
+ }else control(handles[grab].k,(graph.getBoundingClientRect().bottom-30-e.clientY)/graphScale)
 }
-graph.onlostpointercapture=()=>{grab=-1;drawGraph()}
+graph.onlostpointercapture=()=>{grab=-1;drawGraph(bus.info?.meters)}
 function flat(a:Pose,r?:Float32Array){
  const {w,h,c}=paper(el<HTMLCanvasElement>('fallback'))
  if(!w||!h)return
@@ -676,7 +791,22 @@ function flat(a:Pose,r?:Float32Array){
  c.lineJoin='round'
  for(const dir of [-1,1]){
    c.beginPath()
-   if(mode==='lips'){
+   if(mode==='lips'&&a.source===1){
+     const y=y0+dir*.086*h
+     if(dir<0){
+       c.moveTo(x0,y0+.02*h);c.quadraticCurveTo(x0+.32*l,y0-.178*h,x0+.52*l,y)
+       c.lineTo(x0+l,y)
+       c.lineWidth=12;c.strokeStyle='#b9b5aa';c.stroke()
+     }else{
+       for(let i=10;i>=0;i--){
+          const t=i/10
+          const gap=r?r[169+panel.length+i]:Math.max(0,a.gap*t*t)
+          c.lineTo(x0+.578*l*(1-t),y-.055*h*t*t+.115*h*(i?Math.max(0,gap):0))
+       }
+       c.lineTo(x0+l,y);c.lineWidth=6;c.strokeStyle='#e2bd7d';c.stroke()
+     }
+     continue
+   }else if(mode==='lips'){
      const sep=dir*(4+Math.max(0,r?.[5]??a.gap)*h*.023)
      c.moveTo(x0,y0+dir*.16*h);c.bezierCurveTo(w*.41,y0+dir*.28*h,w*.41,y0+sep,w*.5,y0+sep)
      c.bezierCurveTo(w*.52,y0+sep,w*.57,y0+dir*.22*h,w*.69,y0+dir*.22*h)
@@ -692,6 +822,21 @@ function flat(a:Pose,r?:Float32Array){
      })
    }
    c.strokeStyle='#d6ab67';c.lineWidth=4;c.stroke()
+ }
+ if(a.holes&&mode!=='lips'){
+   for(const i of holes){
+      const d=x0+l*(.13+.0087*a['at'+i])
+      const y=y0-h*(.032+a.radius*.00235)
+      const height=h*.05+a['wall'+i]*.33
+      const size=Math.max(1.,l*a['vent'+i]/a.length)
+      const up=r?r[184+panel.length+i]:a['lift'+i]
+      c.strokeStyle='#d6ab67';c.lineWidth=1.5
+      c.beginPath()
+      for(const dir of [-1,1]){c.moveTo(d+dir*size,y);c.lineTo(d+dir*size,y-height)}
+      c.stroke()
+      c.fillStyle='#d3d4cd'
+      c.fillRect(d-size-2,y-height-4-up*9,2*size+4,4)
+   }
  }
  c.beginPath()
  for(let j=0;j<128;j++){
@@ -709,14 +854,19 @@ function paint(){
  if(!frozen)lastDisplayed=bus.info
  const data=lastDisplayed?.meters
  if(mode==='profile'){
-    if(dirty)drawGraph()
+    if(dirty||p.holes&&!frozen)drawGraph(data)
  }else if(scene){
     if(dirty)scene.set(p,mode,resetView,patch.id==='copper')
-    if(dirty||!frozen&&(mode!=='body'||p.horn>.5))scene.update(data)
+    if(dirty||!frozen&&(mode!=='body'||p.horn>.5||p.holes>.5))scene.update(data)
  }else flat(p,data)
  dirty=false;resetView=false
  if(wasDirty||!frozen)waveform(lastDisplayed)
- if(mode==='lips')text('legend','Opening '+Math.max(0,data?.[5]??p.gap).toFixed(2)+' mm  ·  '+(data?.[161+panel.length]?'slow phase':'sampled'))
+ if(mode==='lips'){
+   const reed=p.source===1
+   const opening=Math.max(0,data?.[5]??p.gap)
+   const contact=(data?.[181+panel.length]??0)
+   text('legend', (reed?'Tip ':'Opening ')+opening.toFixed(2)+' mm  ·  '+(reed?'Contact '+contact.toFixed(2)+' N  ·  ':'')+(data?.[161+panel.length]?'slow phase':'sampled'))
+ }
 }
 function sceneDirty(home=false){
  dirty=true
@@ -771,11 +921,10 @@ function updateMeters(p:Packet){
    }
    if(playing)for(const k of front)refreshKnob(k,m[160+idx[k]])
  }
- if(!frozen&&!redraw&&now-lastRedraw>22&&(playing||held||inspired||m[24]>1e-5||m[13]>1||lastPeak>.039)){
+ if(!frozen&&!redraw&&now-lastRedraw>22&&(now<animateUntil||playing||held||inspired||m[24]>1e-5||m[13]>1||lastPeak>.039)){
    lastRedraw=now;redraw=requestAnimationFrame(paint)
  }
 }
-makeDials()
 view('body')
 selectPatch(patches[0])
 send({type:'volume',value:+vol.value/100})
@@ -867,3 +1016,40 @@ function drawChest(m?:Float32Array){
  bar(120,'Pressure',alveolar,'#ff8558')
 }
 window.addEventListener('resize',()=>drawChest(bus.info?.meters))
+
+function drawPads(area:HTMLElement){
+  area.innerHTML='<div class="padBank">'+holes.map(i=>'<button class="woodKey" id="hole-'+i+'" role="slider" aria-label="'+(i?'Hole '+i:'Register vent')+' opening" aria-valuemin="0" aria-valuemax="100"><i></i><span>'+(i||'R')+'</span><b></b></button>').join('')+'</div>'
+  holes.forEach(i=>{
+    const key=el('hole-'+i),param='lift'+i
+    let down=0,was=0,dragged=false
+    const apply=(amount:number)=>{
+        control(param,amount)
+        if(!el('editor').hidden&&tab==='body'&&chosenPort!==i){
+            const y=el('controls').scrollTop
+            chosenPort=i;buildEditor();el('controls').scrollTop=y
+        }
+    }
+    const toggle=()=>apply(v[param]<.5?1:0)
+    key.onpointerdown=e=>{
+        if(e.button>0)return
+        e.preventDefault()
+        unlock()
+        if(playing)stopTake()
+        down=e.clientY;was=v[param];dragged=false
+        key.setPointerCapture(e.pointerId)
+    }
+    key.onpointermove=e=>{
+        if(!key.hasPointerCapture(e.pointerId))return
+        dragged||=Math.abs(down-e.clientY)>3
+        if(dragged)apply(was+(down-e.clientY)/94)
+    }
+    key.onpointerup=e=>{if(key.hasPointerCapture(e.pointerId)&&!dragged)toggle()}
+    key.onkeydown=e=>{
+        if(!['ArrowUp','ArrowRight','ArrowDown','ArrowLeft','Enter','Home','End'].includes(e.code))return
+        e.preventDefault();unlock()
+        if(e.code==='Enter')toggle()
+        else apply(e.code==='Home'?0:e.code==='End'?1:v[param]+(e.code==='ArrowUp'||e.code==='ArrowRight'?.05:-.05))
+    }
+  })
+  illuminate()
+}
