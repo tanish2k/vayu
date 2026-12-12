@@ -48,7 +48,7 @@ struct Human : Chest {
     Tone low,mid,upper,breeze,edge;
     Embouchure emb;
     void init(const Controls &ct){
-        emb.hz=ct.v[hz];emb.relax=ct.v[gap];
+        emb.hz=ct.v[source]==1?ct.v[caneHz]:ct.v[hz];emb.relax=ct.v[gap];
         low.set(547,2.3);mid.set(1500,4.25);
         upper.set(2740,4.4);breeze.set(4170,3.2);edge.set(3850,1.);
     }
@@ -73,10 +73,13 @@ struct Human : Chest {
         mid.set(1270+280*mouthShift+215*v[tongue]+24*m*k,4.95);
         upper.set(2480+540*v[tongue]+110*mouthShift,4.1);
         pTarget=target;
-        fTarget=v[hz]*(1+tremor+.044*wiggle*sin(2*pi*phase-.72));
+        fTarget=(v[source]==1?v[caneHz]:v[hz])*(1+tremor+.044*wiggle*sin(2*pi*phase-.72));
         gTarget=v[gap]+m*(.015*k+.009*l+.003*j)+.049*wiggle*wave;
         pDiff=(pTarget-drive)/96.;
         fDiff=(fTarget-emb.hz)/96.;gDiff=(gTarget-emb.relax)/96.;
+        emb.source=int(v[source]+.5);
+        emb.caneK=v[caneK];emb.caneArea=v[caneArea];emb.vena=v[vena];
+        emb.tip=v[tip];emb.jaw=limit(v[jaw]+.059*wiggle*wave+.01*m*k,0.,1.);
         emb.lean=v[lean];emb.width=v[width];emb.thick=v[thick];
         emb.quality=v[quality];emb.weight=v[weight];emb.symmetry=v[asym];emb.depth=v[depth];
         emb.arch=v[arch];emb.stretch=v[stretch];emb.pivot=v[pivot];emb.contact=v[contact];
@@ -152,6 +155,13 @@ struct Voice {
             b.spacing=v[portSpan];b.travelTime=v[actionTime];b.station=v[station];
             for(int j=0;j<12;j++)b.profile[j]=v[b0+j]*.001;
             for(int j=0;j<3;j++){b.extra[j]=v[loop1+j]*.001;b.valves[j]=v[valve1+j];}
+        }
+        b.holes=v[holes]>.5;
+        if(b.holes){
+            b.distance=v[distance];b.aim=v[aim];b.shedding=v[shedding];
+            for(int j=0;j<holesCount;j++){
+                b.port[j]={v[at0+j]*.01,v[vent0+j]*.001,v[wall0+j]*.001,v[lift0+j]};
+            }
         }
         s.set(b);
         const double endRadius=b.horn?b.profile[11]:b.radius;

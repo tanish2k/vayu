@@ -57,6 +57,8 @@ struct Radiation {
         return y;
     }
 };
+constexpr int holesCount=19;
+struct Chimney {double at,radius,height,lift;};
 struct Body {
     double length=1.065; // metres, beyond the mouthpiece
     double radius=.006;
@@ -70,10 +72,16 @@ struct Body {
     double extra[3]={.179,.087,.276};
     double valves[3]={};
     double spacing=1.27,travelTime=1.,station=1.;
+    bool holes=false;
+    double distance=.95,aim=14,shedding=.61;
+    Chimney port[holesCount]{};
 };
+#include "Toneholes.h"
 #include "Horn.h"
 struct Pipe {
     Horn horn;
+    Fingerboard board;
+    bool ported=false;
     bool flared=false;
     double inletZ{},straightBack{};
     Delay<2048> forward,back;
@@ -87,6 +95,8 @@ struct Pipe {
         if(flared)horn.set(b);
         targetDelay=fmax(.018,b.length-(flared?Horn::fixed:0))*rate/c;
         if(flared)targetDelay-=horn.postTarget;
+        ported=b.holes&&!flared;
+        if(ported)targetDelay=board.configure(b);
         if(!delay)delay=targetDelay;
         warp=b.nonlinearity*1.2/bulk;
         // Stretch distance to the radius of the main cylinder. This is an
@@ -108,6 +118,7 @@ struct Pipe {
         incident=fp.process(fWave.read(forward,delay,a));
         double reflection;
         if(flared)reflection=horn.prepare(incident,rad,outFlow);
+        else if(ported)reflection=board.tick(incident,rad,z,outFlow);
         else {
             reflection=rad.process(incident);
             outFlow=(incident-reflection)/z;
@@ -121,7 +132,7 @@ struct Pipe {
         double f=returning+flow*inletZ;
         forward.write(flared?horn.send(f,straightBack):f);
         // Exterior monopole pressure at 1 m. Flow at the actual opening.
-        double radiation=outFlow+(flared?horn.dipole:0);
+        double radiation=ported?board.radiated:outFlow+(flared?horn.dipole:0);
         double p=(radiation-lastFlow)*rate*rho/(4*pi);
         lastFlow=radiation;
         return p;

@@ -28,7 +28,9 @@ struct Scope {
                 else if(p.flared&&j>=80)val=h.flare.pressureAt((j-80)*80/48);
                 else {
                     double axial=p.flared?(p.delay+21.+h.post)*(j-19.5)/60.:u*p.delay;
-                    if(!p.flared||axial<p.delay){
+                    if(p.ported)axial+=u*p.board.length;
+                    if(p.ported&&axial>=p.delay)val=p.board.observe(axial-p.delay);
+                    else if(!p.flared||axial<p.delay){
                         val=p.forward.read(fmax(2,axial))+p.back.read(fmax(2,p.delay-axial));
                     }else if(axial<p.delay+21.){
                         double v=(axial-p.delay)/7.;

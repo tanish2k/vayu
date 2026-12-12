@@ -39,6 +39,8 @@ struct Embouchure {
     double hz=225,relax=.06,lean=1.0,width=7.,thick=2.,quality=3.,weight=1.;
     double symmetry=.10,depth=4.;
     double arch=0,stretch=1,pivot=1,contact=1;
+    int source=0;
+    double caneK=11.5,caneArea=157.,vena=.76,jaw=.4,tip=0;
 };
 struct Lip {
     // Tip coordinates in metres. Lower lip uses a reflected local vertical axis.
@@ -67,7 +69,9 @@ struct Generator {
     Lip top,bottom;
     double gap{},jet{},sweep{},flow{},slit{},channel{},speed{},drop{};
     double noiseForce{};
+#include "Cane.inc"
     double tick(const Embouchure &e,const Tract &tr,const Cup &cu){
+        if(e.source==1)return singleReed(e,tr,cu);
         double lastgap=top.y+bottom.y;
         sweep=top.step(drop,channel,e,1-e.symmetry*.4,lastgap)
               +bottom.step(drop,channel,e,1+e.symmetry*.6,lastgap);
