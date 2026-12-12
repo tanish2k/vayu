@@ -6,3 +6,5 @@ export const names=keys.map(p=>p.name)
 export const defaults=Object.fromEntries(keys.map(p=>[p.name,p.init]))
 export * from '../../engine/session'
 export {PlayerControls,hands,command,registerPosition} from '../../engine/hands'
+export {studies} from '../etudes'
+export {Score} from '../../engine/score'

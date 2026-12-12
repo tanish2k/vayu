@@ -6,6 +6,7 @@ export interface FrameData{
  sensors:Float32Array
  frames:number
  drops:number
+ epoch?:number
  replay:boolean
  end:boolean
  held:boolean

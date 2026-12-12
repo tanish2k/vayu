@@ -6,6 +6,7 @@ import image from './native/observer.wasm'
 
 declare const WIND_WORKLET:string
 declare const WIND_STANDBY:string
+declare const WIND_PRINT:string
 const script=(src:string)=>URL.createObjectURL(new Blob([src],{type:'text/javascript'}))
 const seed=()=>crypto.getRandomValues(new Uint32Array(1))[0]|1
 export class Engine{
@@ -18,6 +19,7 @@ export class Engine{
   private queue:(Message|Note)[]=[]
   private wasm:Promise<WebAssembly.Module>
   private source=seed()
+  private epoch=0
   private onHold=false
   ready=false
   failed=false
@@ -71,6 +73,7 @@ export class Engine{
     this.node?.disconnect()
     this.context?.close().catch(()=>{})
     this.node=undefined;this.context=undefined
+    this.epoch=0
     this.failed=true;this.ready=false;this.trying=false;this.loading=undefined
     this.recording=false;this.replay=undefined;this.onHold=false;this.queue=[]
     this.onError(reason)
@@ -113,6 +116,7 @@ export class Engine{
     }finally{if(!file)URL.revokeObjectURL(path)}
   }
   private observe(packet:FrameData){
+    if(packet.epoch!==this.epoch)return
     this.telemetry.accept(packet)
     if(packet.sensors[22]>0){
        this.error('The pressure safety limit stopped the instrument. Press to start again.')
@@ -131,11 +135,13 @@ export class Engine{
     return this.loading
   }
   send(m:Message|Note){
-    if(this.node){this.node.port.postMessage(m);return}
+    const transport=m.type==='reset'||m.type==='play'||m.type==='arm'
+    const data=transport?{...m,epoch:++this.epoch}:m
+    if(this.node){this.node.port.postMessage(data);return}
     // Collect motor moves only during startup. Never retain a wheel
     // gesture indefinitely if autoplay is blocked.
     if(this.queue.length>480)this.queue=this.queue.slice(-60)
-    this.queue.push(structuredClone(m))
+    this.queue.push(structuredClone(data))
   }
   slow(value:boolean){
     this.state.slow=this.motion=value
@@ -193,6 +199,31 @@ export class Engine{
     this.live()
     if(this.recording)this.record()
     if(this.ready||this.trying)this.controls.clear()
+  }
+  async print(score:Reprise,progress?:(percent:number)=>void,signal?:AbortSignal){
+    const module=await this.wasm
+    signal?.throwIfAborted()
+    const path=script(WIND_PRINT)
+    let worker:Worker|undefined
+    let abort:()=>void
+    try{
+      worker=new Worker(path,{name:'Sotto · Render'})
+      return await new Promise<Blob>((resolve,reject)=>{
+        abort=()=>reject(signal?.reason)
+        signal?.addEventListener('abort',abort)
+        worker!.onmessage=({data})=>{
+           if(data.wav)resolve(new Blob([data.wav],{type:'audio/wav'}))
+           else if(data.error)reject(Error(data.error))
+           else progress?.(data.percent)
+        }
+        worker!.onerror=e=>reject(Error(e.message||'Cannot open the render worker'))
+        worker!.postMessage({module,score})
+      })
+    }finally{
+      signal?.removeEventListener('abort',abort!)
+      worker?.terminate()
+      URL.revokeObjectURL(path)
+    }
   }
   dispose(){
     this.stopWorker()

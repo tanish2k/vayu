@@ -15,8 +15,8 @@ export const bundle=async(entry,define={},format='iife')=>(await build({
    target:['chrome113','safari17'],loader:{'.gz':'base64','.wasm':'base64','.glsl':'text','.webp':'dataurl','.jpg':'dataurl'},legalComments:'none'
 })).outputFiles[0].text
 export async function processors(){
- const [audio,idle]=await Promise.all([bundle('engine/audio-thread.ts'),bundle('engine/quiet.ts')])
- return {WIND_WORKLET:JSON.stringify(audio),WIND_STANDBY:JSON.stringify(idle)}
+ const [audio,idle,print]=await Promise.all([bundle('engine/audio-thread.ts'),bundle('engine/quiet.ts'),bundle('engine/print.ts')])
+ return {WIND_WORKLET:JSON.stringify(audio),WIND_STANDBY:JSON.stringify(idle),WIND_PRINT:JSON.stringify(print)}
 }
 export async function library(){
  params()

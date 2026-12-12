@@ -1,9 +1,9 @@
 import {Performer,type Event,type Pose,type WasmVoice} from './sound'
 import {defaults} from './hands'
 
-export type Move=Extract<Event,{type:'pose'}>
+export type Move=Extract<Event,{type:'pose'}>&{ventilate?:boolean}
 export type Reprise={
- title:string,seed:number,base:Pose,duration:number,moves:[number,Move][]
+ title:string,seed:number,base:Pose,duration:number,moves:[number,Move][],automatic?:boolean
 }
 export type Message=Move|Extract<Event,{type:'reset'|'volume'}>|
   {type:'view',value:boolean}|{type:'play',score:Reprise}|
@@ -47,8 +47,9 @@ export class Session{
   private gain=1
   private target=1
   private current:Pose={}
+  private pending:Move[]=[]
+  private scriptedBreath?:boolean
   private period=0
-  private saved=0
   constructor(module:WebAssembly.Module){
     this.v=new Performer(module,keys)
     this.e=this.v.e as Sensor
@@ -63,6 +64,8 @@ export class Session{
     if(m.type==='play'){
        const b=m.score
        this.send({type:'reset',values:{...b.base},seed:b.seed})
+       if(!this.v.holding)this.v.fade=0
+       this.scriptedBreath=b.automatic
        this.score=b
        this.stopAt=b.duration
     }else if(m.type==='view')this.e.both(+m.value)
@@ -73,11 +76,17 @@ export class Session{
     }else if(m.type==='pause'){
        this.paused=m.value;this.target=m.value?0:1
     }else if(m.type==='reset'){
-       this.score=undefined;this.move=0;this.paused=false;this.target=1
-       this.resting=true;this.idle=false;this.relax=-1.03*rate;this.nextBreath=0
-       this.period=0;this.saved=0
+       this.scriptedBreath=undefined
+       this.score=undefined;this.move=0;this.paused=false;this.target=1;this.pending.length=0
+       this.resting=!m.values.pressure&&!m.values.inhale&&!m.values.seal;this.idle=false;this.relax=-1.03*rate;this.nextBreath=0
+       this.period=0
        this.current={...defaults,...m.values}
+       // No outgoing samples exist if a controller installed its
+       // defaults before the first render quantum.
+       if(!this.v.modelTime)this.v.active=false
        this.v.event(m)
+    }else if(this.v.holding){
+       this.pending.push(m)
     }else{
        this.arm(m)
     }
@@ -88,6 +97,11 @@ export class Session{
     this.v.event({type:'pose',values:this.current})
   }
   private arm(m:Move){
+     if(m.ventilate!==undefined){
+        this.scriptedBreath=m.ventilate
+        if(!m.ventilate&&this.resting)this.normal()
+        return
+     }
      this.normal()
      Object.assign(this.current,m.values)
      this.resting=!this.current.pressure&&!this.current.inhale&&!this.current.seal
@@ -123,14 +137,20 @@ export class Session{
           left.fill(0,offset,n);right.fill(0,offset,n);return
        }
        let size=Math.min(n-offset,256)
-       if(!this.v.holding){
+       const toReset=this.v.nextBoundary()
+       if(toReset)size=Math.min(size,toReset)
+       else{
+         if(this.pending.length){
+           for(const action of this.pending)this.arm(action)
+           this.pending.length=0
+         }
          const moves=this.score?.moves
          if(moves){
             while(this.move<moves.length&&moves[this.move][0]<=this.time)this.arm(moves[this.move++][1])
             if(this.move<moves.length)size=Math.min(size,moves[this.move][0]-this.time)
             size=Math.min(size,this.stopAt-this.time)
          }
-         if(this.resting&&this.automatic){
+         if(this.resting&&(this.scriptedBreath??this.automatic)){
             if(this.time>=this.nextBreath)this.breathe()
             size=Math.min(size,this.nextBreath-this.time)
          }

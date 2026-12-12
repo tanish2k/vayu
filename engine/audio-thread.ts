@@ -32,28 +32,30 @@ class Musician extends AudioWorkletProcessor{
  private l1=0
  private r0=0
  private r1=0
- private last=0
+ private epoch=0
  constructor(params:{processorOptions:{module:WebAssembly.Module,seed:number,values:Reprise['base']}}){
    super()
    const p=params.processorOptions
    const voice=this.model=new Session(p.module)
    voice.send({type:'reset',seed:p.seed,values:p.values})
-   this.port.onmessage=({data:q}:{data:Message|Note})=>{
+   this.port.onmessage=({data:q}:{data:(Message|Note)&{epoch?:number}})=>{
+      if(q.epoch!==undefined)this.epoch=q.epoch
       if(q.type==='listen'){
         if(!q.value&&this.offset)this.port.postMessage({pcm:this.chunk.slice(0,this.offset)})
         this.offset=0;this.capture=q.value
       }else if(q.type==='arm'){
-        this.tape={base:q.values,title:'My performance',seed:q.seed,duration:0,moves:[]}
+        this.tape={base:q.values,title:'My performance',seed:q.seed,duration:0,moves:[],automatic:voice.automatic}
         voice.send({type:'reset',seed:q.seed,values:{...q.values}})
+        if(!voice.v.holding)voice.v.fade=0
       }else if(q.type==='done')this.finish()
       else{
-        if(q.type==='pose'&&this.tape){
+        if((q.type==='pose'||q.type==='breathe')&&this.tape){
           const at=voice.v.holding?0:voice.time
-          this.tape.moves.push([at,q])
+          this.tape.moves.push([at,q.type==='pose'?q:{type:'pose',values:{},ventilate:q.value}])
         }
         if(q.type==='play'||q.type==='reset'){
            if(this.tape)this.finish()
-           this.k=128;this.last=0
+           this.k=128
         }
         voice.send(q)
       }
@@ -104,7 +106,7 @@ class Musician extends AudioWorkletProcessor{
      this.time%=sampleRate/fps
      if(!v.v.holding){
        const sensors=v.read().slice()
-       const packet:FrameData={sensors,frames:v.time,drops:this.drops,replay:!!v.score,end:v.ended,held:v.paused}
+       const packet:FrameData={epoch:this.epoch,sensors,frames:v.time,drops:this.drops,replay:!!v.score,end:v.ended,held:v.paused}
        this.port.postMessage(packet,[sensors.buffer])
      }
    }

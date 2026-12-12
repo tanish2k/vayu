@@ -132,3 +132,71 @@ test('slow view stretches a measured stroke while the audio stream remains ident
  assert.ok(lag>.07&&lag<.172)
  assert.ok(travel>=9&&tip>=8)
 })
+
+test('a warm restart preserves the first sample and every gesture across quantum boundaries',async()=>{
+ const {Score}=await import('../../build/wind.mjs')
+ const sc=new Score('Boundary study',7253)
+   .at(0,{effort:.34})
+   .at(.00002,{valves:[0,0,1]})
+   .to(.23137,{effort:.5})
+   .at(.359361,{valves:[0,1,0]})
+   .at(.432,{seal:1}).at(.4785,{seal:0})
+   .to(.69693,{effort:.293})
+   .at(.7207,{effort:0}).finish(1.8729)
+ const a=await Simulation.create({seed:22})
+ const b=await Simulation.create({seed:42})
+ b.motor({effort:.85})
+ b.render(42189)
+ const p=await Simulation.create({seed:99})
+ // A live session fades its outgoing sound for 480 frames. An unused
+ // engine starts directly at frame zero.
+ for(const s of [a,b,p])s.play(sc)
+ const length=sc.duration
+ const cold=a.render(length),hot=b.render(length+480)
+ const left=new Float32Array(length),right=new Float32Array(length)
+ let gap=0
+ for(let i=0;i<length;){
+    const n=Math.min(1+(17*i+51)%319,length-i)
+    const chunk=p.render(n)
+    left.set(chunk.left,i);right.set(chunk.right,i)
+    i+=n
+ }
+ for(const c of ['left','right']){
+   for(let i=0;i<length;i++){
+      const u=cold[c][i]
+      gap=Math.max(gap,Math.abs(u-hot[c][i+480]),Math.abs(u-(c==='left'?left:right)[i]))
+   }
+ }
+ assert.equal(gap,0)
+ for(const s of [a,b,p]){
+    assert.equal(s.time,sc.duration/rate)
+    assert.equal(s.session.ended,true)
+ }
+})
+
+test('24-bit export preserves timing, level, valve movement and the take’s automatic breath',async()=>{
+ const {Score,compile,wave}=await import('../../build/wind.mjs')
+ const score=new Score('Wave',839,{tension:.25})
+    .at(.092,{inhale:.47})
+    .at(.24,{inhale:0})
+    .at(.31,{effort:.34})
+    .at(.55,{valves:[1,0,0]})
+    .at(.701,{effort:0}).finish(1.748)
+ const module=await compile()
+ const reader=new DataView(wave(module,score))
+ assert.equal(reader.getUint16(22,true),2)
+ assert.equal(reader.getUint16(34,true),24)
+ assert.equal(reader.getUint32(24,true),rate)
+ assert.equal(reader.getUint32(40,true),6*score.duration)
+ const sim=new Simulation(module,{automatic:false})
+ sim.play(score)
+ const {left,right}=sim.render(score.duration)
+ const sample=p=>((reader.getUint16(p,true)|reader.getInt8(p+2)<<16)/8388607)
+ let diff=0,peak=0
+ for(let i=0;i<left.length;i++){
+   peak=Math.max(peak,Math.abs(left[i]))
+   diff=Math.max(diff,Math.abs(left[i]-sample(44+i*6)),Math.abs(right[i]-sample(47+i*6)))
+ }
+ assert.ok(peak>.01)
+ assert.ok(diff<6e-8)
+})

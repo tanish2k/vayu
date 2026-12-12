@@ -151,6 +151,12 @@ export class Performer {
        this.on=note>0
     }
   }
+  // Let an outer transport divide its quantum at a fade boundary.
+  // This keeps a frame-zero action at frame zero after a restart.
+  nextBoundary(){
+    if(this.holding&&this.fade<1e-12){this.fade=0;this.start(this.holding)}
+    return this.holding?Math.max(1,Math.ceil(this.fade*480-1e-10)):0
+  }
   run(left:Float32Array,right:Float32Array,n=left.length){
     let j=0
     while(j<n){

@@ -103,16 +103,15 @@ export class PlayerControls{
  private position=0
  private register=-1
  private tip=false
- private last:Pose={}
+ private previous?:Hands
  constructor(private push:Push,public strategy:Strategy=trumpet){this.h=strategy.initial()}
  base(){
     const {values}=this.strategy.drive({...this.h,effort:0,inhale:0,seal:0})
     return {...this.strategy.base,...values}
  }
  reset(seed:number){
-   this.last=this.base()
-   this.voiced=false;this.position=0;this.tip=false
-   this.push({type:'reset',seed,values:{...this.last}})
+   this.voiced=false;this.position=0;this.tip=false;this.register=-1;this.previous=undefined
+   this.push({type:'reset',seed,values:this.base()})
  }
  update(){
     const h=this.h
@@ -123,18 +122,21 @@ export class PlayerControls{
     const strike=active&&!this.voiced
     if(active){
        if(strike||note!==this.position||(!tip&&this.tip))touch=note
-       this.last={...values}
+       this.previous={...h,valves:h.valves.slice()}
        this.register=h.tension
     }else{
        // A release uses the exact motor state reached just before lift.
        // Dropping to the lowest dynamic here causes a register jump.
        if(this.voiced)touch=0
-       if(this.voiced||this.register===h.tension){
-          const held=this.last
+       if(this.previous&&(this.voiced||this.register===h.tension)){
+          // Preserve the lip preparation at release. The player can
+          // still adjust aperture, tongue, grip and slide between notes.
+          const held=this.strategy.drive({...h,effort:this.previous.effort,inhale:0,tension:this.previous.tension,
+                        valves:this.previous.valves}).values
           values={...held,pressure:0,inhale:h.inhale,seal:h.seal,
                   valve1:h.valves[0],valve2:h.valves[1],valve3:h.valves[2],
                   room:h.room,distance:h.distance,capacity:h.capacity,length:values.length??this.strategy.base.length}
-       }
+       }else this.previous=undefined
     }
     this.voiced=active;this.tip=tip;this.position=note
     this.push({type:'pose',values,initial:strike,touch})
