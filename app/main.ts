@@ -23,6 +23,9 @@ function notice(msg:string){
  toastTime=window.setTimeout(()=>show('toast',false),3600)
 }
 let patch=patches[0], v:Pose={...defaults,...patch.body}
+const intensity=el<HTMLInputElement>('intensity')
+let expressionPedal:number|undefined
+let playedLevel=1
 let mode:View='body',tab='body',style=1,note=58,octave=0
 let latch=false,held=false,inspired=false,playing=false,frozen=false
 let take=pieces.find(e=>e.id===patch.phrase)??pieces[0],started=false
@@ -35,7 +38,7 @@ const openPitches=[58,65,70,74,77,82]
 const register=el<HTMLSelectElement>('register')
 register.innerHTML=openPitches.map(n=>'<option value="'+n+'">'+keyName(n)+'</option>').join('')
 const scaling=['pressure','hz','weight','width','quality','pivot','contact','stretch']
-const perKey=[...scaling,'tongue','gap','lean','thick','depth','asym','arch','mouth','jaw','freeSpan']
+const perKey=[...scaling,'glottis','tonguePlace','axialMass','roll','rimForce','tongue','gap','lean','thick','depth','asym','arch','mouth','jaw','freeSpan']
 const valveDepth=new Map<number,number>()
 const velocities=new Map<number,number|undefined>()
 const heldNotes:number[]=[]
@@ -66,7 +69,7 @@ function finger(a:Pose){
  const target=clamp(note-amount,52,82)
  if(target===note)return note
  const left=Math.floor(target),right=Math.ceil(target),p=target-left
- const x=fromMap(left,style,1),y=fromMap(right,style,1),base=fromMap(note,style,1)
+ const x=fromMap(left,playedLevel,1),y=fromMap(right,playedLevel,1),base=fromMap(note,playedLevel,1)
  for(const k of Object.keys(x)){
     if(k.startsWith('valve'))continue
     const val=x[k]*(1.-p)+y[k]*p
@@ -92,6 +95,7 @@ function sync(initial=false,touch?:number){
  send({type:'pose',values:applied(),initial,touch})
 }
 function clearHands(){
+  expressionPedal=undefined
   heldNotes.length=0;heldValves.clear();valveDepth.clear();velocities.clear();held=inspired=false;padX=padY=bend=midiVib=0;midiAir=1
   button('blow').classList.remove('active');button('inhale').classList.remove('active')
   $('.key.active,.touch.active,#preview.active').forEach(x=>x.classList.remove('active'))
@@ -172,7 +176,7 @@ function selectPatch(p:Patch,values?:Pose){
  v={...defaults,...patch.body,...values}
  overrides=values?{...values}:{}
  handMode=false;followValves=true;offsets={};baseline={...defaults,...patch.body}
- note=58;style=1;octave=0;chosenPort=0
+ note=58;style=playedLevel=1;octave=0;chosenPort=0
  if(v.holes)fitBoard(v)
  profileControls('bore')
  configureControls()
@@ -210,18 +214,19 @@ click('help',()=>open('Playing Sotto',`
 <p>Play D3 to B♭5 at concert pitch. Choose <strong>Pads</strong> for direct fingering. Tap to lift a pad, drag to uncover part of a hole and hold Space to blow. The first pad is the small register vent. Use Build → Instrument to move a hole, change its size or vary the height of its chimney. In the Holes view, drag a point sideways to move it along the bore or up to widen it.</p>
 <p>Jaw pressure closes the reed. A longer free span softens it. The Reed view slows the motion of a measured cycle. Contact shows the reed settling against the curved mouthpiece. Some breath and finger combinations squeak or remain silent.</p>
 <h3>Play a B♭ trumpet</h3>
-<p>Choose B♭ trumpet. Play the keys with <strong>A W S E D F T G Y H U J K</strong>. Use Z and X to shift the keyboard. The keys show concert pitch. Use <strong>1, 2, 3</strong> to press valves. Drag a held note vertically to shape its pressure. Press another key for a slur.</p>
+<p>Choose B♭ trumpet. Play the keys with <strong>A W S E D F T G Y H U J K</strong>. Use Z and X to shift the keyboard. The keys show concert pitch. Use <strong>1, 2, 3</strong> to press valves. Drag a held note vertically to change the dynamic. The slider beside Soft, Open and Bright moves the chest, lips, jaw and tongue together. The Breath knob sets pressure directly. Press another key for a slur.</p>
 <p>Each note selects a tested lip posture and valve combination. Adjustments to breath, mouth and lips follow you from one note to the next. Double-click a knob to remove the adjustment. Choose Valves to play the brass directly with the pad. Select the open pitch beside Follow. Press a piston or drag it up for a half valve. With Follow, the player adjusts the lips and breath as the fingers move. Turn it off to hold the same posture. The pitch may change or the lips may stop vibrating.</p>
 <p>Use Build → Player for attack and release times. Breath lead lets air through the lips before a note. First motion sets how far the player moves toward a separate starting posture. Tonguing shapes the initial consonant. Lip support helps keep pitch steady as the air fades. Slur effort changes how far the lips move to leave a resonance.</p>
 <h3>See inside</h3>
 <p>Drag the model to orbit. Use + or − to zoom. Double-click to restore the view. Pause freezes the display alone. In Section, warmer colors indicate compression. Blue indicates rarefaction. Profile edits the bore.</p>
+<p>Choose Profile → Resonance to measure the instrument with a tiny pulse. The orange dot marks a nearby peak of input impedance. The thin orange line follows the measured pitch. Click the plot to keep a reference in blue while you change the bore. Click again to release it.</p>
 <p>Airway shows the path to the mouthpiece. Hover over a passage to read its pressure, flow and area. Blue air is below room pressure. To explore the nasal passages, choose Distributed under Build → Player and raise Nasal intake. Hold Shift.</p>
 <p>Choose Coupled for an independently moving upper and lower lip. Increase Rim coupling to hear the effect of Hand force. Try changing the contact width and inner radius in Build → Instrument.</p>
 <p>Lengths and radii use different display scales. The lips are a schematic. When the pitch is steady, Section and Lips track one cycle in slow motion. Between tones they show the latest sample.</p>
 <h3>Position the player</h3>
 <p>Open Build → Room. Drag the orange dot to place the instrument, then turn the bell with Aim. The mouth and aperture have separate paths to each ear. Room controls the amount of reflected sound.</p>
 <h3>Record and connect</h3>
-<p>Record captures stereo output. Press again to save a WAV. Save setup stores the current physical settings. MIDI uses concert notes, pitch bend, breath (CC2) and vibrato (CC1). MIDI needs a compatible browser.</p>
+<p>Record captures stereo output. Press again to save a WAV. Save setup stores the current physical settings. MIDI uses concert notes, pitch bend, breath (CC2) and vibrato (CC1). On the trumpet, velocity sets the dynamic. CC11 moves between dynamics continuously. Touch the on-screen dynamic slider or choose a preset to return to velocity control. MIDI needs a compatible browser.</p>
 <p>The studies use their own settings. Stop playback before editing. This is a reduced physical model of the player, air column and room.</p>`))
 function recordingUI(on:boolean){
  const rec=button('rec')
@@ -255,7 +260,7 @@ file.onchange=async()=>{
   if(pose.horn)pose.length=Math.max(hornMin(pose),pose.length)
   selectPatch(patch,pose)
   if(Array.isArray(a.overrides))overrides=Object.fromEntries(a.overrides.filter((k:unknown)=>typeof k==='string'&&Object.hasOwn(pose,k)).map((k:string)=>[k,pose[k]]))
-  if(Number.isInteger(a.style))style=clamp(a.style,0,2)
+  if(Number.isFinite(a.style))style=playedLevel=clamp(patch.id==='bb'?a.style:Math.round(a.style),0,2)
   if(Number.isInteger(a.note))note=clamp(a.note,...(patch.keyboard??[52,82] as [number,number]))
   for(const k of Object.keys(defaults)){
     if(Number.isFinite(a.baseline?.[k]))baseline[k]=bound(k,a.baseline[k])
@@ -523,6 +528,7 @@ function illuminate(m?:Float32Array){
 }
 function renderPlay(){
  const trumpet=patch.id==='bb',playable=!!patch.keyboard
+ show('intensity',trumpet);intensity.value=String(style);markIntensity(style)
  text('zoneTitle','Expression');show('zoneTitle',!playable);show('inputMode',playable)
  el('byHand').classList.toggle('on',handMode);el('byKey').classList.toggle('on',!handMode)
  button('byHand').setAttribute('aria-pressed',String(handMode));button('byKey').setAttribute('aria-pressed',String(!handMode))
@@ -531,6 +537,7 @@ function renderPlay(){
  const names=playable?['Soft','Open','Bright']:['Air','Bloom','Direct']
  el('modeRow').innerHTML=names.map((s,i)=>'<button aria-pressed="'+(style===i)+'" class="'+(style===i?'on':'')+'">'+s+'</button>').join('')
  $('#modeRow button').forEach((b,i)=>b.onclick=()=>{
+   expressionPedal=undefined
    style=i
    if(playable){renderPlay();playRecipe(note,1.);return}
    const arc=['attack','release','leadIn','voiceOn','shaping','tonguing','letGo','taper']
@@ -569,7 +576,9 @@ function renderPlay(){
      const p=pointers.get(e.pointerId);if(!p)return
      const n=Number(document.elementFromPoint(e.clientX,e.clientY)?.closest<HTMLElement>('.key')?.dataset.n)
      if(n&&p.n!==n){keyDown(n);keyUp(p.n);p.n=n}
-     padY=clamp((p.y-e.clientY)/172,-.45,.52);sync()
+     if(trumpet){
+       if(note===p.n)playRecipe(note,1.,clamp(style+(p.y-e.clientY)/116,0,2))
+     }else {padY=clamp((p.y-e.clientY)/172,-.45,.52);sync()}
    }
    kb.onlostpointercapture=e=>{
      const p=pointers.get(e.pointerId)
@@ -619,27 +628,51 @@ function renderPlay(){
    pad.onpointermove=e=>{if(pad.hasPointerCapture(e.pointerId))move(e)}
  }
 }
+function markIntensity(level:number){
+ const u=clamp(level,0,2)
+ intensity.value=String(u)
+ intensity.style.setProperty('--amount',(u*50)+'%')
+ intensity.setAttribute('aria-valuetext',u===0?'Soft':u===1?'Open':u===2?'Bright':Math.round(u*50)+'%')
+ $('#modeRow button').forEach((b,i)=>{
+    b.classList.toggle('on',Math.abs(u-i)<.37)
+    b.setAttribute('aria-pressed',String(Math.abs(u-i)<.001))
+ })
+}
+intensity.oninput=()=>{
+  if(patch.id!=='bb')return
+  expressionPedal=undefined
+  style=+intensity.value
+  playRecipe(note)
+}
 function playRecipe(n:number,expression=1.,force?:number){
  if(playing)stopTake()
  note=n
  if(handMode)register.value=String(n)
  if(patch.keyboard){
-    const d:Pose=v.source===1?reedPose(n,force??style,expression):fromMap(n,force??style,expression)
-    Object.assign(d,feel[force??style])
+    const reed=v.source===1
+    playedLevel=force??style
+    const d:Pose=reed?reedPose(n,playedLevel,expression):fromMap(n,playedLevel,expression)
+    if(reed)Object.assign(d,feel[playedLevel])
+    else markIntensity(playedLevel)
     Object.assign(baseline,d)
     for(const k of Object.keys(d)){
        if(k in offsets)d[k]=bound(k,scaling.includes(k)?d[k]*offsets[k]:d[k]+offsets[k])
-       if(k in overrides&&(k in feel[force??style]||k==='taper'||k==='voiceOn'))d[k]=overrides[k]
+       if(k in overrides&&(k in feel[0]||['taper','voiceOn','motion','air','vibrato','shear','eddy'].includes(k)))d[k]=overrides[k]
        if((k.startsWith('valve')||k.startsWith('lift'))&&handMode)d[k]=v[k]
-    }
-    if(v.horn){
-       const offset=d.loop3-276
-       d.loop3=clamp((overrides.loop3??276)+offset,25,430)
     }
     Object.assign(v,d)
     if(v.holes&&mode==='profile')sceneDirty()
  }else v.hz=bound('hz',(patch.body.hz||232)*2**((n-60)/12))
  refresh();sync()
+}
+function aimKey(n:number,velocity?:number){
+ if(patch.id==='bb'){
+   const dynamic=expressionPedal??(velocity===undefined?style:velocity<.57?velocity/.57:1+(velocity-.57)/.43)
+   playRecipe(n,1,dynamic)
+ }else{
+   const dynamic=velocity===undefined?style:velocity<.39?0:velocity<.82?1:2
+   playRecipe(n,velocity===undefined?1:.92+.15*velocity,dynamic)
+ }
 }
 function keyDown(n:number,velocity?:number){
  const [low,high]=patch.keyboard??[52,82]
@@ -647,9 +680,7 @@ function keyDown(n:number,velocity?:number){
  unlock();if(playing)stopTake()
  const i=heldNotes.indexOf(n);if(i>=0)heldNotes.splice(i,1)
  heldNotes.push(n);velocities.set(n,velocity)
- const dynamic=velocity===undefined?style:velocity<.39?0:velocity<.82?1:2
- const a=velocity===undefined?1:.92+.15*velocity
- playRecipe(n,a,dynamic)
+ aimKey(n,velocity)
  $('.key[data-n="'+n+'"]').forEach(k=>k.classList.add('active'))
  gate(true,n)
 }
@@ -659,7 +690,7 @@ function keyUp(n:number){
  $('.key[data-n="'+n+'"]').forEach(k=>k.classList.remove('active'))
  if(heldNotes.length&&note===n){
    const to=heldNotes.at(-1)!,vel=velocities.get(to)
-   playRecipe(to,vel===undefined?1.:.92+.15*vel,vel===undefined?style:vel<.39?0:vel<.82?1:2)
+   aimKey(to,vel)
    sync(false,note)
  }
  else if(!heldNotes.length&&!latch)gate(false)
@@ -704,6 +735,7 @@ click('midi',async()=>{
     if(msg===144&&vel)keyDown(n,vel/127)
     else if(msg===128||msg===144)keyUp(n)
     else if(msg===224){bend=((vel<<7)+n-8192)/8192;sync()}
+    else if(msg===176&&n===11&&patch.id==='bb'){expressionPedal=2*vel/127;playRecipe(note,1.,expressionPedal)}
     else if(msg===176&&(n===2||n===11)){midiAir=vel/105;sync()}
     else if(msg===176&&n===1){midiVib=vel/145;sync()}
     else if(msg===176&&(n===123||n===120))panic()

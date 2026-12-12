@@ -262,3 +262,21 @@ button.solid{padding:0 16px}
  #plot{inset:63px 12px 61px}
  #graphInfo{letter-spacing:.5px;font-size:8px;bottom:-7px}
 }
+
+#intensity{width:clamp(72px,9.6vw,164px);margin-left:auto}
+#intensity:not([hidden])+#modeRow{margin-left:0}
+#intensity:not([hidden])+#modeRow button{position:relative}
+@media(max-width:1050px){
+ .zoneLabel:has(#intensity:not([hidden])){gap:10px}
+ .zoneLabel:has(#intensity:not([hidden]))>.subtle{display:none}
+}
+@media(max-width:580px){
+ #intensity{width:clamp(48px,21vw,84px)}
+ .zoneLabel:has(#intensity:not([hidden])){gap:6px}
+ #playing,#pad{min-width:0}
+ .zoneLabel:has(#intensity:not([hidden])) #modeRow{gap:6px}
+}
+@media(max-width:480px){
+ .zoneLabel:has(#handTools:not([hidden])) #intensity{display:none}
+ .zoneLabel:has(#handTools:not([hidden])) #modeRow{margin-left:auto}
+}

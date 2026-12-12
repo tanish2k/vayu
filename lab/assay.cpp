@@ -23,7 +23,8 @@ struct Frame {
 struct Experiment {
     double co[rateMS],si[rateMS],angle,dc=0.,peak=0.,rx=1.,ry=0.,cx,cy,last=0.;
     std::vector<Frame> history;
-    Experiment(int end,double f):angle(2*pi*f*.001),history(pad+end+wing+step){
+    std::vector<float> wave;
+    Experiment(int end,double f):angle(2*pi*f*.001),history(pad+end+wing+step),wave(history.size()*rateMS){
         for(int j=0;j<rateMS;j++){
             co[j]=cos(angle*j/rateMS);si[j]=-sin(angle*j/rateMS);
         }
@@ -38,6 +39,7 @@ struct Experiment {
             dc+=.008*(cup.pc-dc);
             double p=cup.pc-dc;
             peak=fmax(peak*.9995,fabs(p));
+            if(index>=-pad)wave[(pad+index)*rateMS+j]=float(p);
             a.x+=co[j]*p;a.y+=si[j]*p;
             a.p+=p;a.energy+=sq(p);
             a.level+=.5*(sq(out[0])+sq(out[1]));
@@ -54,6 +56,22 @@ struct Experiment {
         x=rx;rx=x*cx-cy*ry;ry=ry*cx+x*cy;
         if(index>=-pad)history[pad+index]=a*(1./rateMS);
     }
+    double similarity(int sample,double period)const{
+        // Cosine similarity of local pressure with a time-shifted copy.
+        // A rapid, uniform growth in the carrier has little effect here.
+        // A simultaneous competing mode or a noisy transient does.
+        constexpr int half=10*rateMS;
+        int m=int(period),offset=(m+1)/2;
+        double f=period-m;
+        double ab=0.,aa=0.,bb=0.;
+        int mid=sample+offset;
+        if(mid-half-m-1<0||mid+half>=int(wave.size()))return 1.;
+        for(int j=mid-half;j<mid+half;j+=3){
+            double a=wave[j],b=wave[j-m]*(1.-f)+wave[j-m-1]*f;
+            aa+=a*a;bb+=b*b;ab+=a*b;
+        }
+        return ab/sqrt(1.e-16+aa*bb);
+    }
     void measure(int ms,float *out){
         Frame lastBlock{};
         double w[2*wing];
@@ -64,9 +82,12 @@ struct Experiment {
             double ph=atan2(v.y*lastBlock.x-v.x*lastBlock.y,v.x*lastBlock.x+v.y*lastBlock.y);
             double delta=1200.*log2(fmax(.01,1.+ph/(angle*step)));
             double z=fmax(1.e-12,v.energy-sq(v.p));
+            double lag=2*pi*rateMS/angle;
+            int pos=(j+pad)*rateMS;
+            double best=fmax(similarity(pos,lag),fmax(similarity(pos,lag*.979),similarity(pos,lag*1.021)));
             double a[]={delta,10.*log10(v.level+1.e-16),10.*log10(v.radiated+1.e-16),
                 10.*log10(z),v.amp()/z,v.jet,v.oral,v.grip,v.gap,v.closed,
-                sqrt(v.hf/(v.radiated+1.e-16))*48000./(2*pi)};
+                sqrt(v.hf/(v.radiated+1.e-16))*48000./(2*pi),best};
             for(double u:a)*out++=float(u);
             lastBlock=v;
         }
@@ -99,6 +120,6 @@ extern "C" void assay(const double *cmd,int from,int before,int releaseBefore,in
         if(event!=-999)v->touch(event);
         for(int j=0;j<ms+wing;j++)curve.stepMS(j,*v);
         curve.measure(ms,out);
-        out+=((ms+pad-wing+step-1)/step)*11;
+        out+=((ms+pad-wing+step-1)/step)*12;
     }
 }

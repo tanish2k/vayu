@@ -49,7 +49,7 @@ def fit(jobs,tasks=7):
 def movement(n,s,j=0,ia=0,ib=0):
     saved=np.load(file(n,s,j))
     p=picked(n,s,j)
-    if abs(saved['p']-table([p])[0]).max()>2.e-8:raise ValueError((n,s,j))
+    if abs(saved['p']-table([p])[0,:len(saved['p'])]).max()>2.e-8:raise ValueError((n,s,j))
     p.update(begin.movement(saved['first'][ia]))
     p.update(finish.movement(saved['last'][ib]))
     return p

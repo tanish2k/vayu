@@ -1,7 +1,5 @@
 import panel from './generated/controls.json'
-import gentle from '../data/keymap0.json'
-import normal from '../data/keymap1.json'
-import bright from '../data/keymap2.json'
+import {body as bb,gesture} from './concert'
 import willow from '../data/willow.json'
 import players from '../data/players.json'
 import faces from '../data/embouchures.json'
@@ -10,7 +8,7 @@ import type {Pose,Piece} from './sound'
 export const pieces=compositions as unknown as Piece[]
 export const defaults:Pose=Object.fromEntries(panel.map(p=>[p.name,p.init]))
 export const idx:Record<string,number>=Object.fromEntries(panel.map((p,i)=>[p.name,i]))
-export const maps=[gentle,normal,bright]
+export {gesture as fromMap}
 export const clamp=(x:number,a=0,b=1)=>Math.min(b,Math.max(a,x))
 export const keyName=(n:number)=>['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'][n%12]+(Math.floor(n/12)-1)
 export const noteHz=(n:number)=>440*Math.pow(2,(n-69)/12)
@@ -19,7 +17,6 @@ export const feel:Pose[]=[
   {attack:74,release:359,tonguing:.43,shaping:.70},
   {attack:46,release:231,tonguing:.83,shaping:.58}
 ]
-export const bb:Pose={horn:1,fieldModel:1,length:1355,radius:5.825,cup:1.645,throat:1.752,neck:10.37,gain:.145}
 export const holes=Array.from({length:19},(_,i)=>i)
 export const portKeys=holes.flatMap(i=>['at'+i,'wall'+i,'vent'+i])
 export const reedBody=willow.body as Pose
@@ -72,7 +69,7 @@ export const patches:Patch[]=[
     ...faces[11],pressure:2110,grip:.83,coordinate:1,room:.32,distance:.91,decay:.52,gain:2.31,air:.87,motion:.94,vibrato:.11,
     attack:116,release:578,tonguing:.29,beginGap:.134,beginHz:-.026,
     endHzA:.01,endHzB:-.032,endQ:.013,endStretch:.011,endLean:.034,endGapA:.067,endGapB:.126,taper:.63}},
-  {id:'bb',keyboard:[52,82],name:'B♭ trumpet',type:'LIP · THREE VALVES',phrase:'blue',color:'#e3b558',body:{...bb,...normal[6].settings,room:.36,motion:.59,air:.9,vibrato:.077}},
+  {id:'bb',keyboard:[52,82],name:'B♭ trumpet',type:'LIP · THREE VALVES',phrase:'blue',color:'#e3b558',body:{...bb,...gesture(58,1)}},
   {id:'willow',keyboard:[50,82],name:'Willow',type:'SINGLE REED · 19 HOLES',phrase:'leaf',color:'#715340',body:{
     ...reedBody,...reedPose(58,1,1),motion:.66,air:1.02,vibrato:.031,room:.35}},
 ]
@@ -81,12 +78,4 @@ export function bound(k:string,n:number){
   const c=panel[idx[k]]
   if(!c||!Number.isFinite(n))return defaults[k]??0
   return clamp(n,c.min,c.max)
-}
-export function fingering(note:number,style:number){return maps[style][note-52]}
-export function fromMap(note:number,style:number,expression:number){
-  const row=fingering(note,style)
-  const v:Pose={...row.settings}
-  v.pressure*=expression
-  v.hz*=1+(expression-1)*row.flex
-  return v
 }
