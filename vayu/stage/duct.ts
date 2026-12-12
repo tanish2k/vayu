@@ -1,0 +1,62 @@
+import {Vector3,BufferGeometry,BufferAttribute,DynamicDrawUsage,Mesh,Material,CatmullRomCurve3} from 'three'
+import {V,Q,X,Y,Z,range,clamp,diff,plane} from './space'
+import {full} from './forms'
+
+// Parallel-transport frame along an articulated centreline. 'x' is the
+// anatomical lateral direction for the oral part of the tube.
+export class Duct extends Mesh<BufferGeometry>{
+ readonly points:Vector3[]
+ width:Float32Array
+ depth:Float32Array
+ indexOf:Float32Array
+ flow:Float32Array
+ constructor(readonly steps:number,readonly sides:number,material:Material,name:string){
+   const g=new BufferGeometry(),idx:number[]=[]
+   const count=(steps+1)*sides
+   for(let j=0;j<steps;j++){
+     for(let k=0;k<sides;k++){
+       const a=j*sides+k,b=j*sides+(k+1)%sides
+       idx.push(a,b,a+sides,a+sides,b,b+sides)
+     }
+   }
+   g.setIndex(idx)
+   for(const name of ['position','normal','site']){
+     g.setAttribute(name,new BufferAttribute(new Float32Array(count*3),3).setUsage(DynamicDrawUsage))
+   }
+   super(g,material)
+   this.name=name
+   this.frustumCulled=false
+   this.points=Array.from({length:steps+1},()=>V())
+   this.width=new Float32Array(steps+1)
+   this.depth=new Float32Array(steps+1)
+   this.flow=new Float32Array(steps+1)
+   this.indexOf=new Float32Array(steps+1)
+ }
+ populate(path:Vector3[]){
+   const track=new CatmullRomCurve3(path,false)
+   for(let j=0;j<=this.steps;j++)track.getPointAt(j/this.steps,this.points[j])
+ }
+ build(normal=Z){
+   const {geometry:g,steps,sides,points:p,indexOf,flow}=this
+   let a=diff(p[1],p[0]).normalize()
+   const u=plane(a,Math.abs(a.dot(normal))<.99?normal:X)
+   const v=V(),r=Q(),c=V(),n=V(),d=V()
+   const pos=g.getAttribute('position'),norm=g.getAttribute('normal'),site=g.getAttribute('site')
+   for(let i=0,k=0;i<=steps;i++){
+     d.copy(p[Math.min(i+1,steps)]).sub(p[Math.max(0,i-1)]).normalize()
+     r.setFromUnitVectors(a,d);u.applyQuaternion(r);a.copy(d)
+     v.crossVectors(d,u)
+     const x=this.width[i],y=this.depth[i]
+     for(let j=0;j<sides;j++,k++){
+       const angle=full*j/sides
+       const h=Math.cos(angle),w=Math.sin(angle)
+       c.copy(p[i]).addScaledVector(u,x*h).addScaledVector(v,y*w)
+       n.copy(u).multiplyScalar(y*h).addScaledVector(v,x*w).normalize()
+       pos.setXYZ(k,c.x,c.y,c.z);norm.setXYZ(k,n.x,n.y,n.z)
+       site.setXYZ(k,indexOf[i],i/steps,flow[i])
+     }
+   }
+   pos.needsUpdate=norm.needsUpdate=site.needsUpdate=true
+   g.boundingSphere=null;g.boundingBox=null
+ }
+}

@@ -1,0 +1,147 @@
+import {BufferGeometry,BufferAttribute,Mesh,ShaderMaterial,WebGLRenderTarget,WebGLRenderer,PerspectiveCamera,OrthographicCamera,Vector2,Scene,HalfFloatType,UnsignedIntType,DepthTexture,NearestFilter,LinearFilter,Texture,Color} from 'three'
+
+// Keep light in linear HDR through the glass and the lens. Only the last
+// pass applies a display curve. The depth of the opaque room controls
+// foreground occlusion in the glass shader.
+const v=`
+varying vec2 uvp;
+void main(){uvp=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}
+`
+const copy=`uniform sampler2D src;varying vec2 uvp;
+void main(){gl_FragColor=texture2D(src,uvp);}`
+const down=`
+uniform vec2 px;
+uniform sampler2D src;
+uniform float first;
+varying vec2 uvp;
+vec3 tap(float i,float j){
+  vec3 c=texture2D(src,uvp+vec2(i,j)*px).rgb;
+  if(first>.5){
+    float l=max(c.r,max(c.g,c.b));
+    c*=smoothstep(.28,1.26,l)*mix(.37,1.,smoothstep(.39,3.,l))/(1.+.022*l);
+  }
+  return c;
+}
+void main(){
+ vec3 a=tap(0.,0.)*4.;
+ vec3 b=tap(-1.,-1.)+tap(1.,-1.)+tap(-1.,1.)+tap(1.,1.);
+ gl_FragColor=vec4((a+b)*.125,1.);
+}`
+const up=`
+uniform vec2 px;
+uniform sampler2D src;
+uniform sampler2D original;
+varying vec2 uvp;
+vec3 tap(float i,float j){return texture2D(src,uvp+vec2(i,j)*px).rgb;}
+void main(){
+ vec3 a=tap(-1.,0.)+tap(1.,0.)+tap(0.,-1.)+tap(0.,1.);
+ vec3 b=tap(-.5,-.5)+tap(.5,-.5)+tap(-.5,.5)+tap(.5,.5);
+ vec3 c=texture2D(original,uvp).rgb;
+ gl_FragColor=vec4(c+(a+2.*b)*(.84/12.),1.);
+}`
+const grade=`
+uniform sampler2D src,bloomTex;
+uniform float exposure,bloom,grain,phase,fade;
+uniform vec2 px;
+varying vec2 uvp;
+float noise(vec2 v){
+  vec3 u=fract(vec3(v.xyx)*vec3(.1031,.1030,.0973));
+  u+=dot(u,u.yxz+33.33);
+  return fract((u.x+u.y)*u.z);
+}
+vec3 display(vec3 v){
+  v=max(v,0.);
+  vec3 a=v*(2.51*v+.03);
+  vec3 b=v*(2.43*v+.59)+.14;
+  vec3 g=a/b;
+  return clamp(g,0.,1.);
+}
+void main(){
+  vec2 uv=uvp;
+  vec2 a=uv-.5;
+  float vignette=1.-.58*smoothstep(.115,.62,dot(a,a));
+  vec3 x=texture2D(src,uv).rgb;
+  vec3 b=texture2D(bloomTex,uv).rgb;
+  x+=b*vec3(1.0,.84,.73)*bloom;
+  vec3 rgb=display(x*exposure*vignette);
+  rgb+=vec3(.00068,.0006,.0006);
+  gl_FragColor=vec4(rgb,1.);
+  #include <colorspace_fragment>
+  float grainValue=noise(gl_FragCoord.xy+phase*vec2(47.,97.))-.5;
+  gl_FragColor.rgb=clamp((gl_FragColor.rgb+grainValue*grain)*fade,0.,1.);
+}`
+function sheet(fragmentShader:string,uniforms:Record<string,unknown>={}){
+ return new ShaderMaterial({uniforms:Object.fromEntries(Object.entries({src:null,px:new Vector2(),...uniforms}).map(([k,value])=>[k,{value}])),vertexShader:v,fragmentShader,depthTest:false,depthWrite:false})
+}
+function hdr(depthBuffer=false,samples=0){
+ const r=new WebGLRenderTarget(8,8,{type:HalfFloatType,depthBuffer,samples,minFilter:LinearFilter,magFilter:LinearFilter,generateMipmaps:false})
+ return r
+}
+export class Lens{
+ base=hdr(true,4)
+ film=hdr(true,4)
+ eye=new OrthographicCamera(-1,1,1,-1,0,1)
+ flat=new Scene()
+ glass=new Scene()
+ plate=sheet(copy)
+ low=sheet(down,{first:0})
+ high=sheet(up,{original:null})
+ finish=sheet(grade,{exposure:.88,bloom:.103,grain:.013,phase:0,fade:1,bloomTex:null})
+ pyramid=Array.from({length:6},()=>hdr())
+ diffusion=Array.from({length:5},()=>hdr())
+ quad:Mesh<BufferGeometry,ShaderMaterial>
+ size=new Vector2()
+ clear=new Color(0x1d1411)
+ constructor(public renderer:WebGLRenderer){
+   renderer.autoClear=false
+   const g=new BufferGeometry()
+   g.setAttribute('position',new BufferAttribute(new Float32Array([-1,-1,0,3,-1,0,-1,3,0]),3))
+   this.quad=new Mesh(g,this.plate)
+   this.quad.frustumCulled=false
+   this.flat.add(this.quad)
+   const d=new DepthTexture(8,8,UnsignedIntType)
+   d.minFilter=NearestFilter;d.magFilter=NearestFilter
+   this.base.depthTexture=d
+ }
+ resize(width:number,height:number){
+   this.size.set(width,height)
+   this.renderer.setSize(width,height,false)
+   this.base.setSize(width,height);this.film.setSize(width,height)
+   for(let j=0;j<this.pyramid.length;j++){
+     width=Math.ceil(width/2);height=Math.ceil(height/2)
+     this.pyramid[j].setSize(width,height)
+     this.diffusion[j]?.setSize(width,height)
+   }
+ }
+ pass(material:ShaderMaterial,input:WebGLRenderTarget,output:WebGLRenderTarget|null){
+   material.uniforms.src.value=input.texture
+   material.uniforms.px.value.set(1/input.width,1/input.height)
+   this.quad.material=material
+   this.renderer.setRenderTarget(output)
+   this.renderer.render(this.flat,this.eye)
+ }
+ render(scene:Scene,view:PerspectiveCamera,t:number){
+   const r=this.renderer
+   r.setRenderTarget(this.base)
+   r.setClearColor(this.clear)
+   r.clear(true,true,true)
+   r.render(scene,view)
+   this.pass(this.plate,this.base,this.film)
+   r.clearDepth()
+   r.render(this.glass,view)
+   let prev=this.film
+   for(let i=0;i<this.pyramid.length;i++){
+      this.low.uniforms.first.value=i===0?1:0
+      this.pass(this.low,prev,this.pyramid[i])
+      prev=this.pyramid[i]
+   }
+   for(let i=this.diffusion.length-1;i>=0;i--){
+     this.high.uniforms.original.value=this.pyramid[i].texture
+     this.pass(this.high,prev,this.diffusion[i])
+     prev=this.diffusion[i]
+   }
+   this.finish.uniforms.bloomTex.value=prev.texture
+   this.finish.uniforms.phase.value=Math.floor(t*24)%60
+   this.pass(this.finish,this.film,null)
+ }
+}

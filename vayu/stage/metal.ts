@@ -31,26 +31,29 @@ void main(){
   float bell=step(5.5,kind)*step(kind,6.5);
   float inner=step(6.5,kind)*step(kind,7.5);
   float tone=step(7.5,kind);
-  vec3 gold=vec3(.96,.554,.16);
-  if(kind<.5)gold=vec3(.925,.397,.088);
+  vec3 gold=vec3(.93,.503,.19);
+  if(kind<.5)gold=vec3(.91,.351,.085);
   gold=mix(gold,vec3(.79,.77,.719),shaft);
   gold=mix(gold,vec3(.12,.063,.032),dark);
   gold=mix(gold,vec3(.17,.125,.087),cut);
   gold=mix(gold,vec3(.887,.325,.095),tone);
   // Thin clear lacquer, brushed nickel on the moving ports, and shell inlay.
-  float roughness=.016+.04*shaft+.034*cut+.042*dark;
+  float roughness=.008+.073*shaft+.034*cut+.042*dark;
   float fade=1.-smoothstep(.07,.47,fwidth(info.z));
   float brushing=fade*(sin(info.z*68.)+.8*sin(info.z*102.+sin(info.z*5.)));
   float ripple=sin(info.y*389.56)*.00036;
   n=normalize(n+vec3(ripple+.00052*brushing,(.00044+.004*shaft)*brushing,ripple));
   vec3 r=reflect(-v,n);
-  vec3 env=studio(P,r,roughness);
+  float footprint=min(1.2,.52*max(length(dFdx(r)),length(dFdy(r))));
+  vec3 env=studio(P,r,roughness+min(.21,footprint));
+  env*=.524/(1.+footprint*.44);
+  env*=mix(.77,1.,sin(local.x*.036+local.y*.027));
   vec3 f=fresnel(gold,nv);
   float lacquer=.045+.72*pow(1.-nv,5.);
   f=mix(f,vec3(1.),lacquer*.62);
   float edge=pow(1.-nv,3.);
   vec3 col=env*f*vec3(.91,.79,.66);
-  col+=gold*(.057+.205*edge)*warm;
+  col+=gold*(.032+.155*edge)*warm;
   col+=sun*f*glare(r,vec3(.62,.88,-.42)-P*.00021,.00055)*23.;
   col+=warm*f*glare(r,vec3(-.6,.6,.61),.00045)*6.;
   if(inner>.5){
@@ -64,6 +67,10 @@ void main(){
     col=mix(vec3(.81,.58,.42),vec3(1.,.91,.79),p)*(.32+1.22*max(dot(n,normalize(vec3(-.15,1.,.26))),0.))+.15*env;
   }
   float alpha=1.;
+  if(shaft>.5){
+    float shadow=smoothstep(4.,9.6,info.w);
+    col=col*.58*(.11+.89*shadow)+vec3(.17,.14,.123)*(.15+.85*shadow)*(.965+.04*brushing);
+  }
   if(shell==1){
     float bevel=smoothstep(.18,.67,nv);
     alpha=1.-openShell*bevel*.96;

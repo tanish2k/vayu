@@ -1,4 +1,4 @@
-import {Mesh,Material,Vector3,Quaternion} from 'three'
+import {Mesh,Material,Vector3,Quaternion,BufferAttribute} from 'three'
 import {Frame,V,Q,X,Y,Z,yaw,tilt,roll,vec,clamp,mix,range,ease,diff,basis,plane,pivot} from './space'
 import {Surface,skin} from './surface'
 import human from '../art/anatomy.json'
@@ -56,9 +56,17 @@ export class Player{
    this.skin.frustumCulled=false
    this.skin.name='Glass player'
    const {raw}=surf
-   const features:number[]=[]
+   const features=new Float32Array(raw.length)
+   const bands=new Float32Array(surf.xyz.length)
    for(let i=0,k=0;k<raw.length;i+=11,k+=3){
      const x=raw[k]=layout[i],y=raw[k+1]=layout[i+1],z=raw[k+2]=layout[i+2]
+     for(let b=0;b<4;b++){
+       const id=layout[i+3+b],weight=layout[i+7+b]
+       if(id<3)continue
+       const side=id>=24?1:0
+       features[k+side]+=weight
+       if((id-3)%21>=5)features[k+2]+=weight
+     }
      if(y<670&&Math.abs(x)<222)this.chest.push(k,range(y,198,444)*range(y,685,543)*range(Math.abs(x),224,141))
      if(y>678&&y<819&&z>87){
        const g=Math.hypot(x,y-739.4)
@@ -68,6 +76,8 @@ export class Player{
      }
    }
    this.surf.refine(raw,this.surf.data)
+   this.surf.refine(features,bands)
+   this.surf.setAttribute('mask',new BufferAttribute(bands,3))
    this.def=raw.slice()
  }
  private write(i:number,q:Quaternion,t:Vector3){
