@@ -86,3 +86,19 @@ The encoder reads each image sequence directly. All four versions use progressiv
 Use `build/Launch/index.html` to review the film and copy drafts. `build/Vayu-for-X.zip` contains the smaller transfer folder, including the three videos for social use. The 4K film stays separate. No tool posts to X. Choose **Through glass** to compare the two stills. Choose **Watch both** to compare the moving views. The release folder includes SRT captions, JPEGs, alt text, attribution, the score and an audio master.
 
 Set `WEBKIT=1` to repeat the page test in WebKit. In either folder, use `shasum -a 256 -c Checksums.sha256` to check every file. The browser test intercepts copy actions in its own context. It makes no network requests.
+
+## Listen without the film
+
+After `record.mjs`, `expose.mjs` and `glass.mjs`, use these commands from the repository root.
+
+```sh
+node vayu/tools/film/listen.mjs
+node vayu/tools/film/listening/check.mjs
+WEBKIT=1 node vayu/tools/film/listening/check.mjs --edge
+```
+
+Open `build/Listening/index.html` to play the eight studies. Use `build/Vayu-listening.zip` to move the folder to another computer. The player needs no network connection. The Apple Lossless file also works on its own. It contains eight chapters and the cover.
+
+The first seven studies come from Sotto. The last track is the 88-second VĀYU solo. The player uses the waveform of the finished recording for navigation. The synthesiser has no dependency on these recordings.
+
+The program measures each duration in stereo sample pairs. The first and last studies keep their original samples. The middle six use static gains and triangular dither. The two tube comparisons use the same gain adjustment. The program checks the Apple Lossless file against the complete 24-bit PCM signal. It verifies the embedded cover and all chapter start times.
