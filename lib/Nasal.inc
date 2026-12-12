@@ -48,7 +48,10 @@
                     double folds=i<3?1.36:3.55;
                     tube[i].set(mm,length,folds,previous,31.,20600.,1.,0.,extra);
                     previous=.5*rho*length/S;
-                    if(i==2)tube[i].quadratic=.72*rho/sq(S);
+                    // Effective contraction and turning at the nasal
+                    // valve. Discharge coefficient about 0.63, estimated
+                    // against steady pressure versus total flow.
+                    if(i==2)tube[i].quadratic=1.27*rho/sq(S);
                     if(!i)tube[i].quadratic=.29*rho/sq(S);
                 }
                 if(right){

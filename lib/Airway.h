@@ -34,7 +34,54 @@ struct Airway {
             double q=flow;flow+=d1;d1+=d2;d2+=d3;return q;
         }
     } motion[oral];
+    // Positive-real approximations of the viscous series impedance and
+    // thermal shunt admittance. All rates are shared across cross sections.
+    struct Boundary {
+#include "Boundary.inc"
+        double u[terms]{},p[terms]{},R[terms]{},G[terms]{};
+        double series{},shunt{};
+        void set(double inverseRadius,double mass,double compliance,double &M,double &C){
+            double j=limit(inverseRadius*.025-1.,0.,53.9999999);
+            int i=(int)j;
+            auto value=[&](int port,int k){
+                return mix(gain[i][port][k],gain[i+1][port][k],j-i);
+            };
+            series=shunt=0.;
+            for(int k=0;k<terms;k++){
+                R[k]=mass*value(0,k);
+                G[k]=compliance*value(1,k);
+                series+=R[k];shunt+=G[k];
+            }
+            M+=mass*value(0,terms)/d;
+            C+=compliance*value(1,terms)/d;
+        }
+        void history(double &head,double &inlet)const{
+            double a=0.,b=0.;
+            for(int k=0;k<terms;k++){
+                a+=u[k]*R[k];
+                b+=p[k]*G[k];
+            }
+            head+=a;inlet+=b;
+        }
+        void update(double v,double z){
+            for(int k=0;k<terms;k++){
+                u[k]+=relax[k]*(v-u[k]);
+                p[k]+=relax[k]*(z-p[k]);
+            }
+        }
+        double gas()const{
+            double x=0.;
+            for(int k=0;k<terms;k++)x+=G[k]*p[k]*(1./rates[k]+d);
+            return x;
+        }
+        double energy()const{
+            double x=0.;
+            for(int k=0;k<terms;k++)x+=(G[k]*sq(p[k])+R[k]*sq(u[k]))*(1./rates[k]+d);
+            return x*.5;
+        }
+    };
     struct Cell {
+        Boundary layer;
         double P{},U{},W{},D{}; // pressure, flow through inlet, wall speed, dilation
         double mass{},conduct{},loss{},quadratic{};
         double spring{},body{},surface{},yield{};
@@ -53,24 +100,28 @@ struct Airway {
             spring=branch?3.35e6:1.27e6;
             body=wall/d;
             yield=1./(body+damping+d*spring);
-            // Tube friction and a mean viscothermal resistance near 1 kHz.
-            const double drag=8*pi*1.854e-5*dx*multiplicity/sq(S);
-            loss=drag+.66*rho*c*dx/S*sqrt(multiplicity*1.e-4/S)+linear;
+            // Steady laminar drag is separate from the unsteady losses.
+            const double drag=8*pi*1.85e-5*dx*multiplicity/sq(S);
+            layer.set(sqrt(pi*multiplicity/S),rho*dx/S,volume/bulk,mass,conduct);
+            loss=drag+linear;
             quadratic=0.;drive=0.;
         }
         // Thevenin reduction, advancing one branch towards the lips.
         void reduce(double head,double z,double expansion=0.){
-            double r=loss+quadratic*fabs(q);
+            double r=loss+layer.series+quadratic*fabs(q);
+            double history=0.;
+            layer.history(head,history);
             admit=1./(z+mass+r);
             q0=admit*(head+drive+mass*U);
             w0=yield*(body*W-spring*D);
-            res=1./(conduct+admit+surface*yield);
-            p0=res*(conduct*P+q0-surface*w0-expansion);
+            res=1./(conduct+admit+surface*yield+layer.shunt);
+            p0=res*(conduct*P+q0+history-surface*w0-expansion);
         }
         // Continuity, from the end of the mouth back to the lungs.
         double solve(double u){
             p=p0-res*u;
             q=q0-admit*p;
+            layer.update(q,p);
             const double w=w0+yield*p;
             P+=inv*(p-P);U+=inv*(q-U);
             acceleration=(w-W)/d;
@@ -152,9 +203,10 @@ struct Airway {
                 linear=.026*rho*c/glottisArea;
             }
             auto &cell=node[k];
-            double c0=cell.conduct,s0=cell.surface;
+            double c0=cell.conduct,s0=cell.surface,thermal=cell.layer.gas();
             cell.set(S,h,1.,previous,16.*wallScale,13800.*sqrt(wallScale),0.,linear,extra);
-            double shift=(cell.conduct-c0)*d*cell.P+(cell.surface-s0)*cell.D;
+            double shift=(cell.conduct-c0)*d*cell.P+(cell.surface-s0)*cell.D
+                         +(cell.layer.gas()-thermal);
             motion[k-lower].set(S*h*1.e-6,shift);
             previous=.5*rho*h/(S*1.e-6);
         }

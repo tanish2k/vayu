@@ -7,7 +7,7 @@ using namespace sotto;
 static double energy(const Airway& a){
     double all=Airway::capacity*sq(a.terminal);
     for(const auto& j:a.node)
-        all+=(j.mass*sq(j.U)+j.conduct*sq(j.P)+j.surface*j.body*sq(j.W))*Airway::d
+        all+=2.*j.layer.energy()+(j.mass*sq(j.U)+j.conduct*sq(j.P)+j.surface*j.body*sq(j.W))*Airway::d
            +j.spring*j.surface*sq(j.D);
     return .5*all;
 }
@@ -25,10 +25,10 @@ int main(){
         init(a,43.-9.*t,.75-.63*t,tip,.3+.51*t);
         for(int k=0;k<96;k++){
             for(auto &src:a.motion)balance+=dt*src.flow;
-            for(auto &j:a.node){storage-=a.d*j.conduct*j.P;tissue-=j.surface*j.D;}
+            for(auto &j:a.node){storage-=a.d*j.conduct*j.P+j.layer.gas();tissue-=j.surface*j.D;}
             a.prepare(0.);
             a.tick(0.);
-            for(auto &j:a.node){storage+=a.d*j.conduct*j.P;tissue+=j.surface*j.D;}
+            for(auto &j:a.node){storage+=a.d*j.conduct*j.P+j.layer.gas();tissue+=j.surface*j.D;}
             volume+=dt*a.inlet;
             peak=fmax(peak,fabs(a.mouth));
             qmax=fmax(qmax,fabs(a.inlet));

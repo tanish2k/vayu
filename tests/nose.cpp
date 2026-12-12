@@ -9,7 +9,7 @@ using Cell=Airway::Cell;
 using Branch=Duct::Sinus;
 constexpr double d=Airway::d;
 static double E(const Cell &c){
-    return .5*(d*(c.mass*sq(c.U)+c.conduct*sq(c.P)+c.surface*c.body*sq(c.W))
+    return c.layer.energy()+.5*(d*(c.mass*sq(c.U)+c.conduct*sq(c.P)+c.surface*c.body*sq(c.W))
                +c.spring*c.surface*sq(c.D));
 }
 static double E(const Branch& b){
@@ -48,12 +48,13 @@ int main(){
     }
     double r=150./(n.flow*1.e6);
     printf("At 150 Pa, %.2f L/s, resistance %.3f Pa s/cm3\n",n.flow*1.e3,r);
+    assert(.12<r&&r<.38);
     assert(fabs(n.left.flow+n.right.flow-n.flow)<1.e-9);
     RNG rng;
     for(double a:{.5,13.,29.,78.,135.,180.}){
         Duct b;b.set(a,0.);b.a=b.target;
         double total=0.,worst=0.,input=0.,output=0.;
-        for(int k=0;k<26000;k++){
+        for(int k=0;k<96000;k++){
             double prev=stored(b);
             double p=k<4000?rng.white()*92.:0.;
             b.prepare(0.,0.,0.);

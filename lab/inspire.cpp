@@ -30,6 +30,12 @@ static void spectrum(const double *p,double *out){
             double d=1./n.yield-n.body-n.spring*a.d;
             C y=s*(n.conduct*a.d)+n.surface/(d+w*s+n.spring/s);
             z+=n.mass*a.d*s+n.loss+n.quadratic*2.*Q;
+            for(int k=0;k<n.layer.terms;k++){
+                double pole=n.layer.rates[k];
+                auto h=s*(1.+pole*a.d)/(s+pole);
+                z+=n.layer.R[k]*h;
+                y+=n.layer.G[k]*h;
+            }
             auto h=1./(1.+y*z);
             z*=h;alpha*=h;
         }
