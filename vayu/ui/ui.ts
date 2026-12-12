@@ -1,3 +1,4 @@
+import {Book} from '../book/book'
 import {install} from './markup'
 import {Gestures,type Shell} from './gestures'
 import {Gauges,duration} from './gauges'
@@ -21,9 +22,10 @@ export class UI implements Shell{
   replay:Replay
   hud:HTMLElement
   manual:HTMLDialogElement
+  book:Book
   clock=0
   rack=false
-  enabled=()=>!this.manual.open
+  enabled=()=>!this.manual.open&&!this.book.open
   private notice=0
   private last=.86
   private awake=0
@@ -37,6 +39,22 @@ export class UI implements Shell{
      this.controls=new Rack(audio,this.pad)
      this.gauge=new Gauges(audio,d,this.pad)
      this.bubble=new Hover(audio,d,this.pad)
+     this.book=new Book(()=>{
+        this.manual.close()
+        this.pad.release();this.bubble.close()
+        if(audio.recording)audio.record()
+     },part=>{
+        this.skip()
+        d.hud=true
+        this.rack=false
+        if(part){
+           d.focus(part)
+           d.flow=true
+           d.section=true
+           this.view()
+        }else this.mode('play')
+        void audio.unlock()
+     })
      audio.onUpdate=()=>this.view()
      audio.onError=why=>this.show(why)
      this.replay=new Replay(d,audio,this.pad,()=>this.view(),text=>this.show(text))
@@ -49,7 +67,7 @@ export class UI implements Shell{
         if(e.target===this.manual&&!this.manual.matches(':hover'))this.manual.close()
      }
      document.addEventListener('fullscreenchange',()=>this.view())
-     window.addEventListener('pointerdown',e=>{if(e.isTrusted&&!audio.ready)void audio.unlock()},{capture:true})
+     window.addEventListener('pointerdown',e=>{if(e.isTrusted&&!audio.ready&&this.enabled()&&!(e.target as Element)?.closest?.('#about'))void audio.unlock()},{capture:true})
      this.view()
   }
   view(){
@@ -109,6 +127,7 @@ export class UI implements Shell{
     }catch{this.show('Fullscreen is unavailable in this browser')}
   }
   escape(){
+    if(this.book.open){this.book.close();return true}
     if(this.manual.open){this.manual.close();return true}
     const {d}=this
     if(!d.entered){this.skip();return true}
@@ -124,6 +143,7 @@ export class UI implements Shell{
   key(c:string){
     const {d,audio:a}=this
     switch(c){
+      case 'KeyN':this.book.show();break
       case 'KeyH':d.hud=!d.hud;this.bubble.close();break
       case 'KeyM':
         if(a.volume>0){this.last=a.volume;a.level(0)}else a.level(this.last)

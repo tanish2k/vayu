@@ -15,11 +15,11 @@ Page numbers refer to the printed pages in the supplied edition. These are engin
 
 | Chapter | Consequence for this project |
 | --- | --- |
-| 8, pp. 172–203 | At low frequency a closed–open cylinder supports the odd series. Wall drag changes phase and magnitude. The radiating load adds length at low frequency. Horn curvature changes reflection. Use delays, causal losses and an end load. Measure the assembled response. |
+| 8, pp. 172–204 | At low frequency a closed–open cylinder supports the odd series. Wall drag changes phase and magnitude. The radiating load adds length at low frequency. Horn curvature changes reflection. Use delays, causal losses and an end load. Measure the assembled response. |
 | 13, pp. 347–364 | The valve must supply energy to make up for the load. Include the player's acoustical impedance. Integrate the onset in time. Check both thresholds and the response to changes in pressure. |
 | 14, pp. 365–393 | The cup stores compression. The narrow throat stores kinetic energy. The combined impedance peaks differ from those of the tube. The played frequency can differ again. Evaluate the radiated sound separately. Compare partials over a crescendo. |
-| 15, pp. 394–423 | An inward reed responds with the opposite sign. A row of open holes changes cutoff and directivity. A change to lip tension cannot reproduce a clarinet. Distinguish a simple reed pipe from a clarinet. |
-| 16, pp. 424–466 | For a flue, a disturbance travels along a moving jet at a fraction of its speed. The drive depends on the edge, opening and travel time. A jet source needs a separate feedback law. |
+| 15, pp. 394–425 | An inward reed responds with the opposite sign. A row of open holes changes cutoff and directivity. A change to lip tension cannot reproduce a clarinet. Distinguish a simple reed pipe from a clarinet. |
+| 16, pp. 426–466 | For a flue, a disturbance travels along a moving jet at a fraction of its speed. The drive depends on the edge, opening and travel time. A jet source needs a separate feedback law. |
 | 17, pp. 467–493 | Pipe diameter affects losses, buildup and balance across a rank. Wind supply and mouth geometry affect the attack. Check time-dependent partial levels, including upper modes during startup. |
 
 Chapters 4–7 also connect mechanical impedance, nonlinear mode locking, acoustic power and radiation. These distinctions matter most at the threshold.
@@ -94,7 +94,7 @@ These results measure the live key gestures at one revision. They cannot indicat
 
 ## Partially depressed pistons
 
-[Harrison-Harsley, sections 5.2 and Appendix C](https://www.acoustics.ed.ac.uk/wp-content/uploads/Theses/Harrison_Reginald__PhDThesis_UniversityOfEdinburgh_2018.pdf) compares simulated partial openings with a tube and piston measured at 2 mm increments. [Harrison and Chick](https://www.ness.music.ed.ac.uk/wp-content/uploads/2014/05/harrison.pdf) report additional impedance peaks at intermediate settings. [Widholm](https://www.ioa.org.uk/system/files/proceedings/g._widholm_the_influence_of_valve_mechanism_on_the_microstructure_of_slurs_played_with_brass_wind_instruments.pdf) describes the dependence of slurs on the valve's location relative to standing waves.
+[Harrison-Harsley, sections 5.2 and Appendix C](https://www.acoustics.ed.ac.uk/wp-content/uploads/Theses/Harrison_Reginald__PhDThesis_UniversityOfEdinburgh_2018.pdf) compares simulated partial openings with a tube and piston measured at 2 mm increments. [Harrison and Chick](https://www.ness.music.ed.ac.uk/wp-content/uploads/2014/05/harrison.pdf) report additional impedance peaks at intermediate settings. [Widholm, ISMA 1997, pp. 407–412](https://www.widholm.at/publikationen/#:~:text=The%20Influence%20of%20Valve%20Mechanisms) describes the dependence of slurs on the valve's location relative to standing waves.
 
 The current piston has an inertial response to the finger and a spring return. The two apertures at each end equal the overlap of two circular holes. A small slug of air in each contraction has a normalized kinetic state, friction and flow-dependent drag. Instantaneous reflections between neighboring junctions are solved together. `tests/valves.cpp` checks local energy for 288,000 steps including motion. `tests/routing.py` moves the bank of three pistons to five places. On the design trumpet the seven lowest peaks stay within 1 Hz during full strokes at either limit. Halfway through the first stroke the third peak spans 37 Hz. This is a simulation result. Aperture shape, felt hardness, moving mass and bypass losses have not been measured on a particular production instrument.
 

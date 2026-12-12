@@ -6,7 +6,7 @@ const directions=[
  ['J K L','Press the three valves'],['1 – 6','Choose a lip register'],['A','Sustain with the keyboard'],
  ['↑ ↓','Change pressure'],['← →','Change tension'],
  ['T','Slow the motion'],['C','Open controls'],['H','Hide the display'],['F','Go fullscreen'],
- ['R','Reset the camera'],['Esc','Leave inspection or stop']
+ ['N','Open the notebook'],['M','Mute or unmute'],['R','Reset the camera'],['Esc','Leave inspection or stop']
 ]
 export function install(){
  const room=document.getElementById('room')!
@@ -14,7 +14,7 @@ export function install(){
  <button id="skip" type="button">Skip intro ${icon('skip')}</button>
  <div id="hud" class="hidden">
    <header>
-     <div class="logo"><h1>VĀYU</h1><span>B♭ Trumpet</span></div>
+     <div class="logo"><h1><button id="about" type="button" aria-label="About VĀYU, research and credits" aria-haspopup="dialog" title="About VĀYU · N">VĀYU<i aria-hidden="true">i</i></button></h1><span>B♭ Trumpet</span></div>
      <nav aria-label="View">
        <button id="play" type="button" aria-pressed="true">Play</button>
        <button id="inspect" type="button">Inspect</button>
@@ -86,5 +86,6 @@ export function install(){
     <p>You can also hold and drag with one finger or a mouse. Hover over the mouth or lungs for fine control. Double-click a part to move closer.</p>
     <div class="directions">${directions.map(([a,b])=>`<div><kbd>${a}</kbd><span>${b}</span></div>`).join('')}</div>
     <p id="inspectHint">In Inspect, drag to orbit, right-drag to pan and scroll to zoom. Hold A to play while you explore. The large note is written for B♭ trumpet. The smaller note is the sounding pitch.</p>
+    <button type="button" id="readNotes">Research, prompts and credits ${icon('right')}</button>
  </dialog>`)
 }

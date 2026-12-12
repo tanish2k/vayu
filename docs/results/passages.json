@@ -1,0 +1,29 @@
+{
+  "models": "Diagnostics at nominal test slide lengths. See tests/wind and vayu/tools/reactance.py.",
+  "increment": "DC phase length of the matched test section, relative to a straight reference. Columns show buttons 1, 2 and 3.",
+  "fields": "Errors in the scattering coefficients, internal pressure and normalized velocity. Limits in Hz.",
+  "ports": [
+    "000   DC increment  -1.79914 mm   error +0.000000 mm   transmitted 1.000000",
+    " 100   DC increment 175.96578 mm   error -0.000000 mm   transmitted 1.000000",
+    " 010   DC increment  89.53933 mm   error +0.000000 mm   transmitted 1.000000",
+    " 110   DC increment 267.30425 mm   error +0.000000 mm   transmitted 1.000000",
+    " 001   DC increment 284.77375 mm   error +0.000000 mm   transmitted 1.000000",
+    " 101   DC increment 462.53867 mm   error -0.000004 mm   transmitted 1.000000",
+    " 011   DC increment 376.11222 mm   error +0.000000 mm   transmitted 1.000000",
+    " 111   DC increment 553.87715 mm   error -0.000000 mm   transmitted 1.000000",
+    "56 transitions. Simultaneous overlaps 37568. Max pressure residual 2.021e-12 Pa, sum of flows 2.977e-16 L/s, shut port 0 L/s"
+  ],
+  "gate": [
+    "8064000 interface solves, 7126992 moving, 1046457 with both branches open.",
+    "Peak pressure 3888.3 Pa, isolated 2314.9 Pa, bypass flux 0.914 L/s.",
+    "Continuity error 3.5719e-16 L/s, shut leakage 0 L/s.",
+    "Power balance error 9.26597e-12 mW, energy created per sample 3.29592e-21 J."
+  ],
+  "cavity": [
+    "9 cavities. Max sample imbalance 1.033e-14, cumulative 7.315e-11, tail energy 3.552e-63",
+    "Hz [2300, 7700, 12000, 15000]",
+    "S, P, U peak error [[0.000333 0.001407 0.002633 0.005187]",
+    " [0.001914 0.003182 0.009072 0.044618]",
+    " [0.001925 0.002981 0.008446 0.051573]]"
+  ]
+}

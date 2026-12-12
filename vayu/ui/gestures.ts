@@ -20,7 +20,7 @@ export interface Shell{
 const switches=['KeyJ','KeyK','KeyL','ShiftLeft','ShiftRight','Space','KeyA']
 type Pinch=Event&{scale:number}
 const distance=(a:Hold,b:Hold)=>Math.hypot(a.lastX-b.lastX,a.lastY-b.lastY)
-const commandKeys=['KeyH','KeyF','KeyR','KeyT','KeyM','KeyC','KeyI','KeyP','Slash','Escape']
+const commandKeys=['KeyH','KeyF','KeyR','KeyT','KeyM','KeyC','KeyI','KeyP','KeyN','Slash','Escape']
 export class Gestures{
   private held=new Map<number,Set<string>>()
   private touches=new Map<number,Hold>()
@@ -87,7 +87,7 @@ export class Gestures{
     if(on&&(block||e.altKey||e.ctrlKey||e.metaKey))return
     if(e.key==='Escape'&&on){if(!e.repeat&&this.ui.escape())e.preventDefault();return}
     if(e.key==='Tab')return
-    if(!this.ui.enabled()&&on)return
+    if(!this.ui.enabled())return
     if(e.repeat&&!c.startsWith('Arrow')){
       if(c==='Space')e.preventDefault()
       return

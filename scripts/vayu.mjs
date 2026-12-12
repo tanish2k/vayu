@@ -16,9 +16,11 @@ write('app/generated/assets.ts','export const module64="'+b64('data/voice.wasm')
 const fonts='@font-face{font-family:Manrope;src:url(data:font/woff2;base64,'+b64('node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2')+') format("woff2");font-weight:200 800;font-display:swap}'
 const extent='@font-face{font-family:Manrope;src:url(data:font/woff2;base64,'+b64('node_modules/@fontsource-variable/manrope/files/manrope-latin-ext-wght-normal.woff2')+') format("woff2");font-weight:200 800;font-display:swap;unicode-range:U+0100-02BA,U+1E00-1EFF}'
 const mono='@font-face{font-family:Plex;src:url(data:font/woff2;base64,'+b64('node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2')+') format("woff2");font-weight:400;font-display:swap}'
+import {journal} from './journal.mjs'
 import {entrance,frame,hosted} from './edition.mjs'
 const [mark,paramsUI]=await Promise.all([entrance(),processors()])
-const styles=fonts+extent+mono+text('vayu/style.css')
+paramsUI.VAYU_BOOK=JSON.stringify(journal())
+const styles=fonts+extent+mono+text('vayu/style.css')+text('vayu/book/book.css')
 if(!process.argv.includes('--hosted')){
   const js=await bundle('vayu/main.ts',paramsUI)
   const html=await frame(mark,styles,js)

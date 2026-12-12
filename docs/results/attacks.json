@@ -1,0 +1,344 @@
+{
+  "source": "vayu/tools/intonation.mjs --full",
+  "model": "VĀYU • concert B♭ trumpet",
+  "units": "Sounding MIDI number and cents from equal temperament at A4 = 440 Hz",
+  "method": "Upper median of valid pitch estimates after 420 ms. Count an outlier above 15 cents or below 70% voiced observations.",
+  "effort": [
+    0,
+    0.25,
+    0.5,
+    0.75,
+    1,
+    1.25,
+    1.5,
+    1.75,
+    2
+  ],
+  "seeds": [
+    21577,
+    24701,
+    27825,
+    30949
+  ],
+  "overall": {
+    "trials": 1116,
+    "medianAbsolute": 1.555,
+    "minCents": -10.599,
+    "maxCents": 8.549,
+    "minVoicedFraction": 1,
+    "safetyTrips": 0,
+    "outliers": 0
+  },
+  "perNote": [
+    {
+      "soundingMidi": 52,
+      "trials": 36,
+      "medianAbsolute": 3.176,
+      "minCents": -10.599,
+      "maxCents": 1.015,
+      "minVoicedFraction": 1,
+      "safetyTrips": 0,
+      "outliers": 0
+    },
+    {
+      "soundingMidi": 53,
+      "trials": 36,
+      "medianAbsolute": 3.382,
+      "minCents": -7.658,
+      "maxCents": 7.929,
+      "minVoicedFraction": 1,
+      "safetyTrips": 0,
+      "outliers": 0
+    },
+    {
+      "soundingMidi": 54,
+      "trials": 36,
+      "medianAbsolute": 4.536,
+      "minCents": -6.838,
+      "maxCents": 8.179,
+      "minVoicedFraction": 1,
+      "safetyTrips": 0,
+      "outliers": 0
+    },
+    {
+      "soundingMidi": 55,
+      "trials": 36,
+      "medianAbsolute": 4.586,
+      "minCents": -9.985,
+      "maxCents": 7.001,
+      "minVoicedFraction": 1,
+      "safetyTrips": 0,
+      "outliers": 0
+    },
+    {
+      "soundingMidi": 56,
+      "trials": 36,
+      "medianAbsolute": 5.737,
+      "minCents": -9.963,
+      "maxCents": 8.549,
+      "minVoicedFraction": 1,
+      "safetyTrips": 0,
+      "outliers": 0
+    },
+    {
+      "soundingMidi": 57,
+      "trials": 36,
+      "medianAbsolute": 3.024,
+      "minCents": -7.384,
+      "maxCents": 3.024,
+      "minVoicedFraction": 1,
+      "safetyTrips": 0,
+      "outliers": 0
+    },
+    {
+      "soundingMidi": 58,
+      "trials": 36,
+      "medianAbsolute": 0.927,
+      "minCents": -8.521,
+      "maxCents": 1.725,
+      "minVoicedFraction": 1,
+      "safetyTrips": 0,
+      "outliers": 0
+    },
+    {
+      "soundingMidi": 59,
+      "trials": 36,
+      "medianAbsolute": 1.771,
+      "minCents": -6.936,
+      "maxCents": -0.171,
+      "minVoicedFraction": 1,
+      "safetyTrips": 0,
+      "outliers": 0
+    },
+    {
+      "soundingMidi": 60,
+      "trials": 36,
+      "medianAbsolute": 0.866,
+      "minCents": -6.779,
+      "maxCents": 0.447,
+      "minVoicedFraction": 1,
+      "safetyTrips": 0,
+      "outliers": 0
+    },
+    {
+      "soundingMidi": 61,
+      "trials": 36,
+      "medianAbsolute": 1.05,
+      "minCents": -3.405,
+      "maxCents": -0.254,
+      "minVoicedFraction": 1,
+      "safetyTrips": 0,
+      "outliers": 0
+    },
+    {
+      "soundingMidi": 62,
+      "trials": 36,
+      "medianAbsolute": 0.871,
+      "minCents": -2.016,
+      "maxCents": 2.325,
+      "minVoicedFraction": 1,
+      "safetyTrips": 0,
+      "outliers": 0
+    },
+    {
+      "soundingMidi": 63,
+      "trials": 36,
+      "medianAbsolute": 0.691,
+      "minCents": -2.115,
+      "maxCents": 1.811,
+      "minVoicedFraction": 1,
+      "safetyTrips": 0,
+      "outliers": 0
+    },
+    {
+      "soundingMidi": 64,
+      "trials": 36,
+      "medianAbsolute": 0.668,
+      "minCents": -2.189,
+      "maxCents": 1.627,
+      "minVoicedFraction": 1,
+      "safetyTrips": 0,
+      "outliers": 0
+    },
+    {
+      "soundingMidi": 65,
+      "trials": 36,
+      "medianAbsolute": 0.826,
+      "minCents": -3.328,
+      "maxCents": 3.517,
+      "minVoicedFraction": 1,
+      "safetyTrips": 0,
+      "outliers": 0
+    },
+    {
+      "soundingMidi": 66,
+      "trials": 36,
+      "medianAbsolute": 1.091,
+      "minCents": -0.686,
+      "maxCents": 2.073,
+      "minVoicedFraction": 1,
+      "safetyTrips": 0,
+      "outliers": 0
+    },
+    {
+      "soundingMidi": 67,
+      "trials": 36,
+      "medianAbsolute": 0.592,
+      "minCents": -2.778,
+      "maxCents": 1.177,
+      "minVoicedFraction": 1,
+      "safetyTrips": 0,
+      "outliers": 0
+    },
+    {
+      "soundingMidi": 68,
+      "trials": 36,
+      "medianAbsolute": 0.528,
+      "minCents": -3.159,
+      "maxCents": 0.945,
+      "minVoicedFraction": 1,
+      "safetyTrips": 0,
+      "outliers": 0
+    },
+    {
+      "soundingMidi": 69,
+      "trials": 36,
+      "medianAbsolute": 1.23,
+      "minCents": -8.424,
+      "maxCents": 1.896,
+      "minVoicedFraction": 1,
+      "safetyTrips": 0,
+      "outliers": 0
+    },
+    {
+      "soundingMidi": 70,
+      "trials": 36,
+      "medianAbsolute": 1.762,
+      "minCents": -10.211,
+      "maxCents": 3.318,
+      "minVoicedFraction": 1,
+      "safetyTrips": 0,
+      "outliers": 0
+    },
+    {
+      "soundingMidi": 71,
+      "trials": 36,
+      "medianAbsolute": 2.919,
+      "minCents": -0.925,
+      "maxCents": 4.305,
+      "minVoicedFraction": 1,
+      "safetyTrips": 0,
+      "outliers": 0
+    },
+    {
+      "soundingMidi": 72,
+      "trials": 36,
+      "medianAbsolute": 2.409,
+      "minCents": -7.561,
+      "maxCents": 4.031,
+      "minVoicedFraction": 1,
+      "safetyTrips": 0,
+      "outliers": 0
+    },
+    {
+      "soundingMidi": 73,
+      "trials": 36,
+      "medianAbsolute": 1.333,
+      "minCents": -9.807,
+      "maxCents": 2.406,
+      "minVoicedFraction": 1,
+      "safetyTrips": 0,
+      "outliers": 0
+    },
+    {
+      "soundingMidi": 74,
+      "trials": 36,
+      "medianAbsolute": 1.086,
+      "minCents": -4.517,
+      "maxCents": 1.665,
+      "minVoicedFraction": 1,
+      "safetyTrips": 0,
+      "outliers": 0
+    },
+    {
+      "soundingMidi": 75,
+      "trials": 36,
+      "medianAbsolute": 1.517,
+      "minCents": -0.177,
+      "maxCents": 3.157,
+      "minVoicedFraction": 1,
+      "safetyTrips": 0,
+      "outliers": 0
+    },
+    {
+      "soundingMidi": 76,
+      "trials": 36,
+      "medianAbsolute": 2.294,
+      "minCents": -0.445,
+      "maxCents": 3.244,
+      "minVoicedFraction": 1,
+      "safetyTrips": 0,
+      "outliers": 0
+    },
+    {
+      "soundingMidi": 77,
+      "trials": 36,
+      "medianAbsolute": 3.294,
+      "minCents": 1.451,
+      "maxCents": 4.562,
+      "minVoicedFraction": 1,
+      "safetyTrips": 0,
+      "outliers": 0
+    },
+    {
+      "soundingMidi": 78,
+      "trials": 36,
+      "medianAbsolute": 1.858,
+      "minCents": -0.026,
+      "maxCents": 3.996,
+      "minVoicedFraction": 1,
+      "safetyTrips": 0,
+      "outliers": 0
+    },
+    {
+      "soundingMidi": 79,
+      "trials": 36,
+      "medianAbsolute": 3.834,
+      "minCents": -1.396,
+      "maxCents": 6.102,
+      "minVoicedFraction": 1,
+      "safetyTrips": 0,
+      "outliers": 0
+    },
+    {
+      "soundingMidi": 80,
+      "trials": 36,
+      "medianAbsolute": 0.997,
+      "minCents": -1.782,
+      "maxCents": 1.022,
+      "minVoicedFraction": 1,
+      "safetyTrips": 0,
+      "outliers": 0
+    },
+    {
+      "soundingMidi": 81,
+      "trials": 36,
+      "medianAbsolute": 1.408,
+      "minCents": -8.572,
+      "maxCents": 1.599,
+      "minVoicedFraction": 1,
+      "safetyTrips": 0,
+      "outliers": 0
+    },
+    {
+      "soundingMidi": 82,
+      "trials": 36,
+      "medianAbsolute": 1.556,
+      "minCents": -6.341,
+      "maxCents": 2.55,
+      "minVoicedFraction": 1,
+      "safetyTrips": 0,
+      "outliers": 0
+    }
+  ]
+}

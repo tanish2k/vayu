@@ -45,8 +45,10 @@ async function start(){
     const dt=now?Math.min(.06,Math.max(0,(time-now)/1000)):0
     if(test&&now)times.push(time-now)
     now=time
-    clock+=dt
-    render(clock,dt)
+    if(!ui.book.open){
+      clock+=dt
+      render(clock,dt)
+    }
     if(times.length>1440)times.shift()
     if(playing)requestAnimationFrame(frame)
  }
@@ -67,6 +69,7 @@ async function start(){
     await curtain.next()
  }
  await curtain.finish()
+ ui.book.init()
  if(live){
    if(test&&options.has('cue'))render(0,0)
    else play()
