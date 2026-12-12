@@ -54,7 +54,12 @@ export class Telemetry{
     s.amplitude=range(m[13],4,1810)
     s.effort=clamp((Math.max(0,s.pressure)-95)/6120)**.66
     s.fill=clamp(m[3]/Math.max(.1,s.capacity))
-    s.inspiration=clamp(m[17],0,1.8)
+    // A fall of lung pressure can reverse the acoustic flow even
+    // during an outgoing breath. Keep that measurement in L/s.
+    // Airway::aspiration uses the same 0.39 draw threshold.
+    s.inhale=clamp(m[idx.inhale])
+    s.reversed=Math.max(0,m[17])*1.16
+    s.inspiration=clamp(m[17],0,1.8)*range(s.inhale,0,.39)
     s.articulation=m[air+11];s.tongue=m[air+9];s.place=m[air+10]
     s.throat=m[air+1];s.dorsal=m[air+3];s.nasal=m[air+6]
     s.jaw=m[air+2]
@@ -127,7 +132,7 @@ export class Telemetry{
     this.settled=true
   }
 }
-const posture=['arm','tendon','pull','thorax','muscle','regulation','demand','volume','fill','capacity','pressure','effort','inspiration','flow','meanFlow','fatigue','recoil','alveolar','amplitude','level','peak','slide'] as const
+const posture=['arm','tendon','pull','thorax','muscle','regulation','demand','volume','fill','capacity','pressure','effort','inhale','inspiration','flow','meanFlow','fatigue','recoil','alveolar','amplitude','level','peak','slide'] as const
 const muscle=['cavity','load','rimArea','coupling','articulation','tongue','place','throat','dorsal','nasal','jaw','grip','rim','tension','restGap','width','mouth','cup','vent','arch','lean','tipArea','thickness','tractLength','cornerArea','palate','firm'] as const
 const detail=['gap','top','bottom','topZ','bottomZ','jet','open','speedLip','collision','power'] as const
-const instant=['lag','transient','pulse','rimSpeed','ventSpeed','nasalSpeed','lungFlow','cheekSound','throatSound','frequency','confidence','delay','post','cupPhase','mouthPhase','bellPressure','flux','through','mouthOut','sweep','storage','portPower','jetPower','tissuePower','extent','film'] as const
+const instant=['lag','transient','pulse','reversed','rimSpeed','ventSpeed','nasalSpeed','lungFlow','cheekSound','throatSound','frequency','confidence','delay','post','cupPhase','mouthPhase','bellPressure','flux','through','mouthOut','sweep','storage','portPower','jetPower','tissuePower','extent','film'] as const

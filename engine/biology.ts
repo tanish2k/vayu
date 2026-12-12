@@ -106,7 +106,7 @@ export function respiration(s:State){
  const cardiac=Math.sin(2*Math.PI*s.pulse)+.3*Math.sin(4*Math.PI*s.pulse)
  return {
    available:s.volume,compressed:s.thorax,expansion:expansion(s),
-   muscle:s.muscle,alveoli:s.alveolar,
+   muscle:s.muscle,alveoli:s.alveolar,draw:s.inhale,inward:s.reversed,
    lungOutlet:s.lungFlow,glottis:s.speed[24],tongue:s.speed[49],
    noseIn:nasal,nasopharynx:s.nasal,oralOut:end,lipIn:s.coupling*s.mouthOut,
    cornerOut:s.vent,trapped:s.lungFlow+s.nasal-end,

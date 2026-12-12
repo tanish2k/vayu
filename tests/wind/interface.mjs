@@ -384,3 +384,21 @@ test('both sides of all eighteen openings share measured flow and retain indepen
   }
   assert.ok(splits>=54&&peak.every(k=>k>.01))
 })
+
+test('releasing pressure does not command a breath when flow reverses',async()=>{
+ const s=await Simulation.create({automatic:false})
+ s.motor({effort:.86,tension:.74})
+ s.render(15876)
+ s.motor({effort:.22,tension:.09})
+ const a=s.render(1764).state
+ assert.ok(a.reversed>1)
+ assert.ok(a.lungFlow<0)
+ assert.equal(a.inhale,0)
+ assert.equal(a.inspiration,0)
+ assert.ok(a.coupling>.999)
+ s.motor({inhale:1})
+ const b=s.render(11520).state
+ assert.ok(b.lungFlow<0&&b.inspiration>.1)
+ assert.ok(b.inhale>.95)
+ assert.ok(b.coupling<.002&&b.vent<0)
+})
