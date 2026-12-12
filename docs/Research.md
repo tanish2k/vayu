@@ -1,6 +1,8 @@
 # What to listen for
 
-Begin with **First light**. Listen first at low level. The intake of breath comes from the left of the tube.
+Start with **Threshold**. The [player study](Player.md) describes that single note, its measurements, the imaging evidence and the remaining discrepancies. The [bell study](Exterior.md) examines sound leaving a flared instrument.
+
+For a comparison, choose **First light**. Listen first at low level. The intake of breath comes from the left of the tube.
 At about 1.5 s, the faint pitch in the air becomes a note.
 Around 3.4 s the upper harmonics recede as the two surfaces stop making regular contact.
 The sound swells again. Near 8 s it sinks in pitch and gives way to the air stream.
