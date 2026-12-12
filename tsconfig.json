@@ -4,5 +4,5 @@
   "module":"ESNext","target":"ES2022","moduleResolution":"bundler","types":[],
   "resolveJsonModule":true,"allowImportingTsExtensions":true,"skipLibCheck":true
  },
- "include":["app/**/*.ts"]
+ "include":["app/**/*.ts","vayu/**/*.ts"]
 }

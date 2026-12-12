@@ -1,0 +1,166 @@
+import {Mesh,Material,Vector3,Quaternion} from 'three'
+import {Frame,V,Q,X,Y,Z,yaw,tilt,roll,vec,clamp,mix,range,ease,diff,basis,plane,pivot} from './space'
+import {Surface,skin} from './surface'
+import human from '../art/anatomy.json'
+import compressed from '../art/figure.gz'
+import type {State} from './state'
+
+export async function figure(material:Material){
+ const bytes=Uint8Array.from(atob(compressed),c=>c.charCodeAt(0))
+ const pipe=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
+ const data=await new Response(pipe).arrayBuffer()
+ const {vertices,faces}=human
+ const layout=new Float32Array(data,0,vertices*11)
+ const surface=new Surface(vertices,new Uint16Array(data,layout.byteLength,faces*4))
+ return new Player(surface,layout,material)
+}
+
+export const lip=V(0,739.4,156.4)
+const pivot1=V(0,145,12),pivot2=V(0,628,20),pivot3=V(0,706,34)
+const sideNames=['R','L'] as const
+type Side=typeof sideNames[number]
+function pose(row:number[]){
+ return {q:Q().fromArray(row),p:V().fromArray(row,4),o:V().fromArray(row,7)}
+}
+function prepare(side:Side){
+ const h=human.hands[side],right=side==='R',direction=right?1:-1
+ const [s,e,w]=human.arms[side].map(vec)
+ const a=diff(e,s),b=diff(w,e)
+ const restA=basis(a,b).invert(),restB=basis(b,a).invert()
+ const palm=pose(h.wrist)
+ const fingers=h.up.map((d,i)=>d.map((r,j)=>{
+   const moving=right&&i>=1&&i<=3
+   const off=pose(r)
+   const on=moving?pose(human.hands.R.down[i-1][j]):off
+   return {off,on,k:moving?i-1:-1}
+ }))
+ return {s,e,w,right,direction,a:a.length(),b:b.length(),restA,restB,palm,fingers}
+}
+
+export class Player{
+ skin:Mesh<Surface>
+ trunk=new Frame()
+ neck=new Frame()
+ head=new Frame()
+ horn=new Frame()
+ elbows=[V(),V()]
+ wrists=[V(),V()]
+ shoulders=[V(),V()]
+ private arms=sideNames.map(prepare)
+ private joint=new Float64Array(8*45)
+ private def:Float32Array
+ private chest:number[]=[]
+ private face:number[]=[]
+ constructor(readonly surf:Surface,readonly layout:Float32Array,material:Material){
+   this.skin=new Mesh(surf,material)
+   this.skin.frustumCulled=false
+   this.skin.name='Glass player'
+   const {raw}=surf
+   const features:number[]=[]
+   for(let i=0,k=0;k<raw.length;i+=11,k+=3){
+     const x=raw[k]=layout[i],y=raw[k+1]=layout[i+1],z=raw[k+2]=layout[i+2]
+     if(y<670&&Math.abs(x)<222)this.chest.push(k,range(y,198,444)*range(y,685,543)*range(Math.abs(x),224,141))
+     if(y>678&&y<819&&z>87){
+       const g=Math.hypot(x,y-739.4)
+       const hole=range(z,139,152)*range(g,11,5.7)
+       const cheek=range(g,20,42)*range(g,81,48)*range(z,99,128)
+       this.face.push(k,hole,cheek,range(y,738.8,739.75),range(g,34,9)*range(z,127,152))
+     }
+   }
+   this.surf.refine(raw,this.surf.data)
+   this.def=raw.slice()
+ }
+ private write(i:number,q:Quaternion,t:Vector3){
+   const j=this.joint,k=i*8
+   const {x,y,z}=t,a=q.x,b=q.y,c=q.z,d=q.w
+   j[k]=a;j[k+1]=b;j[k+2]=c;j[k+3]=d
+   j[k+4]=.5*(d*x+y*c-z*b);j[k+5]=.5*(d*y+z*a-x*c)
+   j[k+6]=.5*(d*z+x*b-y*a);j[k+7]=-.5*(x*a+y*b+z*c)
+ }
+ private arm(i:number,st:State){
+   const k=3+i*21,ar=this.arms[i]
+   const {right,direction:side,palm,fingers}=ar
+   const h=this.horn,l=st.lift
+   const s=this.shoulders[i].copy(this.trunk.at(ar.s))
+   s.add(V(18+l*(right?45:-8),-14*l+st.effort*1.5,-side*3*l))
+   const w=this.wrists[i].copy(h.at(palm.p))
+   const wr=Q().multiplyQuaternions(h.q,palm.q)
+   const d=diff(w,s),r=d.length()
+   d.normalize()
+   const x=(ar.a*ar.a-ar.b*ar.b+r*r)/(2*r)
+   const y=Math.sqrt(Math.max(0,ar.a*ar.a-x*x))
+   // Project the pole into the plane normal to the line of reach.
+   const pole=V(-.07-.24*l,-1,side*(right?.63-.28*l:.56-.22*l))
+   const u=pole.addScaledVector(d,-d.dot(pole)).normalize()
+   const e=this.elbows[i].copy(s).addScaledVector(d,x).addScaledVector(u,y)
+   const a=diff(e,s),b=diff(w,e)
+   const ua=basis(a,b).multiply(ar.restA)
+   const fa=basis(b,a).multiply(ar.restB)
+   // The radius turns about the ulna, independent of the elbow.
+   const delta=wr.clone().multiply(fa.clone().invert())
+   const axis=b.clone().normalize()
+   const ang=2*Math.atan2(V(delta.x,delta.y,delta.z).dot(axis),delta.w)
+   const turn=Math.atan2(Math.sin(ang),Math.cos(ang))
+   const fore=(v:number)=>Q().setFromAxisAngle(axis,turn*v).multiply(fa)
+   const root=this.trunk.q.clone().slerp(ua,.22)
+   const upper=this.trunk.q.clone().slerp(ua,.79)
+   const near=fore(.18),far=fore(.84)
+   this.write(k,root,pivot(ar.s,s,root))
+   this.write(k+1,upper,pivot(ar.s,s,upper))
+   this.write(k+2,ua,pivot(ar.s,s,ua))
+   this.write(k+3,near,pivot(ar.e,e,near))
+   this.write(k+4,far,pivot(ar.w,w,far))
+   this.write(k+5,wr,pivot(ar.w,w,wr))
+   let n=k+6
+   for(const finger of fingers)for(const {off,on,k:index} of finger){
+     const v=index<0?0:st.press[index]
+     const q=off.q.clone().slerp(on.q,v).premultiply(h.q)
+     const p=off.p.clone().lerp(on.p,v)
+     this.write(n++,q,pivot(off.o,h.at(p),q))
+   }
+ }
+ private posture(st:State){
+   const l=st.lift,t=st.time,v=st.fill-.65
+   const effort=st.effort
+   const breath=v*9+st.inspiration*1.2
+   const sway=(.28+.85*effort)*Math.sin(.79*t)
+   const torso=yaw(58-3*l+sway*.8).multiply(tilt(-7+4.8*l+effort*1.6-breath*.22))
+   this.trunk.set(pivot1,pivot1.clone().add(V(0,breath*.63,0)),torso)
+   const facing=70+18*l+sway
+   const gaze=13-14*l-effort*.72+breath*.12
+   const neck=torso.clone().slerp(yaw(facing).multiply(tilt(gaze)),.47)
+   this.neck.set(pivot2,this.trunk.at(pivot2),neck)
+   this.head.set(pivot3,this.neck.at(pivot3),yaw(facing).multiply(tilt(gaze)))
+   const contact=this.head.at(lip)
+   const aim=this.head.q.clone().multiply(yaw(-90))
+   const rest=yaw(4).multiply(roll(-1.7))
+   const arc=Math.sin(Math.PI*l)
+   this.horn.q.copy(rest).slerp(aim,l).multiply(roll(-21*arc))
+   this.horn.v.set(28,326,111).lerp(contact,l).add(V(48*arc,51*arc,21*arc))
+   this.horn.v.addScaledVector(X,-.06*st.grip*l)
+   this.write(0,this.trunk.q,this.trunk.v)
+   this.write(1,this.neck.q,this.neck.v)
+   this.write(2,this.head.q,this.head.v)
+   this.arm(0,st);this.arm(1,st)
+ }
+ update(st:State){
+   this.posture(st)
+   const {raw,src}=this.surf,c=this.chest,m=this.face,d=this.def
+   const v=st.fill-.65
+   for(let i=0;i<c.length;i+=2){
+     const k=c[i],w=c[i+1]*v
+     d[k]=raw[k]*(1+.072*w)
+     d[k+1]=raw[k+1]+w*6
+     d[k+2]=raw[k+2]+w*(raw[k+2]+74)*.134
+   }
+   const stress=clamp((st.tension-120)/460)
+   for(let i=0;i<m.length;i+=5){
+     const k=m[i],hole=m[i+1],cheek=m[i+2]*st.effort,top=m[i+3],mouth=m[i+4]
+     d[k]=raw[k]*(1+.042*stress*mouth)+Math.sign(raw[k])*cheek*1.6
+     d[k+1]=raw[k+1]+(top-.5)*hole*(st.gap-.42)*1.13
+     d[k+2]=raw[k+2]+cheek*2.2+hole*(top*st.topZ+(1-top)*st.bottomZ)-Math.min(.92,.056*st.grip)*mouth
+   }
+   skin(d,src,this.layout,this.joint)
+   this.surf.update()
+ }
+}
