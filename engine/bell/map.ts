@@ -1,3 +1,4 @@
+import {bytesOf} from '../bytes'
 import encoded from './field.gz'
 import accelerator from '../native/map.wasm'
 import type {State} from '../state'
@@ -28,9 +29,7 @@ interface Kernel{
  project(n:number,k:number,cells:number,inv:number,input:number,weight:number,recent:number,spatial:number,factor:number,local:number):void
 }
 async function load(){
- const data=atob(encoded)
- const buffer=new Uint8Array(data.length)
- for(let i=0;i<data.length;i++)buffer[i]=data.charCodeAt(i)
+ const buffer=bytesOf(encoded)
  const stream=new Blob([buffer]).stream().pipeThrough(new DecompressionStream('gzip'))
  return new Response(stream).arrayBuffer()
 }
@@ -57,7 +56,7 @@ function dot(u:Int16Array|Float32Array,first:number,x:Float32Array){
 export class RadiationMap{
  static async open(){
     const [bytes,module]=await Promise.all([parsed??=load(),
-       simd??=WebAssembly.compile(Uint8Array.from(atob(accelerator),c=>c.charCodeAt(0)))])
+       simd??=WebAssembly.compile(bytesOf(accelerator))])
     return new RadiationMap(bytes,1,module)
  }
  readonly up:number

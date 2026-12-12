@@ -6,16 +6,26 @@ import {V,clamp} from './stage/space'
 const canvas=document.querySelector<HTMLCanvasElement>('#stage')!
 const options=new URLSearchParams(location.search)
 const test=options.has('test'),live=options.has('live')||!test
+const curtain=window.intake
 async function start(){
+ curtain.stage(.62,'Preparing the breath')
+ await curtain.next()
  const engine=new Engine()
  const state=engine.state
  const world=new World(canvas,state,test)
- await world.setup()
+ const quiet=live?engine.standby():Promise.resolve()
+ await world.setup(curtain.stage)
+ await curtain.next()
  const {lens,renderer,view,player,room,bench,scene,horn,lungs,throat,air}=world
  let scale=test?1:Math.min(devicePixelRatio,Math.sqrt(2360000/(innerWidth*innerHeight)))
  const size=()=>world.size(innerWidth,innerHeight,scale)
  size()
+ await Promise.all([world.renderer.compileAsync(world.scene,world.view),world.renderer.compileAsync(world.lens.glass,world.view)])
+ curtain.stage(.89,'Polishing the brass')
+ await curtain.next()
  world.prime()
+ curtain.stage(.95,'Lighting the room')
+ await curtain.next()
  addEventListener('resize',size)
  document.addEventListener('visibilitychange',()=>{void engine.visibility()})
  addEventListener('pagehide',e=>{if(!e.persisted)engine.dispose()})
@@ -50,12 +60,21 @@ async function start(){
    engine.controls.update()
    if(effort)skip()
  }
+ await quiet
+ await Promise.all([document.fonts.load('400 16px Manrope'),document.fonts.load('400 16px Plex'),document.fonts.ready])
+ if(!test||options.has('loader')){
+    render(clock,0)
+    await curtain.next()
+ }
+ await curtain.finish()
  if(live){
-   void engine.standby()
    if(test&&options.has('cue'))render(0,0)
    else play()
  }else world.test()
  if(test)Object.assign(window,{vayu:{ui,d,test:world.test.bind(world),engine,world,entry,render,times,play,pause,hit,skip,
       lens,renderer,view,player,room,bench,scene,horn,lungs,throat,air,state}})
 }
-void start()
+void start().catch(error=>{
+   console.error(error)
+   curtain.fail(canvas.getContext('webgl2')?'VĀYU could not start. Try a recent version of Chrome or Safari.':'VĀYU needs WebGL 2. Enable graphics acceleration, then reload.')
+})

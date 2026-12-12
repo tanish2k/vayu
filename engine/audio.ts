@@ -1,3 +1,4 @@
+import {bytesOf} from './bytes'
 import {PlayerControls,trumpet,type Strategy} from './hands'
 import type {Message,Reprise} from './session'
 import type {Note} from './audio-thread'
@@ -41,7 +42,7 @@ export class Engine{
   constructor(strategy:Strategy=trumpet){
     this.telemetry.referenceLength=strategy.base.length
     this.controls=new PlayerControls(e=>this.send(e as Message),strategy)
-    const bytes=Uint8Array.from(atob(image),c=>c.charCodeAt(0))
+    const bytes=bytesOf(image)
     this.wasm=WebAssembly.compile(bytes)
   }
   get hands(){return this.controls.h}

@@ -82,19 +82,23 @@ export class World{
    this.lens=new Lens(this.renderer)
    this.coat=glass(this.lens)
  }
- async setup(){
+ async setup(stage=(value:number,label:string)=>{}){
+   stage(.69,'Forming the glass')
    const [model,stock,machined,field]=await Promise.all([figure(this.coat),maps(),steel(),RadiationMap.open()])
    this.column.radiation=new Radiance(field)
    this.column.root.add(this.column.radiation.mesh)
+   stage(.76,'Setting the valves')
    this.player=model
    this.horn=new Trumpet(machined)
    this.cutaway=new Cutaway(this.lens,machined)
    this.horn.root.add(this.column.root)
+   stage(.80,'Assembling the room')
    this.bench=salon(stock)
    this.room=new Room(stock)
    this.lens.room.add(this.room.root)
    this.scene.add(this.bench,this.horn.root,this.lungs.root,this.throat.root,this.oral.root)
    this.lens.glass.add(this.player.skin)
+   stage(.84,'Focusing the light')
  }
  prime(){
    // The GPU driver can defer pipeline creation until the first
@@ -107,6 +111,7 @@ export class World{
    this.oral.jet.mesh.visible=true
    this.column.root.visible=true
    this.column.radiation.mesh.visible=true
+   this.column.radiation.arrows.visible=true
    for(const v of this.throat.sinuses){
       v.root.visible=true
       v.sac.frustumCulled=false
@@ -118,6 +123,7 @@ export class World{
    lens.pass(lens.macro,lens.base,lens.exit)
    r.setScissorTest(false);r.setRenderTarget(null)
    for(const v of this.throat.sinuses)v.sac.frustumCulled=true
+   this.column.radiation.arrows.visible=false
  }
  size(width:number,height:number,scale=1){
    this.width=width;this.height=height;this.scale=scale

@@ -9,7 +9,11 @@
     "vayu": "node scripts/vayu.mjs",
     "start": "node scripts/serve.mjs",
     "test": "node --test tests/*.test.mjs",
-    "browser": "node tests/browser.mjs"
+    "browser": "node tests/browser.mjs",
+    "web": "node scripts/vayu.mjs --hosted",
+    "preview": "node scripts/show.mjs",
+    "verify:wind": "node scripts/engine.mjs && node --test tests/wind/*.mjs",
+    "release": "node scripts/vayu.mjs --all"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "5.3.2",
@@ -21,6 +25,7 @@
     "@types/node": "26.6.12",
     "@types/three": "0.187.0",
     "esbuild": "0.28.2",
+    "markdown-it": "15.0.3",
     "playwright": "1.66.0",
     "three-mesh-bvh": "0.10.1",
     "typescript": "7.0.2"

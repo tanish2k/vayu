@@ -68,7 +68,7 @@ bool nextSurface(inout vec3 p,vec3 d,out vec3 n){
     float signX=d.x>=0.?1.:-1.;
     float rcp=signX/max(.000001,abs(d.x));
     float last=0.;
-    
+
     for(int j=0;j<32;j++){
         int index=d.x>=0.?j:31-j;
         vec3 a=rail[index],b=rail[index+1];

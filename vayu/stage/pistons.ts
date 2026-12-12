@@ -1,3 +1,4 @@
+import {bytesOf} from '../../engine/bytes'
 import {Group,Mesh,BufferGeometry,BufferAttribute,ShaderMaterial} from 'three'
 import spools from '../art/spools.gz'
 import {openings,stroke,center} from '../../engine/brass/layout'
@@ -14,7 +15,7 @@ export const valveCenter=(i:number)=>vec(center(i))
 export const holes=openings.map(set=>set.map(vec))
 
 export async function steel(){
- const stream=new Blob([Uint8Array.from(atob(spools),k=>k.charCodeAt(0))]).stream()
+ const stream=new Blob([bytesOf(spools)]).stream()
  const data=await new Response(stream.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
  const view=new DataView(data)
  let header=0

@@ -1,3 +1,4 @@
+import {bytesOf} from '../../engine/bytes'
 import {Mesh,Material,Vector3,Quaternion,BufferAttribute} from 'three'
 import {Frame,V,Q,X,Y,Z,yaw,tilt,roll,vec,clamp,mix,range,ease,diff,basis,plane,pivot} from './space'
 import {thoracicVolumes} from '../../engine/pulmonary'
@@ -8,7 +9,7 @@ import compressed from '../art/figure.gz'
 import type {State} from './state'
 
 export async function figure(material:Material){
- const bytes=Uint8Array.from(atob(compressed),c=>c.charCodeAt(0))
+ const bytes=bytesOf(compressed)
  const pipe=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
  const data=await new Response(pipe).arrayBuffer()
  const {vertices,faces}=human

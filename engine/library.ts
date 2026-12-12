@@ -1,3 +1,4 @@
+import {bytesOf} from './bytes'
 // Renderer-independent entry points. The C++ boundary conditions are
 // continuous. A caller can choose a controller or supply them directly.
 import {type Pose} from './sound'
@@ -87,7 +88,7 @@ export const cylinder=(boreLength=length,boreRadius=radius):Instrument=>({
 })
 let pending:Promise<WebAssembly.Module>|undefined
 export function compile(){
-  return pending??=WebAssembly.compile(Uint8Array.from(atob(image),x=>x.charCodeAt(0)))
+  return pending??=WebAssembly.compile(bytesOf(image))
 }
 export interface SnapshotOptions{seed?:number,automatic?:boolean,slow?:boolean,strategy?:Strategy}
 export class Simulation{
