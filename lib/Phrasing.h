@@ -24,6 +24,7 @@ struct Phrasing {
     }
     #include "Tonguing.inc"
     #include "Close.inc"
+    #include "BrassPlayer.inc"
     void move(Controls &dest){
         if(state==idle)return;
         auto d=dest.v;
@@ -33,6 +34,11 @@ struct Phrasing {
         if(d[source]==1){reedGesture(d,t,a,r);return;}
         if(d[coordinate]>.5&&d[tissue]>.5&&d[horn]<.5&&d[holes]<.5){
             intimate(d,t,a,r);
+            for(int k=0;k<count;k++)dest.set(k,d[k]);
+            return;
+        }
+        if(player&&state==tail){
+            brassRelease(d,t,r);
             for(int k=0;k<count;k++)dest.set(k,d[k]);
             return;
         }
@@ -167,5 +173,9 @@ struct Phrasing {
         d[hz]*=1.+r*(-.003*settle+.006*bloom-.003*relax);
         d[tongue]=limit(d[tongue]+r*(.019-.04*settle+.024*bloom),0.,1.);
         d[vibrato]*=1.-r*(1.-smooth((u-97.)/487.));
+        if(player){
+            if(u>0.)sustainedBrass(d,u,r);
+            for(int k=0;k<count;k++)dest.set(k,d[k]);
+        }
     }
 };

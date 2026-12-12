@@ -1,0 +1,104 @@
+// Gesture laboratory. Take a snapshot, then give the same player several
+// different motor commands. The observer only reads state. It never drives
+// the generator, its valves or its boundary conditions.
+#include "../lib/Voice.h"
+#include <algorithm>
+#include <vector>
+#include <memory>
+#include <cmath>
+using namespace sotto;
+namespace {
+constexpr int step=4,rateMS=48,pad=60,wing=14;
+struct Frame {
+    double x=0.,y=0.,p=0.,energy=0.,level=0.,radiated=0.,hf=0.,jet=0.,oral=0.,grip=0.,gap=0.,closed=0.;
+    Frame operator*(double w)const{
+        return {x*w,y*w,p*w,energy*w,level*w,radiated*w,hf*w,jet*w,oral*w,grip*w,gap*w,closed*w};
+    }
+    Frame operator+(const Frame& q)const{
+        return {x+q.x,y+q.y,p+q.p,energy+q.energy,level+q.level,radiated+q.radiated,
+            hf+q.hf,jet+q.jet,oral+q.oral,grip+q.grip,gap+q.gap,closed+q.closed};
+    }
+    double amp()const{return 2*(sq(x)+sq(y));}
+};
+struct Experiment {
+    double co[rateMS],si[rateMS],angle,dc=0.,peak=0.,rx=1.,ry=0.,cx,cy,last=0.;
+    std::vector<Frame> history;
+    Experiment(int end,double f):angle(2*pi*f*.001),history(pad+end+wing+step){
+        for(int j=0;j<rateMS;j++){
+            co[j]=cos(angle*j/rateMS);si[j]=-sin(angle*j/rateMS);
+        }
+        cx=cos(angle);cy=-sin(angle);
+    }
+    void stepMS(int index,Voice& v){
+        float out[2];
+        Frame a{};
+        for(int j=0;j<rateMS;j++){
+            v.tick(out);
+            auto &cup=v.s.cup;auto& lip=v.s.lips;
+            dc+=.008*(cup.pc-dc);
+            double p=cup.pc-dc;
+            peak=fmax(peak*.9995,fabs(p));
+            a.x+=co[j]*p;a.y+=si[j]*p;
+            a.p+=p;a.energy+=sq(p);
+            a.level+=.5*(sq(out[0])+sq(out[1]));
+            a.radiated+=sq(v.raw);a.hf+=sq(v.raw-last);
+            last=v.raw;
+            a.jet+=1000.*lip.jet;
+            a.oral+=v.s.tract.mouth;
+            a.grip+=v.human.rim.actual;
+            a.gap+=lip.gap*1000.;
+            a.closed+=lip.gap<0.;
+        }
+        double x=a.x;
+        a.x=x*rx-a.y*ry;a.y=a.y*rx+x*ry;
+        x=rx;rx=x*cx-cy*ry;ry=ry*cx+x*cy;
+        if(index>=-pad)history[pad+index]=a*(1./rateMS);
+    }
+    void measure(int ms,float *out){
+        Frame lastBlock{};
+        double w[2*wing];
+        for(int k=0;k<2*wing;k++)w[k]=(.5-.5*cos(pi*(k+.5)/wing))/wing;
+        for(int j=-pad+wing;j<ms;j+=step){
+            Frame v{};
+            for(int k=0;k<2*wing;k++)v=v+history[pad+j-wing+k]*w[k];
+            double ph=atan2(v.y*lastBlock.x-v.x*lastBlock.y,v.x*lastBlock.x+v.y*lastBlock.y);
+            double delta=1200.*log2(fmax(.01,1.+ph/(angle*step)));
+            double z=fmax(1.e-12,v.energy-sq(v.p));
+            double a[]={delta,10.*log10(v.level+1.e-16),10.*log10(v.radiated+1.e-16),
+                10.*log10(z),v.amp()/z,v.jet,v.oral,v.grip,v.gap,v.closed,
+                sqrt(v.hf/(v.radiated+1.e-16))*48000./(2*pi)};
+            for(double u:a)*out++=float(u);
+            lastBlock=v;
+        }
+    }
+};
+}
+extern "C" void assay(const double *cmd,int from,int before,int releaseBefore,int seed,
+                       const double *test,int n,int event,int ms,double f,float *out){
+    if(ms<1||ms>4200||before<0||before>6200||f<45.||f>2100.)return;
+    auto main=std::make_unique<Voice>();
+    auto v=std::make_unique<Voice>();
+    auto& a=*main;
+    a.human.rng.seed=(unsigned)seed|1u;
+    for(int k=0;k<count;k++)a.target.set(k,cmd[k]);
+    if(from>0)a.touch(from);
+    Experiment init(ms,f);
+    for(int j=-before;j<0;j++){
+        if(j==-releaseBefore){
+            a.target.set(pressure,0.);
+            a.touch(0);
+        }
+        init.stepMS(j,a);
+    }
+    auto curve=init;
+    for(int i=0;i<n;i++){
+        *v=a;curve=init;
+        for(int k=0;k<count;k++)v->target.set(k,*test++);
+        if(event>0&&(from==0||releaseBefore||from==-1))v->place(curve.peak);
+        if(event==0&&from<0)v->phrasing.state=Phrasing::strike;
+        if(event!=-999)v->touch(event);
+        for(int j=0;j<ms+wing;j++)curve.stepMS(j,*v);
+        curve.measure(ms,out);
+        out+=((ms+pad-wing+step-1)/step)*11;
+    }
+}
