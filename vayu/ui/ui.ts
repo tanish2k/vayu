@@ -8,8 +8,8 @@ import {el,txt,active,icon,img,bind} from './icons'
 import {Director,type Mode} from '../stage/director'
 import {introLength} from '../stage/world'
 import type {Mark} from '../stage/pick'
-import type {Engine} from '../performance/audio'
-import {rate} from '../performance/session'
+import type {Engine} from '../../engine/audio'
+import {rate} from '../../engine/session'
 const tabs=['play','inspect','replay'] as const
 export class UI implements Shell{
   pad:Gestures

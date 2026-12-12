@@ -9,7 +9,11 @@ int slot=0;
 constexpr int quantum=256;
 float audio[quantum*2];
 double command[count];
+#ifdef SOTTO_OBSERVER
+float meter[1024+SOTTO_OBSERVER::size];
+#else
 float meter[1024];
+#endif
 static_assert(222+count+Scope::airValues<=1024);
 int resets=0;
 double cupPeak{},level{},averageFlow{},pitchHP{};

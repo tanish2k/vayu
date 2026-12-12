@@ -10,4 +10,4 @@ dist/
 logs/
 *.tgz
 *.zip
-!vayu/art/observer.wasm
+!engine/native/observer.wasm

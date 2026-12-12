@@ -69,9 +69,6 @@ struct Scope {
         }
         void column(const Pipe &p){
             auto &h=p.horn;
-#ifdef SOTTO_OBSERVER
-            observer.sample(p);
-#endif
             // For the mesh, use the section states. In the long straight
             // section both delay lines are sampled at the same location,
             // before the lumped end losses. The valves occupy nine positions.
@@ -112,6 +109,9 @@ struct Scope {
             auto &f=film[ptr];f.sample(v);
             if(showColumn){
                 f.column(v.s.pipe);
+#ifdef SOTTO_OBSERVER
+                f.observer.sample(v);
+#endif
                 if(filmLength<N)filmLength++;
             }else filmLength=0;
             if(showPlayer){
@@ -158,6 +158,9 @@ struct Scope {
             double mod=double(samples%38400)/38400.;
             t=imax+period*(1-mod);
         }
+#ifdef SOTTO_OBSERVER
+        if(!showColumn&&!showPlayer)t=0.;
+#endif
         int d=int(t);
         if((showColumn&&d+1>=filmLength)||(showPlayer&&d+1>=airLength))t=d=0;
         auto &a=film[(ptr-d)&(N-1)],&b=film[(ptr-d-1)&(N-1)];
@@ -171,6 +174,9 @@ struct Scope {
         }
         if(!showColumn||filmLength<2){
             a.column(v.s.pipe);
+#ifdef SOTTO_OBSERVER
+            a.observer.sample(v);
+#endif
             for(int j=0;j<bins;j++)out[32+j]=a.pipe[j];
         }else{
             for(int j=0;j<bins;j++)out[32+j]=mix(a.pipe[j],b.pipe[j],w);

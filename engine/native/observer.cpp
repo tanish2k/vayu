@@ -1,0 +1,117 @@
+// Compile the same solver with the physical return lead and additional
+// read-only observations. No renderer or wall clock enters this module.
+#ifndef COMPARE_STRAIGHT
+#define SOTTO_RETURN_LEAD
+#endif
+#include "Voice.h"
+namespace sotto {
+struct Branches {
+    static constexpr int stride=80, bins=32, summary=3*stride, bores=summary+8;
+    static constexpr int streams=bores+128, cup=streams+128, shortFlow=cup+34;
+    static constexpr int edges=shortFlow+24, physiology=edges+6, size=physiology+16;
+    float x[size];
+    // This read happens after a write. tap(1) is the present sample.
+    // At sub-sample delays the centred interpolator would require a
+    // future value. Use the closest two samples there.
+    template<int N>
+    static double at(const Delay<N> &l,double s){
+        return s<=1.?mix(l.tap(1),l.tap(2),s):l.read(1.+s);
+    }
+    template<int N>
+    static void line(const Delay<N> &r,const Delay<N> &l,double d,double t,
+                     double z,float &pressure,float &flow){
+        double a=at(r,t*d),b=at(l,(1.-t)*d);
+        pressure=float(a+b);flow=float(1000.*(a-b)/z);
+    }
+    template<int N,int Step>
+    static void mesh(const Mesh<N,Step> &h,int j,float &pressure,float &flow){
+        auto a=h.forward[h.slot][j],b=h.back[h.slot][j];
+        pressure=float(a+b);flow=float(1000.*(a-b)*area(h.radial[j])/(rho*c));
+    }
+    void sample(const Voice &voice){
+        const auto &s=voice.s;
+        const Pipe &p=s.pipe;
+        const auto &h=p.horn;
+        const auto &l=s.lips;
+        const auto &t=s.tract.air;
+        float *a=x+summary;
+        a[0]=p.delay;a[1]=p.flared?h.post:0;
+        a[2]=h.leadEnd;a[3]=h.returning;a[4]=p.flux()*1000.;
+        a[5]=p.incident;a[6]=p.straightBack;a[7]=p.z;
+        float *e=x+physiology;
+        e[0]=s.cup.pc;e[1]=s.tract.mouth;e[2]=1000.*l.flow;
+        e[3]=1000.*l.mouthFlow;e[4]=1000.*l.sweep;e[5]=1000.*l.storage;
+        e[6]=l.portPower;e[7]=l.jetPower;e[8]=l.tissuePower;
+        e[9]=l.openFraction;e[10]=l.touchForce*1000.;
+        e[11]=voice.human.emb.arch;e[12]=voice.human.emb.lean;
+        e[13]=t.node[t.tip].areaMM;
+        e[14]=p.flared?(h.exterior?106:128):0;
+        e[15]=s.cup.detailed?17:0;
+        if(s.cup.detailed){
+          for(int j=0;j<=Bowl::N;j++){
+             const auto &k=s.cup.bowl.state[j];
+             x[cup+j]=float(k.p);x[cup+17+j]=float(1000.*k.u);
+          }
+        }else for(int j=0;j<34;j++)x[cup+j]=0.f;
+        float *pr=x+bores,*q=x+streams;
+        if(!p.flared){
+            for(int j=0;j<summary;j++)x[j]=0;
+            for(int j=shortFlow;j<physiology;j++)x[j]=0;
+            for(int j=0;j<128;j++){
+              const double axial=(j+.5)/128.*(p.delay+(p.ported?p.board.length:0.));
+              if(p.ported&&axial>=p.delay){
+                pr[j]=p.board.observe(axial-p.delay);q[j]=0.f;
+              }else line(p.forward,p.back,p.delay,axial/p.delay,p.z,pr[j],q[j]);
+            }
+            return;
+        }
+        for(int i=0;i<3;i++){
+            const Valve &v=h.valves[i];
+            float *o=x+stride*i;
+            for(int k=0;k<bins;k++)line(v.longR,v.longL,v.len,k/(bins-1.),p.z,o[k],o[k+bins]);
+            o[64]=v.left.pressure;o[65]=v.right.pressure;
+            o[66]=v.areaA;o[67]=v.areaB;
+            o[68]=v.left.through.flow*1000./p.z;
+            o[69]=v.left.loop.flow*1000./p.z;
+            o[70]=v.pos;o[71]=v.speed;
+            for(int j=0;j<8;j++)line(v.shortR,v.shortL,7.,j/7.,p.z,o[72+j],x[shortFlow+8*i+j]);
+            x[edges+2*i]=-v.right.through.flow*1000./p.z;
+            x[edges+2*i+1]=-v.right.loop.flow*1000./p.z;
+        }
+        // Independent scales for the mouthpiece, lead, main slide, short
+        // return and flare. A valve's long and direct branches are above.
+        for(int j=0;j<20;j++){
+            if(h.lined)mesh(h.entranceMesh,4*j+1,pr[j],q[j]);
+            else mesh(h.lead,j,pr[j],q[j]);
+        }
+        for(int j=20;j<72;j++)
+            line(p.forward,p.back,p.delay,(j-20)/51.,p.z,pr[j],q[j]);
+        for(int j=72;j<80;j++)
+            line(h.afterF,h.afterB,h.post,(j-72)/7.,p.z,pr[j],q[j]);
+        for(int j=80;j<128;j++){
+            double d=160.*(j-80+.5)/48.;
+            if(!h.exterior)mesh(h.flare,(j-80)*80/48,pr[j],q[j]);
+            else if(d<87.)mesh(h.branch,int(d),pr[j],q[j]);
+            else {
+               // The exterior kernel has pressure taps but only one
+               // integrated flow sensor, at the aperture. Do not fabricate
+               // local velocity measurements from that single value.
+               pr[j]=h.bell.along(d);q[j]=0.f;
+            }
+        }
+    }
+    void write(float *out,const Branches &b,float w)const{
+        if(!w){__builtin_memcpy(out,x,sizeof(x));return;}
+        for(int i=0;i<size;i++)out[i]=x[i]+(b.x[i]-x[i])*w;
+    }
+};
+}
+#define SOTTO_OBSERVER Branches
+#include "Bridge.cpp"
+static_assert(222+count+Scope::airValues+Branches::size<=sizeof(meter)/sizeof(float));
+EXPORT(both) void both(int active){
+    scope.showColumn=scope.showPlayer=active>0;
+}
+EXPORT(sensorCount) int sensorCount(){
+    return 222+count+Scope::airValues+Branches::size;
+}

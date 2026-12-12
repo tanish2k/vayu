@@ -1,5 +1,5 @@
-import {initial,type State} from '../stage/state'
-import {clamp,range,mix} from '../stage/space'
+import {initial,type State} from './state'
+import {clamp,range,mix} from './math'
 import {keys,rate} from './session'
 
 export interface FrameData{
@@ -12,6 +12,10 @@ export interface FrameData{
 }
 const idx=Object.fromEntries(keys.map((k,i)=>[k,160+i]))
 const e=keys.length+160,air=e+62,taps=air+24+249
+export const gauges={
+  pose:160,extra:e,air,taps,summary:taps+240,bore:taps+248,velocity:taps+376,cup:taps+504,
+  direct:taps+538,outlet:taps+562,body:taps+568,count:taps+584
+}
 export const cents=(frequency:number)=>6900+1200*Math.log2(frequency/440)
 const notes=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B']
 export function pitchName(n:number){return notes[(n+120)%12]+(Math.floor(n/12)-1)}
@@ -36,6 +40,8 @@ export class Telemetry{
     const m=packet.sensors
     this.data=packet
     const s=this.live
+    const b=gauges.body
+    if(m.length!==gauges.count)throw Error('Sensor format mismatch')
     s.pressure=m[0];s.mouth=m[1];s.cup=m[2];s.volume=m[3];s.capacity=m[idx.capacity]
     s.peak=m[13];s.level=m[14]
     s.flow=m[4];s.jet=m[23];s.flux=m[taps+244];s.vent=m[air+7]
@@ -56,7 +62,19 @@ export class Telemetry{
     s.cupPhase=m[e+2];s.mouthPhase=m[e+3]
     s.collision=m[e+20];s.power=m[e+22]
     s.delay=m[taps+240];s.post=m[taps+241]
-    s.slide=(m[idx.length]-1351)*.5
+    s.slide=m[idx.horn]>.5?(m[idx.length]-1351)*.5:0
+    s.instrument=m[idx.horn]>.5?1:m[idx.holes]>.5?2:0
+    s.arch=m[b+11];s.lean=m[b+12];s.tipArea=m[b+13];s.boreFluxSites=m[b+14]
+    s.tractLength=m[idx.tractLength];s.thickness=m[idx.thick]
+    s.through=m[b+2];s.mouthOut=m[b+3];s.sweep=m[b+4];s.storage=m[b+5]
+    s.portPower=m[b+6];s.jetPower=m[b+7];s.tissuePower=m[b+8];s.extent=m[b+9]
+    s.cornerArea=m[air+4];s.palate=m[air+5];s.film=m[air+18]
+    s.nostrils[0]=m[air+20];s.nostrils[1]=m[air+21]
+    s.firm=m[e+14]
+    s.borePressure.set(m.subarray(gauges.bore,gauges.velocity))
+    s.boreFlow.set(m.subarray(gauges.velocity,gauges.cup))
+    s.bowl.set(m.subarray(gauges.cup,gauges.cup+17));s.shank.set(m.subarray(gauges.cup+17,gauges.direct))
+    s.shortFlow.set(m.subarray(gauges.direct,gauges.outlet));s.portOut.set(m.subarray(gauges.outlet,gauges.body))
     for(let j=0;j<3;j++)s.press[j]=m[19+j]
     s.wave.set(m.subarray(32,160))
     s.tract.set(m.subarray(air+24,air+107))
@@ -86,13 +104,16 @@ export class Telemetry{
     for(const k of detail)to[k]=mix(to[k],s[k],to.slow&&s.locked?fast:fixed)
     for(const k of instant)to[k]=s[k]
     for(let j=0;j<3;j++)to.press[j]=mix(to.press[j],s.press[j],smooth(187))
-    to.locked=s.locked
+    to.locked=s.locked;to.instrument=s.instrument;to.boreFluxSites=s.boreFluxSites
+    to.nostrils[0]=s.nostrils[0];to.nostrils[1]=s.nostrils[1]
+    to.borePressure.set(s.borePressure);to.boreFlow.set(s.boreFlow)
+    to.bowl.set(s.bowl);to.shank.set(s.shank);to.shortFlow.set(s.shortFlow);to.portOut.set(s.portOut)
     to.tract.set(s.tract);to.speed.set(s.speed);to.areas.set(s.areas)
     to.wave.set(s.wave);to.branches.set(s.branches)
     this.settled=true
   }
 }
 const posture=['volume','fill','capacity','pressure','effort','inspiration','flow','meanFlow','fatigue','recoil','alveolar','amplitude','level','peak','slide'] as const
-const muscle=['articulation','tongue','place','throat','dorsal','nasal','jaw','grip','rim','tension','restGap','width','mouth','cup','vent'] as const
+const muscle=['articulation','tongue','place','throat','dorsal','nasal','jaw','grip','rim','tension','restGap','width','mouth','cup','vent','arch','lean','tipArea','thickness','tractLength','cornerArea','palate','firm'] as const
 const detail=['gap','top','bottom','topZ','bottomZ','jet','open','speedLip','collision','power'] as const
-const instant=['frequency','confidence','delay','post','cupPhase','mouthPhase','flux'] as const
+const instant=['frequency','confidence','delay','post','cupPhase','mouthPhase','flux','through','mouthOut','sweep','storage','portPower','jetPower','tissuePower','extent','film'] as const

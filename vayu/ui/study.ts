@@ -4,7 +4,7 @@ import {V,clamp} from '../stage/space'
 import {network} from '../stage/bore'
 import {stroke} from '../stage/pistons'
 import {el,svg,txt,bind,icon,active} from './icons'
-import type {Engine} from '../performance/audio'
+import type {Engine} from '../../engine/audio'
 const order:Part[]=['stage','lungs','throat','lip','mouthpiece','leadpipe','tuning','valve3','slide3','valve2','slide2','valve1','slide1','bell','key','fingers','hand','head','trunk','left','right','suit','chair']
 export class Study{
    choice!:HTMLSelectElement

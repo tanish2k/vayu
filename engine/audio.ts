@@ -1,15 +1,15 @@
-import {PlayerControls} from './hands'
+import {PlayerControls,trumpet,type Strategy} from './hands'
 import type {Message,Reprise} from './session'
 import type {Note} from './audio-thread'
 import {Telemetry,type FrameData} from './sensors'
-import image from '../art/observer.wasm'
+import image from './native/observer.wasm'
 
-declare const VAYU_WORKLET:string
-declare const VAYU_STANDBY:string
+declare const WIND_WORKLET:string
+declare const WIND_STANDBY:string
 const script=(src:string)=>URL.createObjectURL(new Blob([src],{type:'text/javascript'}))
 const seed=()=>crypto.getRandomValues(new Uint32Array(1))[0]|1
 export class Engine{
-  controls=new PlayerControls(e=>this.send(e as Message))
+  controls:PlayerControls
   telemetry=new Telemetry()
   context?:AudioContext
   node?:AudioWorkletNode
@@ -34,7 +34,8 @@ export class Engine{
   onSave=(score:Reprise)=>{}
   timing:{underrun:number,at:number,expected:number,frame:number}[]=[]
   onSamples?:(data:Float32Array)=>void
-  constructor(){
+  constructor(strategy:Strategy=trumpet){
+    this.controls=new PlayerControls(e=>this.send(e as Message),strategy)
     const bytes=Uint8Array.from(atob(image),c=>c.charCodeAt(0))
     this.wasm=WebAssembly.compile(bytes)
   }
@@ -50,9 +51,9 @@ export class Engine{
     if(this.silent||this.trying||this.node||document.hidden)return
     const module=await this.wasm
     if(this.silent||this.trying||this.node||document.hidden)return
-    const path=script(VAYU_STANDBY)
+    const path=script(WIND_STANDBY)
     try{
-      const worker=this.silent=new Worker(path,{name:'VĀYU · Seated breath'})
+      const worker=this.silent=new Worker(path,{name:'Sotto · Ventilation'})
       worker.onmessage=({data})=>{
         if(!this.node)this.telemetry.accept(data)
       }
@@ -82,12 +83,12 @@ export class Engine{
     this.context=c
     if(!c.audioWorklet)throw Error('Web Audio needs a secure page. Open VĀYU on localhost in Chrome.')
     const file=location.protocol==='file:'
-    const path=file?'data:text/javascript;charset=utf-8,'+encodeURIComponent(VAYU_WORKLET):script(VAYU_WORKLET)
+    const path=file?'data:text/javascript;charset=utf-8,'+encodeURIComponent(WIND_WORKLET):script(WIND_WORKLET)
     try{
        const [module]=await Promise.all([this.wasm,c.audioWorklet.addModule(path),c.resume()])
        if(c!==this.context)return
        this.stopWorker()
-       const node=this.node=new AudioWorkletNode(c,'vayu-bb',{
+       const node=this.node=new AudioWorkletNode(c,'sotto-wind',{
           numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2],
           processorOptions:{module,seed:this.source,values:this.controls.base()}
        })

@@ -1,8 +1,8 @@
 export {Performer} from '../../app/sound'
-export {gesture,body} from '../../app/concert'
-import keys from '../../app/generated/controls.json'
+export {gesture,body} from '../../engine/concert'
+import keys from '../../engine/controls.json'
 export {keys}
 export const names=keys.map(p=>p.name)
 export const defaults=Object.fromEntries(keys.map(p=>[p.name,p.init]))
-export * from '../performance/session'
-export {PlayerControls,hands,command,registerPosition} from '../performance/hands'
+export * from '../../engine/session'
+export {PlayerControls,hands,command,registerPosition} from '../../engine/hands'

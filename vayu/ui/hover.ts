@@ -1,5 +1,5 @@
 import type {Director} from '../stage/director'
-import type {Engine} from '../performance/audio'
+import type {Engine} from '../../engine/audio'
 import {anchor,groupOf,names,type Mark} from '../stage/pick'
 import {clamp,V} from '../stage/space'
 import type {Gestures} from './gestures'

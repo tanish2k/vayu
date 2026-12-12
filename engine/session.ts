@@ -1,4 +1,4 @@
-import {Performer,type Event,type Pose,type WasmVoice} from '../../app/sound'
+import {Performer,type Event,type Pose,type WasmVoice} from './sound'
 import {defaults} from './hands'
 
 export type Move=Extract<Event,{type:'pose'}>

@@ -1,6 +1,6 @@
 import {Director} from './stage/director'
 import {UI} from './ui/ui'
-import {Engine} from './performance/audio'
+import {Engine} from '../engine/audio'
 import {World,introLength,entry,framing} from './stage/world'
 import {V,clamp} from './stage/space'
 const canvas=document.querySelector<HTMLCanvasElement>('#stage')!

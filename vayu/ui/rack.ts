@@ -1,9 +1,9 @@
 import {clamp} from '../stage/space'
-import type {Engine} from '../performance/audio'
-import {hands,type Hands,command} from '../performance/hands'
+import type {Engine} from '../../engine/audio'
+import {hands,type Hands,command} from '../../engine/hands'
 import type {Gestures} from './gestures'
 import {icon,el,txt,active,hold,bind} from './icons'
-import {reading} from '../performance/sensors'
+import {reading} from '../../engine/sensors'
 type Prop={ [K in keyof Hands]: Hands[K] extends number ? K : never }[keyof Hands]
 type Control=Prop|'volume'|'valve1'|'valve2'|'valve3'
 const valve=(p:Control):p is 'valve1'|'valve2'|'valve3'=>p.startsWith('valve')

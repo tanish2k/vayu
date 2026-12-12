@@ -11,14 +11,14 @@ build(){
 # motor tables alongside the observer so a source tarball is sufficient.
 mkdir -p build/vayu/lib
 cp lib/*.h lib/*.inc lib/*.def lib/Bridge.cpp build/vayu/lib/
-cp vayu/acoustics/frozen/*.inc build/vayu/lib/
-build build/vayu/observer.wasm -Ibuild/vayu/lib vayu/acoustics/observer.cpp
+cp engine/native/frozen/*.inc build/vayu/lib/
+build build/vayu/observer.wasm -Ibuild/vayu/lib engine/native/observer.cpp
 if [ "${1:-}" = compare ]; then
-    build build/vayu/straight.wasm -DCOMPARE_STRAIGHT -Ibuild/vayu/lib vayu/acoustics/observer.cpp
+    build build/vayu/straight.wasm -DCOMPARE_STRAIGHT -Ibuild/vayu/lib engine/native/observer.cpp
     build build/vayu/control.wasm build/vayu/lib/Bridge.cpp
     cmp build/vayu/control.wasm data/voice.wasm
     echo 'Original Sotto binary unchanged.'
 fi
 if [ "${1:-}" = freeze ]; then
-    cp build/vayu/observer.wasm vayu/art/observer.wasm
+    cp build/vayu/observer.wasm engine/native/observer.wasm
 fi

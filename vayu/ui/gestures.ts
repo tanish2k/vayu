@@ -1,6 +1,6 @@
 import {clamp} from '../stage/space'
-import type {Engine} from '../performance/audio'
-import {registerPosition} from '../performance/hands'
+import type {Engine} from '../../engine/audio'
+import {registerPosition} from '../../engine/hands'
 import {index,keys,groupOf,type Mark} from '../stage/pick'
 import type {Director,Mode} from '../stage/director'
 

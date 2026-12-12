@@ -1,0 +1,76 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {Simulation,trumpet,pair,cylinder,natural,slit,foldedTrumpet,rate,gauges} from '../../build/wind.mjs'
+
+test('separate resonators accept human gestures without a browser',async()=>{
+ const horn=await Simulation.create()
+ const tube=await Simulation.create({strategy:pair(natural,cylinder())})
+ horn.motor({effort:.54});tube.motor({effort:.415})
+ const h=horn.render(36000),t=tube.render(36000)
+ assert.equal(horn.telemetry.data.sensors.length,gauges.count)
+ assert.ok(Math.abs(h.state.frequency-349)<2)
+ assert.ok(Math.abs(t.state.frequency-234)<5)
+ assert.ok(t.state.pressure<h.state.pressure)
+ assert.equal(t.state.instrument,0)
+ assert.equal(h.state.instrument,1)
+ for(const q of [h,t]){
+    assert.ok(q.left.every(x=>Math.abs(x)<1))
+    assert.ok(q.state.areas[38]>0)
+ }
+})
+test('folded path, all eight routes and all three slides',()=>{
+ const g=foldedTrumpet(trumpet.base)
+ for(let i=0;i<8;i++){
+    const valves=[i&1,i>>1&1,i>>2&1]
+    const q=g.path(valves)
+    let len=0
+    for(let j=1;j<q.length;j++){
+       const d=Math.hypot(...q[j].map((v,k)=>v-q[j-1][k]))
+       assert.ok(d>0)
+       len+=d
+    }
+    const l=g.depth+1351+177*valves[0]+90*valves[1]+286*valves[2]
+    assert.ok(Math.abs(l-len)<1e-6)
+    assert.equal(q[0][0],0)
+    assert.equal(q.at(-1)[0],546)
+ }
+})
+test('lip opening, wall displacement, power and branch conservation',async()=>{
+ const s=await Simulation.create({slow:true,automatic:false})
+ s.motor({effort:.52})
+ let motion=0,contact=0
+ for(let k=0;k<430;k++){
+    if(k===128)s.motor({valves:[1,1,1]})
+    if(k===232)s.motor({valves:[0,.52,1]})
+    if(k===283)s.motor({seal:1})
+    if(k===301)s.motor({seal:0})
+    const {state:x}=s.render(160)
+    if(!x.open)contact++
+    const v=slit(x)
+    let area=0
+    for(let j=0;j<240;j++){
+       const z=(j+.5)*x.width/240-v.radius
+       area+=v.opening(z)*x.width/240
+    }
+    motion=Math.max(motion,v.gap)
+    assert.ok(Math.abs(area-x.open)<.0001)
+    assert.ok(Math.abs(x.jet+x.sweep-x.mouthOut)<1.e-6)
+    assert.ok(Math.abs(x.mouthOut-x.storage-x.through)<1.e-6)
+    assert.ok(Math.abs(x.portPower-x.jetPower-x.tissuePower)<1.e-5)
+    for(let j=2;j>=1;j--){
+       const b=x.branches,h=j*80
+       assert.ok(Math.abs(b[h+65]-b[h-16])<.001)
+       assert.ok(Math.abs(x.portOut[j*2]+x.portOut[j*2+1]-b[h-12]-b[h-11])<.00001)
+    }
+ }
+ assert.ok(contact>5&&motion>.25)
+})
+test('rendering and telemetry are independent of graphics cadence',async()=>{
+ const a=await Simulation.create({seed:8445,slow:false})
+ const b=await Simulation.create({seed:8445,slow:true})
+ for(const s of [a,b])s.motor({effort:.46})
+ const whole=a.render(24000)
+ const slices=[]
+ for(let k=0;k<75;k++)slices.push(...b.render(320).left)
+ assert.ok(whole.left.every((x,k)=>x===slices[k]))
+})

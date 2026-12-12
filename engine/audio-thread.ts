@@ -111,4 +111,4 @@ class Musician extends AudioWorkletProcessor{
    return true
  }
 }
-registerProcessor('vayu-bb',Musician)
+registerProcessor('sotto-wind',Musician)

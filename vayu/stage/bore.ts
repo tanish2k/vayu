@@ -1,9 +1,9 @@
 import {Vector3,CatmullRomCurve3} from 'three'
 import {V,vec} from './space'
 import {braid,type Profile} from './forms'
-import {body} from '../../app/concert'
+import {body} from '../../engine/concert'
 import {foldedTrumpet} from '../../engine/brass/layout'
-import panel from '../../app/generated/controls.json'
+import panel from '../../engine/controls.json'
 
 export const setup={...Object.fromEntries(panel.map(p=>[p.name,p.init])),...body}
 export const network=foldedTrumpet(setup)

@@ -1,7 +1,7 @@
 // Axial distances in millimetres, in the coordinates of the player.
 // No display library, DOM or Web Audio dependencies.
-import type {Pose} from '../../app/sound'
-import {dx,cupSurface,pipeSurface} from '../../app/geometry'
+import type {Pose} from '../sound'
+import {dx,cupSurface,pipeSurface} from '../geometry'
 import ports from './ports.json'
 
 export type Point=[number,number,number]

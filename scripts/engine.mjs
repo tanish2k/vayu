@@ -1,0 +1,28 @@
+import {build} from 'esbuild'
+import {readFileSync as read,writeFileSync as write,mkdirSync} from 'node:fs'
+import {fileURLToPath} from 'node:url'
+import {dirname,join} from 'node:path'
+const path=fileURLToPath(import.meta.url)
+const root=join(dirname(path),'..')
+export function params(){
+ const parameters=Array.from(read(join(root,'lib/Controls.def'),'utf8').matchAll(/PARAM\((\w+), ([^,]+), ([^,]+), ([^,]+), ([^)]+)\)/g),([,name,v,lo,hi,ms])=>({name,init:+v,min:+lo,max:+hi,ms:+ms}))
+ const json=JSON.stringify(parameters)
+ write(join(root,'engine/controls.json'),json+'\n')
+ return json
+}
+export const bundle=async(entry,define={},format='iife')=>(await build({
+   absWorkingDir:root,entryPoints:[entry],bundle:true,define,write:false,minify:true,charset:'utf8',format,platform:'browser',
+   target:['chrome113','safari17'],loader:{'.gz':'base64','.wasm':'base64','.glsl':'text','.webp':'dataurl','.jpg':'dataurl'},legalComments:'none'
+})).outputFiles[0].text
+export async function processors(){
+ const [audio,idle]=await Promise.all([bundle('engine/audio-thread.ts'),bundle('engine/quiet.ts')])
+ return {WIND_WORKLET:JSON.stringify(audio),WIND_STANDBY:JSON.stringify(idle)}
+}
+export async function library(){
+ params()
+ const code=await bundle('engine/library.ts',await processors(),'esm')
+ mkdirSync(join(root,'build'),{recursive:true})
+ write(join(root,'build/wind.mjs'),code)
+ console.log('Built build/wind.mjs',Math.round(code.length/1024),'KiB')
+}
+if(process.argv[1]===path)await library()

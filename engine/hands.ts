@@ -1,6 +1,6 @@
-import {gesture,body} from '../../app/concert'
-import type {Pose,Event} from '../../app/sound'
-import panel from '../../app/generated/controls.json'
+import {gesture,body} from './concert'
+import type {Pose,Event} from './sound'
+import panel from './controls.json'
 
 const clamp=(n:number,l=0,h=1)=>Math.min(h,Math.max(l,n))
 function smooth(x:number,a:number,b:number){const t=clamp((x-a)/(b-a));return t*t*(3-2*t)}
@@ -84,18 +84,26 @@ export function command(h:Hands){
 
 // This is an event-driven motor controller. The clock and random seed
 // belong to the acoustic worklet. No continuous UI tick holds a note on.
+// A strategy translates a player's motor intent into boundary conditions.
+ // The session accepts the same conditions directly for experimental
+ // exciters or instruments with different controls.
+export type Strategy={
+  name:string,base:Pose,initial:()=>Hands,
+  drive:(h:Hands)=>{values:Pose,note:number}
+}
+export const trumpet:Strategy={name:'B♭ trumpet',base:standard,initial:hands,drive:command}
 export type Push=(event:Event)=>void
 export class PlayerControls{
- h=hands()
+ h:Hands
  private voiced=false
  private position=0
- private register=0
+ private register=-1
  private tip=false
  private last:Pose={}
- constructor(private push:Push){}
+ constructor(private push:Push,public strategy:Strategy=trumpet){this.h=strategy.initial()}
  base(){
-    const {values}=command({...this.h,effort:0,inhale:0,seal:0})
-    return {...standard,...values}
+    const {values}=this.strategy.drive({...this.h,effort:0,inhale:0,seal:0})
+    return {...this.strategy.base,...values}
  }
  reset(seed:number){
    this.last=this.base()
@@ -106,7 +114,7 @@ export class PlayerControls{
     const h=this.h
     const active=h.effort>.0001&&h.inhale<.001
     const tip=h.seal>.94
-    let {values,note}=command(h)
+    let {values,note}=this.strategy.drive(h)
     let touch:number|undefined
     const strike=active&&!this.voiced
     if(active){
@@ -121,7 +129,7 @@ export class PlayerControls{
           const held=this.last
           values={...held,pressure:0,inhale:h.inhale,seal:h.seal,
                   valve1:h.valves[0],valve2:h.valves[1],valve3:h.valves[2],
-                  room:h.room,distance:h.distance,capacity:h.capacity,length:body.length+2*h.slide}
+                  room:h.room,distance:h.distance,capacity:h.capacity,length:values.length??this.strategy.base.length}
        }
     }
     this.voiced=active;this.tip=tip;this.position=note

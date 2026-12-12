@@ -2,7 +2,7 @@ import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
 import {Session,PlayerControls,hands,command,registerPosition,names,rate} from '../../build/vayu/sound.mjs'
 const at='build/vayu/'
-export const wasm=new WebAssembly.Module(readFileSync('vayu/art/observer.wasm'))
+export const wasm=new WebAssembly.Module(readFileSync('engine/native/observer.wasm'))
 export const e=160+names.length,o=e+62
 export const db=a=>20*Math.log10(Math.max(a,1e-6))
 export const midi=hz=>69+12*Math.log2(hz/440)
