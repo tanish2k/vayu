@@ -1,7 +1,10 @@
 import type {State} from '../state'
-import {clamp,range,mix} from '../math'
-import {stroke,distance,type Point,type Path} from './layout'
+import {clamp,mix} from '../math'
+import {stroke,distance,center,type Point,type Path} from './layout'
 import {probe,regionLengths,type Layout,type Location,type Leg} from './field'
+
+import {BoreMap,sleeveOffset} from './bore-map'
+import {bypass} from './windows'
 
 export type Selector='auto'|'cup'|'lead'|'rear'|'direct'|'loop'|'link'
 export type Segment={leg:Leg,index:number,span:number,offset:number,gate:number}
@@ -27,7 +30,15 @@ export class BoreTrace{
   extent=0
   split=false
   readonly spans
-  constructor(readonly layout:Layout){this.spans=regionLengths(layout)}
+  readonly maps
+  constructor(readonly layout:Layout){
+     this.spans=regionLengths(layout)
+     this.maps=layout.routes.map(r=>({
+       direct:new BoreMap(r.index,r.from,r.to),
+       start:new BoreMap(r.index,r.from,r.slide[0]),
+       end:new BoreMap(r.index,r.slide.at(-1)!,r.to)
+     }))
+  }
   follow(s:State,route:Selector='auto',i=0){
     const n=this.layout,L=this.spans
     this.extent=0;this.split=false
@@ -60,25 +71,36 @@ export class BoreTrace{
   point(s:State,at:Station):Point{
     const n=this.layout
     const {leg,index:j,mm:d}=at
+    const radius=n.radius
+    // The common tube ends on the curved surface of the spool. In a
+    // composite trace head for the centre of the larger overlap.
+    const align=(p:Point,port:Point,index:number,x:number,shift?:number):Point=>{
+      if(x>=sleeveOffset)return p
+      const t=clamp(x/sleeveOffset),o=center(index)
+      const mid=shift??stroke*(Number(s.branches[80*index+67]>s.branches[80*index+66])-s.press[index])
+      const a=port[0]-o[0],b=port[2]-o[2],u=x/Math.hypot(a,b)
+      return [port[0]+a*u,port[1]+(1-t)*clamp(mid*.5,-radius,radius),port[2]+b*u]
+    }
     if(leg==='cup')return [d,0,0]
     if(leg==='lead'){
        const l=n.main.line
        const line=l.map((p,i)=>i&&i!==l.length-1?[p[0]+s.slide,p[1],p[2]] as Point:p)
-       return coordinate(line,d+n.depth)
+       return align(coordinate(line,d+n.depth),l.at(-1)!,2,at.span-d)
     }
-    if(leg==='rear')return coordinate(n.rear.line,d)
+    if(leg==='rear')return align(coordinate(n.rear.line,d),n.rear.line[0],0,d)
     const r=n.routes[j]
-    if(leg==='link')return coordinate(r.link,d)
-    const p=coordinate(leg==='direct'?r.through:r.loop,d)
-    // A branch ends at the moving bore face. The displacement is
-    // shared with the fixed casing over the short window transition.
-    const back=at.span-d
-    const inlet=distance(r.from,r.slide[0]),outlet=distance(r.to,r.slide.at(-1)!)
-    if(leg==='direct')p[1]-=stroke*s.press[j]*range(Math.min(d,back),-4,4)
-    else{
-       const a=Math.max(Math.min(d,inlet-d),Math.min(back,outlet-back))
-       p[1]+=stroke*(1-s.press[j])*range(a,-4,4)
+    const back=at.span-d,m=this.maps[j]
+    if(leg==='link'){
+       const p=coordinate(r.link,d)
+       return d<back?align(p,r.to,j,d):align(p,n.routes[j-1].from,j-1,back)
     }
+    if(leg==='direct')return m.direct.point(d/at.span,-stroke*s.press[j],radius)
+    const {start,end,stop}=bypass(r),shift=stroke*(1-s.press[j])
+    if(d<start)return m.start.point(d/start,shift,radius)
+    if(d>stop)return m.end.point(1-back/end,shift,radius)
+    const p=coordinate(r.slide,d-start)
+    if(d-start<sleeveOffset)return align(p,r.slide[0],j,d-start,shift)
+    if(stop-d<sleeveOffset)return align(p,r.slide.at(-1)!,j,stop-d,shift)
     return p
   }
 }

@@ -1,5 +1,5 @@
 """Clearance at every point in the stroke and topology of the printed meshes."""
-from drill import ART, channels, preset, layout, order, R, step, rad
+from drill import ART, channels, preset, layout, order, R, step, rad, field
 from ports import sweeping
 from scipy.optimize import minimize
 import struct, gzip, json
@@ -21,10 +21,16 @@ def check():
         n,t=struct.unpack_from('<II',packed,offset)
         offset+=8
         xyz=np.frombuffer(packed,dtype='<i2',count=3*n,offset=offset).reshape(-1,3)/448
+        normals=np.frombuffer(packed,dtype='<i2',count=3*n,offset=offset+6*n).reshape(-1,3)/32767
         offset+=12*n
         faces=np.frombuffer(packed,dtype='<u2',count=3*t,offset=offset).reshape(-1,3)
         offset+=6*t
         tri=channels(z)
+        v0,v1,v2=xyz[faces].transpose(1,0,2)
+        cross=np.cross(v1-v0,v2-v0)
+        assert np.all((cross*normals[faces].sum(axis=1)).sum(axis=1)>0)
+        assert np.max(np.abs(field(*xyz.T,tri)))<.009
+        assert np.max(np.abs(field(*((v0+v1+v2)/3).T,tri)))<.14
         edge=np.sort(np.concatenate([faces[:,[0,1]],faces[:,[1,2]],faces[:,[0,2]]]),axis=1)
         unique,count=np.unique(edge,axis=0,return_counts=True)
         genus=(2-n+len(unique)-t)/2

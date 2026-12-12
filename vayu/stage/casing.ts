@@ -1,10 +1,11 @@
 import Delaunator from 'delaunator'
+import {sleeveOffset} from '../../engine/brass/bore-map'
 import {Forms,full} from './forms'
 import {V,Y,vec} from './space'
 import {openings,center} from '../../engine/brass/layout'
 import spec from '../../engine/brass/ports.json'
 
-const R=spec.radius,outer=10.815,inner=R+.021
+const R=spec.radius,outer=R+sleeveOffset,inner=R+.021
 const bottom=-73,top=-19,segments=96,edges=64
 export const socket=(id:number)=>({center:vec(center(id)),radius:R,sleeve:outer})
 type Node=[number,number]

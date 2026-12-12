@@ -99,5 +99,5 @@ export function foldedTrumpet(p:Pose){
     line.push(...rear.line.slice(1))
     return line
  }
- return {rim,cup,shape,depth,total,bell,order,routes,main,rear,block,before,post,entrance,size,path}
+ return {rim,cup,shape,radius:p.radius,depth,total,bell,order,routes,main,rear,block,before,post,entrance,size,path}
 }

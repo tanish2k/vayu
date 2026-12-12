@@ -2,8 +2,7 @@
 Holes turn radially to meet the casing. Dimensions use Sotto's actual stroke.
 """
 from ports import layout,R,step,rad,np,loss
-from skimage.measure import marching_cubes
-from fast_simplification import simplify
+from scipy.spatial import Delaunay
 from pathlib import Path
 import gzip,json,struct
 ART=Path(__file__).resolve().parents[1]/'art'
@@ -15,58 +14,144 @@ def channels(zz):
     return pairs
 def bevel(a,b,r):
     return np.maximum(a,b)+.25/r*np.maximum(0.,r-np.abs(a-b))**2
+def pipe(a,b,c,endpoints):
+    f,g=endpoints
+    q=a-f[0];r=b-f[1];s=c-f[2]
+    x,y,z=g-f
+    h=np.clip((q*x+r*y+s*z)/(x*x+y*y+z*z),0,1)
+    inner=np.sqrt((q-h*x)**2+(r-h*y)**2+(s-h*z)**2)
+    def port(p):
+        angle=np.arctan2(a*p[2]-c*p[0],a*p[0]+c*p[2])
+        return np.hypot(angle*R,b-p[1])
+    # Openings are circular on the unwrapped cylinder, as in Valve.overlap.
+    # Turn the inclined passage radially beneath the mating surface.
+    mouth=np.minimum(port(f),port(g))
+    p=np.clip((np.hypot(a,c)-R+3.7)/3.22,0,1)
+    return inner+p*p*(3-2*p)*(mouth-inner)
 def field(a,b,c,holes):
-    outer=np.hypot(a,c)
-    # Openings are circular on the unwrapped cylinder, matching Valve.overlap.
-    # Blend the inclined passage into two radial ports beneath the surface.
-    p=np.clip((outer-R+3.7)/3.22,0,1)
-    weight=p*p*(3-2*p)
-    def port(f):
-        angle=np.arctan2(a*f[2]-c*f[0],a*f[0]+c*f[2])
-        return np.hypot(angle*R,b-f[1])
-    def pipe(endpoints):
-        f,g=endpoints
-        q=a-f[0];r=b-f[1];s=c-f[2]
-        x,y,z=g-f
-        h=np.clip((q*x+r*y+s*z)/(x*x+y*y+z*z),0,1)
-        inner=np.sqrt((q-h*x)**2+(r-h*y)**2+(s-h*z)**2)
-        mouth=np.minimum(port(f),port(g))
-        return inner+weight*(mouth-inner)
-    # Offset the outer rim of the tube slightly for a rolled edge.
-    d=bevel(outer-R,np.abs(b+35)-32,.67)
-    for ch in holes:
-        d=bevel(d,rad-pipe(ch),.28)
+    d=bevel(np.hypot(a,c)-R,np.abs(b+35)-32,.67)
+    for ch in holes:d=bevel(d,rad-pipe(a,b,c,ch),.28)
     return d
-def piston(holes,step=.24):
-    lo=[-11.,-68.,-11.]
-    hi=[11.,-2.,11.]
-    pts=[np.arange(i,j,step,dtype=np.float32) for i,j in zip(lo,hi)]
-    # Axis-aligned grid, negative within the material.
-    v,f,n,_=marching_cubes(field(*np.ix_(*pts),holes),0.,gradient_direction='ascent')
-    v=v.astype(float)*step+lo
-    # Equal-cost collapses can span the entire length of a machined part.
-    # Break ties in the error metric with a seeded sub-grid perturbation,
-    # then project the retained surface back to the analytical field.
-    ref=v.copy()
-    original=np.array(f,order='C',dtype=np.int32)
-    for k in range(72):
-        seed=398+17*k
-        data=ref+np.random.default_rng(seed).uniform(-.008,.008,ref.shape)
-        v,f=simplify(data,original,target_count=19842+200*(k//10),agg=7.9)
-        e=np.sort(np.concatenate([f[:,[0,1]],f[:,[1,2]],f[:,[0,2]]]),axis=1)
-        edges,counts=np.unique(e[:,0].astype(np.int64)*len(v)+e[:,1],return_counts=True)
-        if counts.min()==counts.max()==2 and len(v)-len(edges)+len(f)==-4:break
-    else:raise ValueError('No topology-preserving simplification')
-    print('Selected mesh',k)
+
+# Local coordinates are horizontal along the chord, vertical, and
+# horizontal across. Both bounding faces are curved pressure ports.
+class Passage:
+    def __init__(self,pair):
+        self.pair=pair
+        f,g=pair
+        e=(g-f)*[1,0,1]
+        self.e=e/np.linalg.norm(e)
+        self.t=np.cross([0,1,0],self.e)
+        self.a=np.arctan2(f@self.t,-f@self.e)*R
+        self.dy=g[1]-f[1]
+    def xyz(self,x,y,w):
+        return x[...,None]*self.e+y[...,None]*np.array([0,1,0])+w[...,None]*self.t
+    def point(self,xi,a,y,r=R):
+        return self.xyz(xi*r*np.cos(a/R),y,r*np.sin(a/R))
+    def sample(self,xi,a,y,r=R):
+        return pipe(*np.moveaxis(self.point(xi,a,y,r),-1,0),self.pair)-rad
+    def rings(self,xi,angle,depth=.28):
+        # Match engine/brass/bore-map.ts. Each row is an ellipse on
+        # the horizontal plane. It reduces to the port arc at each end.
+        u=.5*(xi+1)
+        a=self.a*(1-.29*(1-xi*xi))
+        y=self.pair[0,1]+self.dy*(u+.49*u*(1-u)*xi)
+        c=np.cos(angle);s=np.sin(angle)
+        hi=np.minimum(2*rad,(.5*np.pi*R-np.sign(c)*a)/np.maximum(1.e-9,np.abs(c)))
+        lo=np.zeros_like(hi)
+        for _ in range(34):
+            width=.5*(lo+hi)
+            mask=self.sample(xi,a+width*c,y+width*s,R-depth)>0
+            hi[mask]=width[mask];lo[~mask]=width[~mask]
+        az=a+width*c;alt=y+width*s
+        assert np.max(np.abs(self.sample(xi,az,alt,R-depth)))<1.e-6
+        return self.point(xi,az,alt,R-depth),az,alt
+
+def piston(holes,n=72):
+    # Join a sequence of complete rings. Boundaries use the very same
+    # vertex indices as the neighbouring faces, including rounded lips.
+    verts=[];faces=[]
+    def add(p):
+        k=len(verts)
+        verts.extend(p.reshape(-1,3))
+        return np.arange(k,len(verts)).reshape(p.shape[:-1])
+    def join(a,b):
+        u=np.roll(a,-1);v=np.roll(b,-1)
+        faces.extend(np.stack([a,u,b],axis=1));faces.extend(np.stack([u,b,v],axis=1))
+    def polar(a,y,r):
+        return np.stack([r*np.cos(a/R),np.broadcast_to(y,a.shape),-r*np.sin(a/R)],axis=-1)
+    angle=np.arange(n)*(2*np.pi/n)
+    apertures=[]
+    for ch in holes:
+        drill=Passage(ch)
+        steps=round(np.linalg.norm(ch[1]-ch[0])/.4)
+        xi=np.linspace(-1,1,steps+1)[:,None]
+        xyz,az,alt=drill.rings(xi,angle[None,:])
+        ix=add(xyz)
+        for a,b in zip(ix,ix[1:]):join(a,b)
+        for end,j in enumerate([0,-1]):
+            p=ch[end]
+            b=ix[j]
+            arc=R*np.arctan2(-p[2],p[0])
+            for t in np.arange(1,6)/5:
+                # This quadratic is the zero of the bevel field.
+                q=rad+.28*t*t
+                a=arc+(1 if end else -1)*np.cos(angle)*q
+                y=p[1]+np.sin(angle)*q
+                k=add(polar(a,y,R-.28*(1-t)**2))
+                join(b,k);b=k
+            apertures.append(k)
+    # Circles around the end faces.
+    caps=[]
+    phi=np.arange(144)*(np.pi*2*R/144)
+    for sign in [-1,1]:
+        b=None
+        for t in np.arange(7)/6:
+            h=-35+sign*(32-.67*(1-t)**2)
+            k=add(polar(phi,h,R-.67*t*t))
+            if b is None:caps.append(k)
+            else:join(b,k)
+            b=k
+        c=add(np.array([[0,-35+sign*32,0]]))[0]
+        faces.extend(np.stack([b,np.roll(b,-1),np.full_like(b,c)],axis=1))
+    # Triangulate one full turn of the unrolled cylinder. Repeated
+    # samples make seam triangles independent of the chosen longitude.
+    ports=holes.reshape(-1,3)
+    centers=R*np.arctan2(-ports[:,2],ports[:,0])
+    def clearance(a,y):
+        d=a[...,None]-centers
+        d-=np.rint(d/(2*np.pi*R))*(2*np.pi*R)
+        return np.min(np.hypot(d,y[...,None]-ports[:,1]),axis=-1)-rad-.28
+    a,y=np.meshgrid(phi,np.linspace(-66.33,-3.67,21)[1:-1])
+    ok=clearance(a,y)>.35
+    mids=add(polar(a[ok],y[ok],R))
+    body=np.concatenate([*apertures,*caps,mids])
+    x,y,z=np.array(verts)[body].T
+    a=R*np.arctan2(-z,x)
+    strip=np.stack([a,y],axis=1)
+    P=2*np.pi*R
+    extended=np.concatenate([strip-[P,0],strip,strip+[P,0]])
+    tri=Delaunay(extended).simplices
+    u,v=extended[tri].mean(1).T
+    inside=(u>=-P/2+.13756)&(u<P/2+.13756)&(clearance(u,v)>-.005)
+    faces.extend(body[tri[inside]%len(body)])
+    v=np.array(verts);f=np.array(faces)
     def sdf(offset):return field(*(v+offset).T,holes)
-    for _ in range(3):
-        grad=np.array([sdf(d)-sdf(-d) for d in np.eye(3)*.04]).T
-        n=grad/np.maximum(1.e-7,np.linalg.norm(grad,axis=1,keepdims=True))
-        v-=n*sdf([0,0,0])[:,None]
+    grad=np.array([sdf(d)-sdf(-d) for d in np.eye(3)*.0001]).T
+    normals=grad/np.maximum(1.e-9,np.linalg.norm(grad,axis=1,keepdims=True))
+    assert np.max(np.abs(sdf(0)))<1.e-5, np.max(np.abs(sdf(0)))
     a,b,c=v[f].transpose(1,0,2)
-    if np.sum(n[f[:,0]]*np.cross(b-a,c-a))<0:f=f[:,::-1]
-    print(len(v),len(f),'vertices / faces',np.round(v.min(0),2),np.round(v.max(0),2))
-    return struct.pack('<II',len(v),len(f))+np.round(v*448).astype('<i2').tobytes()+np.round(n*32767).astype('<i2').tobytes()+f.astype('<u2').tobytes()
+    winding=(normals[f].sum(1)*np.cross(b-a,c-a)).sum(1)<0
+    f[winding]=f[winding,::-1]
+    edges=np.concatenate([f[:,[0,1]],f[:,[1,2]],f[:,[2,0]]])
+    ids=np.sort(edges[:,0]*len(v)+edges[:,1])
+    rev=np.sort(edges[:,1]*len(v)+edges[:,0])
+    print(len(v),len(f),'vertices / faces, mismatched edges',np.sum(ids!=rev))
+    if not np.array_equal(ids,rev):
+        print('Mismatch',np.c_[ids[ids!=rev]//len(v),ids[ids!=rev]%len(v)][:5])
+        raise ValueError('Open or reversed triangles')
+    assert len(v)<65536 and len(v)-len(edges)//2+len(f)==-4
+    return struct.pack('<II',len(v),len(f))+np.round(v*448).astype('<i2').tobytes()+np.round(normals*32767).astype('<i2').tobytes()+f.astype('<u2').tobytes()
 def generate():
     pts=layout(preset,order)[::-1]
     print('Closest passages',loss(preset,order,True)[0].min(),'mm apart')

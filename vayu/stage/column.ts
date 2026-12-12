@@ -1,16 +1,19 @@
 import {Group,ShaderMaterial,Vector3,FrontSide,Float32BufferAttribute} from 'three'
 import {Forms,braid} from './forms'
-import {lead,exit,rearRadius,radiusAtCup,radiusAtLead,slides,mouth,length,network} from './bore'
+import {lead,exit,rearRadius,radiusAtCup,radiusAtLead,mouth,length,network} from './bore'
 import {cupStation} from '../../engine/brass/field'
-import {holes,stroke} from './pistons'
-import {V,mix,range} from './space'
+import {Channels} from './channels'
+import {holes,valveCenter} from './pistons'
+import {socket} from './casing'
+import {normals} from './moving'
+import {V,Y,Q,diff,plane,mix,range} from './space'
 import {flowShader,AirField} from './airfield'
 import type {State} from './state'
 
 const vert=flowShader+`
 attribute vec4 coat;
 attribute vec4 run;
-uniform float slide,stroke,cupEnd;
+uniform float slide,cupEnd;
 varying vec3 P,N;
 varying vec4 pass;
 varying vec4 data;
@@ -45,34 +48,27 @@ void main(){
     // time. Both boundaries have independent pressure and flux taps.
     column=mix(port(k,65.),port(k-1.,64.),u);
   }else{
-    float v=valve(k,70.).x;
-    if(kind<3.5){
-       gate=valve(k,66.).x;
-       p.y-=stroke*v*run.z;
-       column=port(k,72.+7.*u);
-    }else{
-       gate=valve(k,67.).x;
-       column=port(k,31.*u);
-       p.y+=stroke*(1.-v)*run.z;
-       loop=1.;
-    }
-    // The net cross section at the two entry windows tends to zero
-    // as the openings cease to overlap. The bore in between is fixed.
-    p-=normal*(1.-sqrt(sat(gate)))*coat.w*run.w;
+    // run.z never interpolates across a window. Coincident rings
+    // on the two faces share fluid velocity but can differ in pressure.
+    loop=step(3.5,kind);
+    gate=valve(k,66.+loop).x;
+    column=port(k,run.z);
+    j=run.w;
   }
   data=vec4(column.x,column.y,mix(column.w,column.z,slow),gate);
   pass=vec4(kind,u,coat.w,loop);
   path=vec4(s,coat.y,u,j);
   P=(modelMatrix*vec4(p,1.)).xyz;
-  N=normalize((vec4(normalMatrix*normal,0.)*viewMatrix).xyz);
+  vec3 viewNormal=(vec4(normalMatrix*normal,0.)*viewMatrix).xyz;
+  N=viewNormal/max(1.e-8,length(viewNormal));
   gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
 }`
 const frag=flowShader+`
-uniform float strength,preview;
+uniform float strength,preview,probe;
 varying vec3 P,N;
 varying vec4 pass,data,path;
 void main(){
-  float facing=sat(dot(normalize(N),normalize(cameraPosition-P)));
+  float facing=sat(dot(N/max(.00001,length(N)),normalize(cameraPosition-P)));
   float radius=pass.z;
   float x=path.x;
   float a=path.y;
@@ -105,7 +101,12 @@ void main(){
      col+=.39*front*flare*(.39*ring+.31*hair+tick*.24);
      col*=1.-.33*flare;
   }
-  float alpha=gate*sat(spread)*sat(strength*.92);
+  // Trapped pressure is visible in the interior of an isolated leg
+  // only when inspecting. Leave the physical contact itself dark.
+  float trapped=probe*(1.-gate)*smoothstep(.001,.18,magnitude+power)*path.w;
+  if(pass.x>2.5)col=mix(col,vec3(.004,.13,.26)*(.34+center),trapped);
+  float activeGate=pass.x>2.5?gate+.54*trapped:gate;
+  float alpha=activeGate*sat(spread)*sat(strength*.92);
   if(pass.x<.5)alpha*=mix(1.,smoothstep(3.5,9.2,x),preview);
   gl_FragColor=vec4(col,alpha);
 }`
@@ -128,28 +129,55 @@ function refine(points:Vector3[],r:number|number[],step=5.2){
 export class Column{
  root=new Group()
  mat:ShaderMaterial
+ channels:Channels
  constructor(air:AirField){
    const o=new Forms(),coords:number[]=[]
    function pipe(line:Vector3[],radius:number[]|number,kind:number,k:number){
-     const {a,b}=refine(line,radius,kind>=3?2.4:5.1)
-     const start=o.count,total=length(a)
-     o.tube(a,b,kind,32)
+     const {a,b}=refine(line,radius,5.1)
+     const start=o.count,total=length(a),sides=56
+     const ports=kind===0?[null,2]:kind===1?[0,null]:[k,k-1]
+     const bore=socket(0),thick=bore.sleeve-bore.radius
+     // Fixed members always terminate on the mating surface. Both
+     // branches can overlap one end during transit. Leave the centre
+     // of this common pipe at the common pressure tap.
+     for(const [j,index] of ports.entries())if(index!==null){
+       const last=!!j,r=last?a.length-1:0,p=a[r],q=a[last?r-1:1]
+       const d=diff(q,p).normalize()
+       a.splice(last?r:1,0,p.clone().addScaledVector(d,thick))
+       b.splice(last?r:1,0,b[r])
+     }
+     o.tube(a,b,kind,sides)
+     for(const [j,index] of ports.entries())if(index!==null){
+       const last=!!j,t=last?a.length-1:0,p=a[t]
+       const dir=diff(a[last?t-1:1],p).normalize()
+       const radial=diff(p,valveCenter(index)).setY(0).normalize()
+       const tangent=plane(Y,radial)
+       const rot=Q().setFromUnitVectors(dir,radial)
+       const seed=V().fromArray(o.N,3*(start+t*sides)).applyQuaternion(rot)
+       const phase=Math.atan2(seed.y,seed.dot(tangent))
+       for(let m=0;m<2;m++){
+          const at=t+(last?-m:m)
+          const r=m?4.19:5.801
+          const R=m?bore.sleeve:bore.radius+.011
+          for(let h=0;h<sides;h++){
+            const i=start+at*sides+h
+            const theta=phase+(last?-1:1)*h*2*Math.PI/sides
+            const angle=r*Math.cos(theta)/bore.radius
+            const point=valveCenter(index).addScaledVector(radial,R*Math.cos(angle)).addScaledVector(tangent,R*Math.sin(angle))
+            point.y=p.y+r*Math.sin(theta)
+            point.toArray(o.P,i*3)
+          }
+       }
+     }
      for(let i=start;i<o.count;i++){
-       const l=o.C[i*4+2],p=a[Math.floor((i-start)/32)]
+       const l=o.C[i*4+2],p=a[Math.floor((i-start)/sides)]
        let shift=0,probe=0
        if(kind===0){
           shift=range(p.x,307,354)
           if(l<network.depth+.0001){
              probe=cupStation(mouth,l)
           }else probe=p.y>-1?shift:p.x<350?2-shift:1
-       }else if(kind>=3){
-          const h=holes[k]
-          const f=Math.min(l,total-l)
-          const a=kind===3?f:Math.max(Math.min(l,h[0].distanceTo(h[2])-l),Math.min(total-l,h[1].distanceTo(h[3])+l-total))
-          const j=kind===3?f:Math.min(f,Math.abs(l-h[0].distanceTo(h[2])),Math.abs(total-l-h[1].distanceTo(h[3])))
-          shift=range(a,-4,4)
-          probe=1-range(j,0,4)
-       }
+        }
        coords.push(total,k,shift,probe)
      }
    }
@@ -157,21 +185,23 @@ export class Column{
    pipe(bore,bore.map(p=>p.x<network.depth?radiusAtCup(p.x)*.793:p.y===0?radiusAtLead(p.x)*.754:4.38),0,0)
    for(const k of network.order){
       const h=holes[k]
-      pipe([h[0],h[1]],4.31,3,k)
-      pipe(braid(h[0],slides[k],h[1]),4.32,4,k)
       if(k>0)pipe([h[1],holes[k-1][0]],4.18,2,k)
    }
    pipe(exit,rearRadius.map(r=>r*mix(.735,.81,range(r,12,61.5))),1,0)
-   this.mat=new ShaderMaterial({uniforms:{...air.uniforms,strength:{value:0},preview:{value:0},slide:{value:0},stroke:{value:stroke},cupEnd:{value:network.depth}},
+   this.mat=new ShaderMaterial({uniforms:{...air.uniforms,strength:{value:0},preview:{value:0},slide:{value:0},probe:{value:0},cupEnd:{value:network.depth}},
      vertexShader:vert,fragmentShader:frag,depthTest:false,depthWrite:false,transparent:true,side:FrontSide})
    const stream=o.mesh(this.mat,'column',this.root)
    stream.geometry.setAttribute('run',new Float32BufferAttribute(coords,4))
+   normals(stream.geometry)
    stream.renderOrder=7
+   this.channels=new Channels(this.root,this.mat)
  }
  update(s:State,cut:number,display=1,trace=false){
    const activity=range(s.pressure,20,420)
    const light=s.lift**5*display*(trace?.95:(.08+.88*Math.max(activity,s.amplitude))*(1-cut*.969))
    this.root.visible=light>.011
+   this.channels.update(s.press)
+   this.mat.uniforms.probe.value=+trace
    this.mat.uniforms.strength.value=light
    this.mat.uniforms.slide.value=s.slide
  }

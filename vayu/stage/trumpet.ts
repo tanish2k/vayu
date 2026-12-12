@@ -97,7 +97,7 @@ function pipe(){
  }
  // Little finger hook and its soldered foot.
  collar(o,V(301,0,0),X,12,6.54)
- const rest=braid(V(302,6,0),arc([302,16.95,0],11,Y.clone().negate(),X.clone().negate(),0,155,25),V(306,28.1,0))
+ const rest=braid(V(302,8.39,0),arc([302,19.38,0],11,Y.clone().negate(),X.clone().negate(),0,155,25),V(306,28.1,0))
  o.tube(rest,1.87,edge,20).ball(rest.at(-1)!,2.06,edge)
  return o
 }
@@ -116,15 +116,35 @@ function tuning(){
 }
 function waterKey(){
  const o=new Forms()
- const a=V(417,-58,-13)
- o.wheel(a,Z,-5.9,6.8,2.11,edge)
- o.wheel(a,Z,5.55,7.73,2.63,nickel)
- o.wheel(V(407,-66,-15),Y,-4.27,-.3,3.2,gold)
- o.wheel(V(407,-66,-15),Y,-5.8,-4.1,4.5,felt)
- o.wheel(V(407,-66,-15),Y,-7.1,-5.6,5,edge)
- o.tube(curve([[407,-72,-15],[420,-66,-9],[426,-60,-6],[433,-48,-4],[437,-29,-2]],21),1.42,edge,18)
- o.rod(V(424,-61,-7),a,1.76,edge)
- o.wheel(V(437,-29,-2),X,-.94,1.1,5.4,edge,24,.55)
+ // Locate the drain, axle and touchpiece relative to the crook.
+ // The pin is perpendicular to its plane and stays outside the bore.
+ const R=network.main.radius
+ const o2=vec(network.main.turn)
+ const down=V(0,o2.y,o2.z).normalize(),back=V().crossVectors(X,down).normalize()
+ const point=(x:number,y:number,z=0)=>o2.clone().addScaledVector(X,x).addScaledVector(down,y).addScaledVector(back,z)
+ const pivot=.59,D=R+10.33,x=D*Math.sin(pivot),y=D*Math.cos(pivot)
+ const a=point(x,y),n=diff(a,o2).normalize()
+ for(const z of [-3.43,3.43]){
+   const p=point(x,y,z)
+   o.wheel(p,n,-4.96,.38,1.56,gold)
+   o.wheel(p,back,-1.21,1.21,2.33,edge)
+ }
+ o.wheel(a,back,-5.2,4.97,1.03,nickel)
+ o.wheel(a,back,-5.34,-4.62,1.72,nickel,28,.2)
+ o.wheel(a,back,-2.25,2.25,1.83,edge)
+ const drain=point(-4.3,R)
+ o.wheel(drain,down,6.16,9.73,3.11,gold)
+ o.wheel(drain,down,9.36,9.84,3.58,edge)
+ o.wheel(drain,down,9.84,11.49,4.13,felt)
+ o.wheel(drain,down,11.2,12.73,4.4,edge)
+ o.tube(curve([point(-4.3,R+12.74),point(8,R+11.87),point(17,R+8.53),a,
+    point(29,29.6),point(36.36,19.21),point(40.24,7.89),point(41.44,-1.93)],31),1.28,edge,18)
+ o.wheel(point(41.44,-1.93),X,-.41,1.25,5.2,edge,32,.42)
+ const hinge=Array.from({length:84},(_,i)=>{
+   const u=i/83
+   return point(x+2.05*Math.sin(full*3*u),y+2.05*Math.cos(full*3*u),-1.89+3.78*u)
+ })
+ o.tube(hinge,.31,nickel,10)
  return o
 }
 function slide(i:number){
@@ -185,7 +205,7 @@ export class Trumpet{
  update(st:State,cut=0,section=0){
    this.brassSection.uniforms.section.value=section
    this.sections[2].position.x=st.slide
-   this.sections[3].position.x=st.slide+bendX-403
+   this.sections[3].position.x=st.slide
    for(const [i,v] of this.valves.entries()){
       v.update(st.press[i],cut)
       this.buttons[i].y=42.5+v.moving.position.y
