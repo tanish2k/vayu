@@ -46,7 +46,7 @@ export function anchor(w:World,p:Part){
 }
 type Angle=[number,number,number,number?]
 const study:Record<Part,Angle>={
-  lungs:[411,42,4],lip:[82,-6,5],throat:[263,-2,2],head:[382,34,3],trunk:[695,39,3],
+  lungs:[411,42,4],lip:[82,-6,5],throat:[263,-2,2],head:[365,19,5],trunk:[695,39,3],
   right:[588,-44,15],left:[568,162,11],fingers:[224,36,26],hand:[217,144,-10],
   mouthpiece:[67,14,5],leadpipe:[151,4,16],bell:[231,58,12],tuning:[196,25,16],key:[94,42,-16],
   valve1:[192,-24,5],valve2:[192,18,6],valve3:[192,28,5],slide1:[171,-6,-8],slide2:[99,18,-22],slide3:[167,55,5],

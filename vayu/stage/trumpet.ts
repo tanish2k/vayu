@@ -2,8 +2,9 @@ import {Group,Mesh,Vector3,BufferGeometry} from 'three'
 import {V,X,Y,Z,vec,range,diff,deg} from './space'
 import {Forms,arc,curve,braid,full,type Profile} from './forms'
 import {alloy} from './metal'
+import {socket} from './casing'
 import {Piston,steel,valveCenter,holes} from './pistons'
-import {setup,mouth,network,bendX,bendY,shellCenter,end,bellR,slides,lead,tail,profile,bellAt} from './bore'
+import {setup,mouth,network,bendX,bendY,shellCenter,end,bellR,slides,lead,tail,profile,bellAt,shank,rearRadius,radiusAtExit} from './bore'
 import type {State} from './state'
 
 const O=V()
@@ -22,23 +23,28 @@ function cup(){
  const radius=setup.rimRadius+setup.rimWidth
  const curve:Profile=mouth.map(p=>[p.x,p.r])
  const r=radius
- const inner=V()
- o.turn(O,X,curve.reverse(),gold,80)
- o.turn(O,X,[[0,10.4],[0,10.65],[.06,r-.45],[.31,r-.1],[.93,r],[2.82,r],[3.14,r-.08],[3.43,r-.38],[3.67,r-.93],[3.72,r-1.21],[4,r-1.35],[5.2,r-1.39],[6.51,r-1.48],[7.87,r-1.73],[9.39,r-2.23],[11.26,r-3.12],[13.06,r-4.57],[14.57,5.59],[15.78,4.72],[17.2,4.34],[18,4.18],[18.84,4.2],[19,4.52],[19.28,4.69],[19.65,4.69],[19.91,4.45],[20.3,4.06],[21,3.97],[23,3.98],[23.19,4.44],[23.53,4.65],[24.81,4.65],[25,4.42],[25.3,4.12],[26,4.15],[45,5.03],[46,5.18],[59.2,5.21],[61.42,5.07],[62.1,4.78],[62.1,3.6]],edge,84)
+ // The shank reaches station 19, inside the receiver.
+ curve.push(...network.shape.slice(1,3).map(p=>[p.x+network.depth,p.r] as [number,number]))
+ o.turn(O,X,curve.reverse(),7,80)
+ o.turn(O,X,[[0,mouth[0].r],[0,10.65],[.06,r-.45],[.31,r-.1],[.93,r],[2.82,r],[3.14,r-.08],[3.43,r-.38],[3.67,r-.93],[3.72,r-1.21],[4,r-1.35],[5.2,r-1.39],[6.51,r-1.48],[7.87,r-1.73],[9.39,r-2.23],[11.26,r-3.12],[13.06,r-4.57],[14.57,5.59],[15.78,4.72],[17.2,4.34],[18,4.18],[18.84,4.2],[19,4.52],[19.28,4.69],[19.65,4.69],[19.91,4.45],[20.3,4.06],[21,3.97],[23,3.98],[23.19,4.44],[23.53,4.65],[24.81,4.65],[25,4.42],[25.3,4.12],[26,4.15],[45,5.03],[46,5.18],[59.2,5.21],[61.42,5.16],[shank-.24,5.04],[shank,4.98],[shank,4.2]],edge,84)
  o.ring(V(2.71,0,0),X,r-.02,.107,gold,90,8)
  return o
 }
 function bell(){
  const o=new Forms()
- o.tube(tail,6.59,gold,52)
+ const inner=rearRadius.slice(0,tail.length)
+ const points=tail.slice()
+ inner.splice(1,0,inner[0]);points.splice(1,0,tail[0].clone().addScaledVector(X,-12))
+ o.tube(points,inner.map(r=>r+.54),gold,64,false,{from:socket(0)})
+ o.tube(points,inner,7,64,true,{from:socket(0)})
  // Separate inside and outside retain the edge profile when seen head-on.
- const outer:Profile=profile.map(([x,r])=>[x,r+.51])
+ const outer:Profile=profile.map(([x,r])=>[x,r+.54])
  o.turn(shellCenter,X,outer,6,128)
  o.turn(shellCenter,X,profile.slice().reverse(),7,128)
  o.ring(bellAt(end),X,bellR+.14,1.21,edge,140,16)
- o.ring(bellAt(end-1.12),X,bellR-2.41,.26,gold,144,9)
+ o.ring(bellAt(end-1.12),X,radiusAtExit(end-1.12)+.5,.26,gold,144,9)
  for(const x of [131,369]){
-   const r=profile.reduce((a,v)=>Math.abs(v[0]-x)<Math.abs(a[0]-x)?v:a)[1]
+   const r=radiusAtExit(x)
    brace(o,bellAt(x).add(V(0,-.32*r,.87*r)),V(x,2,-5.84))
  }
  return o
@@ -46,13 +52,18 @@ function bell(){
 function pipe(){
  const o=new Forms()
  const a=lead.at(-1)!,z=a.z
- o.tube([a,V(362,bendY,z)],6.49,gold,52)
- o.wheel(a,X,1,64,7.11,gold,40,.31,5.825)
+ const seat=a.clone().addScaledVector(X,11)
+ o.tube([a,seat,V(362,bendY,z)],6.49,gold,64,false,{from:socket(2)})
+ o.tube([a,seat,V(347,bendY,z)],setup.radius,7,64,true,{from:socket(2)})
+ o.wheel(a,X,10.5,64,7.11,gold,40,.31,6.42)
  for(const x of [329,337]){
    collar(o,V(x,bendY,z),X,x===329?13:6,7.1)
    collar(o,V(x,0,0),X,x===329?13:6,7.08)
  }
  brace(o,V(329,-6,0),V(329,-54,z))
+ const inner:Profile=network.shape.slice(3).filter(p=>p.x<=288.501).map(p=>[p.x+network.depth,p.r])
+ inner.push([347,setup.radius])
+ o.turn(O,X,inner.reverse(),7,52)
  o.tube([V(55,0,0),V(255,0,0),V(362,0,0)], [5.78,6.33,6.5],gold,56)
  o.turn(O,X,[[52.2,5.2],[52.3,6.19],[52.67,6.87],[53,7.13],[54,7.13],[54.3,6.93],[73,6.9],[73.7,6.69],[74.5,6.63],[75,6.37],[78,6.09],[86,5.94]],edge,52)
  collar(o,V(61,0,0),X,5,6.99)
@@ -62,7 +73,9 @@ function pipe(){
    const x=valveCenter(i).x
    o.wheel(V(x,0,0),Z,-11.4,-5.22,4.58,gold,24)
    if(i<2){
-     o.rod(holes[i][0],holes[i+1][1],6.2,edge)
+     const path=[holes[i][0],holes[i+1][1]]
+     const sockets={from:socket(i),to:socket(i+1)}
+     o.tube(path,6.28,edge,64,false,sockets).tube(path,setup.radius,7,64,true,sockets)
      o.wheel(V(x,-6,-20),X,9,15,3.02,nickel,24)
    }
  }
@@ -75,7 +88,8 @@ function pipe(){
 function tuning(){
  const o=new Forms()
  const z=lead.at(-1)!.z
- o.tube(braid(V(347,0,0),lead.slice(1,-1),V(347,bendY,z)),6.71,gold,60)
+ const crook=braid(V(347,0,0),lead.slice(1,-1),V(347,bendY,z))
+ o.tube(crook,6.71,gold,60).tube(crook,setup.radius,7,60,true)
  for(const x of [351,bendX-8]){
    collar(o,V(x,0,0),X,x===351?7:9,7.08)
    collar(o,V(x,bendY,z),X,x===351?7:9,7.1)
@@ -99,7 +113,8 @@ function waterKey(){
 }
 function slide(i:number){
  const o=new Forms(),p=slides[i]
- o.tube(p,6.32,gold,44)
+ const ends={from:socket(i),to:socket(i)}
+ o.tube(p,6.32,gold,64,false,ends).tube(p,setup.radius,7,64,true,ends)
  const {offset,turn,radius}=network.routes[i]
  const h=p[offset],j=p[p.length-1-offset]
  if(i===1){

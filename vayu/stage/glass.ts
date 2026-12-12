@@ -129,6 +129,11 @@ void main(){
   float occult=step(gl_FragCoord.z,texture2D(depths,sampleAt).x);
   vec3 under=texture2D(plate,mix(uv,sampleAt,occult)).rgb;
   vec3 direct=texture2D(plate,uv).rgb;
+  // Compress practical lights beyond the player. The closest reflected
+  // interfaces and illuminated organs remain in their own exposure range.
+  float distant=smoothstep(270.,624.,dz)*smoothstep(658.,727.,bone.y)*(1.-arm);
+  direct/=1.+7.8*distant*max(direct.r,direct.g);
+  under/=1.+7.8*distant*max(under.r,under.g);
   float hot=smoothstep(.118,.49,max(direct.r,direct.g));
   float power=max(chest*.88,max(lip*.92,throat*.94));
   under=mix(under,direct,max(hot*.86,power));

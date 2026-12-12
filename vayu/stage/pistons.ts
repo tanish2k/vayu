@@ -4,6 +4,8 @@ import {openings,stroke,center} from '../../engine/brass/layout'
 import {Forms,full} from './forms'
 import {X,Y,Z,V,vec,clamp,range} from './space'
 import {alloy} from './metal'
+import {casing} from './casing'
+import {setup} from './bore'
 
 export {stroke}
 export const buttonY=42.5
@@ -73,14 +75,13 @@ export class Piston{
    foot.ring(V(0,-95.3,0),Y,7.94,.55,1)
    foot.turn(axis,Y,[[-96.35,1.8],[-96.28,6.4],[-95.87,7.08],[-95.,7.46],[-94.87,7.42]],1,56)
    this.foot=foot.mesh(material,label,this.root)
-   const tube=new Forms()
-   tube.turn(axis,Y,[[-89.4,9.88],[-89.4,10.46],[-89.18,10.8],[-25.34,10.86],[-24.9,10.78],[-24.61,10.44],[-24.4,10.1],[-24.16,10.16],[13.62,10.16],[13.78,10.05],[13.85,9.89]],0,68)
+   const tube=casing(id,setup.radius)
    this.casing=tube.mesh(this.sleeve,label,this.root)
    this.sleeve.depthWrite=true
    this.casing.renderOrder=2
    const trim=new Forms()
-   for(const y of [-87.45,-26.32,11.82])trim.ring(V(0,y,0),Y,y<0?10.74:10.14,.38,1,64,10)
-   for(const y of [-85.9,-25,12.96])trim.ring(V(0,y,0),Y,y<0?10.67:9.97,.25,4,64,8)
+   for(const y of [-87.45,-19.64,11.82])trim.ring(V(0,y,0),Y,y<0?10.74:10.14,.38,1,64,10)
+   for(const y of [-85.9,-18.5,12.96])trim.ring(V(0,y,0),Y,y<0?10.67:9.97,.25,4,64,8)
    this.trim=trim.mesh(material,label,this.root)
    const turns=5.25,steps=192
    const coil=Array.from({length:steps+1},(_,i)=>{

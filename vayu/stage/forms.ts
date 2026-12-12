@@ -2,6 +2,7 @@ import {Vector3,BufferGeometry,Float32BufferAttribute,Material,Mesh,Group,Quater
 import {V,X,Y,Z,Q,deg,vec,diff,plane,clamp,mix,type Point} from './space'
 
 export type Profile=Array<[number,number]>
+export type Socket={center:Vector3,radius:number,sleeve:number}
 export const full=Math.PI*2
 const seedNormal=(d:Vector3)=>plane(d,Math.abs(d.y)<.86?Y:X)
 export const point=(v:Point|Vector3)=>v instanceof Vector3?v:vec(v)
@@ -95,7 +96,7 @@ export class Forms{
  rod(from:Vector3,to:Vector3,r:number,m:number,n=28,e=.09){
    return this.wheel(from,diff(to,from),0,from.distanceTo(to),r,m,n,e)
  }
- tube(path:Vector3[],r:number|number[],m:number,n=32,inner=false){
+ tube(path:Vector3[],r:number|number[],m:number,n=32,inner=false,socket?:{from?:Socket,to?:Socket}){
    const rs=(i:number)=>Array.isArray(r)?r[i]:r
    let z=diff(path[1],path[0]).normalize(),x=seedNormal(z),y=plane(z,x)
    const p=V(),q=V(),w=V(),delta=Q()
@@ -106,13 +107,29 @@ export class Forms{
      const d=diff(b,c).normalize().add(diff(c,a).normalize()).normalize()
      delta.setFromUnitVectors(z,d)
      x.applyQuaternion(delta);y.applyQuaternion(delta);z=d
+     // Seat each cut end of a pipe on the curved valve casing. Map
+     // the circular window onto its unrolled surface, then blend the
+     // projected socket into an ordinary cylindrical pull.
+     const end=k===0?socket?.from:k===path.length-1?socket?.to:undefined
+     const radial=end?diff(c,end.center).setY(0).normalize():V()
+     const tangent=plane(Y,radial)
+     const align=end?Q().setFromUnitVectors(z,radial.clone().multiplyScalar(k===0?1:-1)):Q()
+     const rim=x.clone().applyQuaternion(align)
+     const deltaAngle=end?Math.atan2(rim.y,rim.dot(tangent)):0
+     const adjust=end?full*Math.round(deltaAngle*n/full)/n-deltaAngle:0
      const slope=(rs(Math.min(k+1,path.length-1))-rs(Math.max(0,k-1)))/Math.max(.001,a.distanceTo(b))
      if(k)t+=c.distanceTo(a)
      for(let i=0;i<n;i++){
-       const phi=full*i/n*(inner?-1:1)
+       const phi=full*i/n*(inner?-1:1)+(k===0?adjust:-adjust)
        w.copy(x).multiplyScalar(Math.cos(phi)).addScaledVector(y,Math.sin(phi))
        p.copy(c).addScaledVector(w,rs(k))
        q.copy(w).addScaledVector(z,-slope).normalize()
+       if(end){
+         q.applyQuaternion(align)
+         const u=q.dot(tangent)*rs(k)/end.radius
+         p.copy(end.center).addScaledVector(radial,end.sleeve*Math.cos(u)).addScaledVector(tangent,end.sleeve*Math.sin(u))
+         p.y=c.y+q.y*rs(k)
+       }
        if(inner)q.negate()
        this.vertex(p,q,m,i/n,t,rs(k))
      }
