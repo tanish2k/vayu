@@ -49,3 +49,21 @@ extern "C" void motion_run(const double* presets,int n,float *out,float *diag,ui
 extern "C" void run(const double *p,int n,float *out,float *diag,uint32_t seed){
     motion_run(p,n,out,diag,seed,nullptr);
 }
+
+extern "C" void axial(const double *p,int n,float *out){
+    auto v=std::make_unique<Voice>();
+    for(int k=0;k<count;k++)v->target.set(k,p[k]);
+    v->control();
+    auto &s=v->s;
+    auto &h=s.pipe.horn;
+    for(int i=-5000;i<n;i++){
+        s.cup.prepare(s.pipe.input());
+        double a=s.pipe.send(s.cup.tick(i==0?1.e-11:0.));
+        if(i>=0){
+            *out++=float(s.cup.pc*1e11);
+            *out++=float(h.dipole*h.bellZ*1e11);
+            *out++=float(s.pipe.outFlow*1e11);
+            *out++=float(a*1e11);
+        }
+    }
+}
