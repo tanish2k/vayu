@@ -156,7 +156,7 @@ struct Scope {
             if(moments.enabled){
                 if(!showColumn)f.observer.sample(v);
                 if(!showPlayer)f.player(v);
-                moments.update(f.observer,f.air+header);
+                moments.update(f.observer,f.air+header,f.air,f.jet);
             }
 #endif
         }

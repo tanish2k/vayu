@@ -6,7 +6,7 @@ import {valveCenter} from './pistons'
 import {World,framing,type View} from './world'
 export const names={
   lungs:'Lungs',lip:'Embouchure',throat:'Airway',head:'Head',trunk:'Chest',
-  tongue:'Tongue',teeth:'Teeth',palate:'Palate',nose:'Nasal passages',vent:'Corners',glottis:'Glottis',
+  tongue:'Tongue',teeth:'Teeth',palate:'Palate',nose:'Nasal passages',maxilla:'Maxillary sinuses',sphenoid:'Sphenoid sinuses',vent:'Corners',glottis:'Glottis',
   right:'Right arm',left:'Left arm',fingers:'Fingering',hand:'Grip',
   mouthpiece:'Mouthpiece',leadpipe:'Leadpipe',bell:'Bell',tuning:'Tuning slide',key:'Water key',
   valve1:'Valve 1',valve2:'Valve 2',valve3:'Valve 3',slide1:'First slide',slide2:'Second slide',slide3:'Third slide',
@@ -14,7 +14,7 @@ export const names={
 } as const
 export type Part=keyof typeof names
 export type Mark={part:Part,spot:Vector3,vertex?:number}
-export const oralParts:Part[]=['lip','throat','mouthpiece','tongue','nose','leadpipe','palate','teeth','vent']
+export const oralParts:Part[]=['lip','throat','mouthpiece','tongue','nose','maxilla','sphenoid','leadpipe','palate','teeth','vent']
 export const keys=['J','K','L']
 export const valve=(i:number):Part=>('valve'+(i+1)) as Part
 export const index=(p?:Part)=>p?.startsWith('valve')?Number(p.slice(-1))-1:-1
@@ -37,7 +37,9 @@ export function anchor(w:World,p:Part){
     case 'teeth':return oral(-15,-1,-6)
     case 'vent':return oral(-8,-1,14)
     case 'palate':return oral(-55,16)
-    case 'nose':return r.head.at(V(0,773,109))
+    case 'nose':return r.head.at(V(0,774,110))
+    case 'maxilla':return r.head.at(V(0,779,117))
+    case 'sphenoid':return r.head.at(V(0,795,84))
     case 'right':case 'left':return r.elbows[p==='right'?0:1].clone()
     case 'fingers':return at(190,39,46)
     case 'hand':return at(238,-91,-19)
@@ -57,7 +59,7 @@ export function anchor(w:World,p:Part){
 type Angle=[number,number,number,number?]
 const study:Record<Part,Angle>={
   lungs:[399,12,3],lip:[37,-10,3,19],throat:[284,-4,2],head:[365,19,5],trunk:[695,16,3],
-  tongue:[106,-6,4],palate:[97,-13,1],teeth:[63,8,9],nose:[144,-12,5],vent:[73,32,-14],glottis:[96,9,16],
+  tongue:[106,-6,4],palate:[97,-13,1],teeth:[63,8,9],nose:[139,32,24],maxilla:[108,72,24],sphenoid:[103,135,25],vent:[73,32,-14],glottis:[96,9,16],
   right:[588,-44,15],left:[568,162,11],fingers:[224,36,26],hand:[217,144,-10],
   mouthpiece:[89,-7,3,21],leadpipe:[151,4,16],bell:[231,58,12],tuning:[196,25,16],key:[94,42,-16],
   valve1:[192,-24,5],valve2:[192,18,6],valve3:[192,28,5],slide1:[171,-6,-8],slide2:[99,18,-22],slide3:[167,55,5],
@@ -90,6 +92,7 @@ export class Picker{
    w.bench.traverse(add)
    w.oral.root.traverse(add)
    this.pickable.push(w.throat.duct,...w.throat.nasal,...w.throat.corners)
+   this.pickable.push(...w.throat.sinuses.map(o=>o.sac))
    this.pickable.push(w.player.skin,w.lungs.shell)
  }
  hit(x:number,y:number):Mark|undefined{
@@ -105,7 +108,7 @@ export class Picker{
    if(section&&first?.object===r.skin){
       const i=first.face!.a,data=r.surf.attributes
       if(data.rest.getY(i)>620&&data.mask.getX(i)+data.mask.getY(i)<.35){
-         first=physical.find(v=>v.object.parent===w.oral.root||v.object instanceof Duct||v.object.name==='mouthpiece')??first
+         first=physical.find(v=>v.object.parent===w.oral.root||v.object instanceof Duct||v.object.name==='mouthpiece'||v.object.name==='maxilla'||v.object.name==='sphenoid')??first
       }
    }
    if(!first)return

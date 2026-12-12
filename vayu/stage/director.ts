@@ -16,6 +16,7 @@ export class Director{
   valve=0
   flow=false
   section=true
+  nose=0
   opening=0
   get oral(){return this.studying&&!!this.part&&oralParts.includes(this.part)}
   speed=1
@@ -102,7 +103,9 @@ export class Director{
     this.opening=mix(this.opening,Number(this.oral&&this.section&&this.part!=='vent'),this.reduced?1:soft(dt,21))
     if(this.opening>.998)this.opening=1
     if(this.opening<.001)this.opening=0
-    w.pose(dt,cut??this.valve,true,this.opening,+(this.oral||this.studying&&this.flow))
+    const nasal=!!this.part&&['nose','maxilla','sphenoid'].includes(this.part)
+    this.nose=mix(this.nose,Number(nasal&&this.studying),a)
+    w.pose(dt,cut??this.valve,true,this.opening,+(this.oral||this.studying&&this.flow),this.nose)
     if(this.studying)w.column.update(s,0,+this.flow,this.flow)
     const k=this.part
     const b=k?inspect(w,k,this.mark):e.view

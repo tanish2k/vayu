@@ -5,9 +5,9 @@ import {V,clamp} from '../stage/space'
 import {network} from '../stage/bore'
 import {stroke} from '../stage/pistons'
 import {el,svg,txt,bind,icon,active} from './icons'
-import {slit} from '../../engine/biology'
+import {slit,sinusAt} from '../../engine/biology'
 import type {Engine} from '../../engine/audio'
-const order:Part[]=['stage','lungs','throat','glottis','nose','palate','tongue','teeth','vent','lip','mouthpiece','leadpipe','tuning','valve3','slide3','valve2','slide2','valve1','slide1','bell','key','fingers','hand','head','trunk','left','right','suit','chair']
+const order:Part[]=['stage','lungs','throat','glottis','nose','maxilla','sphenoid','palate','tongue','teeth','vent','lip','mouthpiece','leadpipe','tuning','valve3','slide3','valve2','slide2','valve1','slide1','bell','key','fingers','hand','head','trunk','left','right','suit','chair']
 export class Study{
    trace:Trace
    choice!:HTMLSelectElement
@@ -83,6 +83,11 @@ export class Study{
          }
          case 'tongue':return s.tipArea.toFixed(1)+' mm² at tip　·　'+Math.round(s.articulation*100)+'% closure'
          case 'palate':return s.palate.toFixed(1)+' mm² nasal port　·　'+flow(s.nasal)
+         case 'maxilla':case 'sphenoid':{
+            const j=part==='maxilla'?0:1
+            const side=(i:number)=>{const a=sinusAt(s,i);return a.volume+' ml, '+Math.round(a.pressure)+' Pa'}
+            return side(j)+' left　·　'+side(j+2)+' right'
+         }
          case 'nose':return flow(s.nostrils[0])+' left　·　'+flow(s.nostrils[1])+' right'
          case 'glottis':return s.throat.toFixed(1)+' mm² opening　·　'+flow(s.speed[24])
          case 'vent':return s.cornerArea.toFixed(2)+' mm² total　·　'+flow(s.vent)

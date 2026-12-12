@@ -247,3 +247,52 @@ test('integrated measurements and point probes agree with the sample stream',asy
  const human=tube.render(24000).state
  assert.ok(human.thorax>2&&human.muscle>0&&human.wall.some(a=>a!==0))
 })
+
+test('paired nasal ducts, opening drops and shunt currents',async()=>{
+ const {across,sinusAt,points,throatAt}=await import('../../build/wind.mjs')
+ const m=await Simulation.create({automatic:false}),clean=await Simulation.create({automatic:false})
+ m.monitor(true)
+ const run=(h,n)=>{
+   for(const a of [m,clean])a.motor(h)
+   const {state:s,left}=m.render(n)
+   assert.deepEqual(left,clean.render(n).left)
+   assert.equal(s.meters.length,points.count*5)
+   return s
+ }
+ const s=run({effort:.5},21840)
+ const nose=s.areas.slice(52)
+ // Do not collapse the two airways when the velum seals them off.
+ assert.equal(s.palate,0)
+ assert.equal(s.nasal,0)
+ assert.ok(nose.every(v=>v>20))
+ assert.equal(s.areas[52],289)
+ assert.equal(s.areas[58],83)
+ for(let j=0;j<12;j++){
+   const sum=[170,120,71,91,139,148,156,141,113,115,131,233][j]
+   assert.ok(Math.abs(s.areas[59+j]+s.areas[71+j]-sum)<1e-5)
+ }
+ const jet=across(s,'slit')
+ assert.equal(jet.pressure,s.mouthPhase-s.cupPhase)
+ assert.equal(jet.flow,s.jet)
+ assert.ok(jet.meter.rmsPressure>500&&jet.meter.rmsFlow>.01)
+ assert.ok(Math.abs(jet.flow+s.sweep-s.storage-s.through)<.000001)
+ assert.equal(across(s,'velum').flow,0)
+ assert.equal(throatAt(s,24).area,s.throat)
+ run({effort:0,inhale:.85},17706)
+ assert.deepEqual(s.areas.slice(52),nose)
+ assert.ok(s.nostrils[0]>.1&&s.nostrils[1]>.1)
+ assert.ok(across(s,'velum').meter.flow>.1)
+ assert.ok(across(s,'corner').meter.flow<-.1)
+ assert.ok(sinusesReady())
+ function sinusesReady(){
+    return [654,989,678,534].every((expected,i)=>{
+      const a=sinusAt(s,i)
+      return Math.abs(a.frequency/expected-1)<.011&&a.pressure===s.sinus[i*2]&&
+        a.flow===s.sinus[2*i+1]&&a.meter.rmsPressure>1&&a.meter.rmsFlow>0
+    })
+ }
+ run({inhale:0,effort:.42},29704)
+ assert.deepEqual(s.areas.slice(52),nose)
+ assert.equal(s.nasal,0)
+ assert.ok(s.sinus.every(p=>p===0))
+})

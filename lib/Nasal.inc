@@ -104,7 +104,13 @@
             else if(tail>0)--tail;
             active=tail>0;
             gain=strength;
+#ifdef SOTTO_FLUX
+            // The observer needs the resting geometry before the first
+            // inspiration. The pressure solver is still gated by active.
+            if(!ready){
+#else
             if(active&&!ready){
+#endif
                 ready=true;
                 left.set(false);right.set(true);
                 constexpr double size[]={289,247,185,169,134,121,83};

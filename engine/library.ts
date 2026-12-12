@@ -25,7 +25,8 @@ export {cupSurface,pipeSurface,dx} from './geometry'
 export {ranges}
 export {level,points,meterAt} from './meters'
 export type {Level} from './meters'
-export {aperture,slit,profileAt,sampleAirway,airway,sinuses,conductingTree,respiration,oralSection,sectionLength,ellipse,expansion} from './biology'
+export type {Boundary} from './biology'
+export {aperture,slit,across,sinusAt,throatAt,profileAt,sampleAirway,airway,sinuses,conductingTree,respiration,oralSection,sectionLength,ellipse,expansion} from './biology'
 export type {State} from './state'
 export type {Message,Reprise,FrameData,Hands,Pose,Strategy}
 export interface Biology{

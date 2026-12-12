@@ -54,10 +54,26 @@ export class Duct extends Mesh<BufferGeometry>{
        const angle=full*j/sides
        const h=Math.cos(angle),w=Math.sin(angle)
        c.copy(p[i]).addScaledVector(u,x*h).addScaledVector(v,y*w)
-       n.copy(u).multiplyScalar(y*h).addScaledVector(v,x*w).normalize()
+       n.copy(u).multiplyScalar((y||.00001)*h).addScaledVector(v,(x||.00001)*w).normalize()
        pos.setXYZ(k,c.x,c.y,c.z);norm.setXYZ(k,n.x,n.y,n.z)
        site.setXYZ(k,indexOf[i],i/steps,flow[i])
      }
+   }
+   // Include the axial slope where a duct tapers, especially at the
+   // vocal folds. Keep the radial limiting normal on a closed ring.
+   const delta=V(),tangent=V()
+   for(let k=0;k<pos.count;k++){
+      const i=Math.floor(k/sides),row=i*sides
+      const j=k-row
+      const p=row+(j+1)%sides,q=row+(j-1+sides)%sides
+      const l=i===0?k:k-sides,h=i===steps?k:k+sides
+      delta.fromBufferAttribute(pos,h).sub(d.fromBufferAttribute(pos,l))
+      tangent.fromBufferAttribute(pos,p).sub(d.fromBufferAttribute(pos,q))
+      n.crossVectors(tangent,delta)
+      if(n.lengthSq()<1e-11)continue
+      n.normalize()
+      if(n.dot(d.fromBufferAttribute(norm,k))<0)n.negate()
+      norm.setXYZ(k,n.x,n.y,n.z)
    }
    pos.needsUpdate=norm.needsUpdate=site.needsUpdate=true
    g.boundingSphere=null;g.boundingBox=null

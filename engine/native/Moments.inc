@@ -4,7 +4,7 @@
 // playing frequency. No measurements re-enter the acoustic loop.
 struct Moments {
     static constexpr int airway=83,cups=airway,pipes=cups+17,paths=pipes+128;
-    static constexpr int ports=paths+3*40,lip=ports+6,n=lip+1;
+    static constexpr int ports=paths+3*40,lip=ports+6,pockets=lip+1,port=pockets+4,corner=port+1,slit=corner+1,n=slit+1;
     static constexpr int count=n*5;
     // alpha = -expm1(-1/(12000*.045))
     static constexpr double rate=.0018501382321644;
@@ -20,7 +20,7 @@ struct Moments {
     } values[n]{};
     bool enabled=false;
     void clear(){for(auto &d:values)d={};}
-    void update(const Branches &s,const float *t){
+    void update(const Branches &s,const float *t,const float *header,float jet){
         auto *b=s.x;
         for(int j=0;j<airway;j++)values[j].tick(t[j],t[j+airway]);
         for(int j=0;j<17;j++)values[cups+j].tick(b[cup+j],b[cup+j+17]);
@@ -32,6 +32,13 @@ struct Moments {
            for(int j=0;j<2;j++)values[ports+i*2+j].tick(v[64+j],b[common+i*2+j]);
         }
         values[lip].tick(b[aperture],b[summary+4]);
+        for(int j=0;j<4;j++)
+            values[pockets+j].tick(b[sinus+j*2],b[sinus+j*2+1]);
+        // The three short openings have a pressure drop and one
+        // volume velocity each. They are distinct from adjacent cells.
+        values[port].tick(t[58]-t[37],header[6]);
+        values[corner].tick(b[physiology+1],header[7]);
+        values[slit].tick(b[physiology+1]-b[physiology],jet);
     }
     void write(float *out)const{
         for(auto &v:values){

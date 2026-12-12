@@ -1,3 +1,4 @@
+import stress from './stress.glsl'
 import {ShaderMaterial,BackSide,FrontSide,Vector3} from 'three'
 import type {Lens} from './optics'
 import lighting from './reflections.glsl'
@@ -15,11 +16,11 @@ void main(){
   gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
 }`
 
-const body=lighting+`
+const body=lighting+stress+`
 varying vec3 P,N,bone,parts;
 uniform mat4 projectionMatrix;
 uniform sampler2D plate,depths,reverse;
-uniform float pressure,breath,clarity,grip,nearClip,farClip,hover,reveal,section;
+uniform float pressure,breath,clarity,grip,nearClip,farClip,hover,reveal,section,nasal;
 uniform vec3 target,baseTint,lungA,lungB;
 // Distance from the line of sight to the two expanding lung volumes.
 // The smooth edge keeps the elbow and wrist readable outside the chest.
@@ -31,25 +32,6 @@ float sight(vec3 lung,vec3 view,float size){
 }
 uniform vec2 size;
 
-vec3 jitter(vec3 x){
-  vec3 p=fract(x*vec3(.1031,.1030,.0973));
-  p+=dot(p,p.yxz+33.33);
-  return fract((p.xxy+p.yxx)*p.zyx);
-}
-// A volume carried in the undeformed body. The narrow joins suggest
-// stress in the glass and stay attached to the changing muscle contour.
-vec2 threads(vec3 p){
-  vec3 a=floor(p),b=fract(p);
-  vec3 d=vec3(10.);
-  for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){
-    vec3 j=vec3(float(x),float(y),float(z));
-    vec3 r=j+.11+.78*jitter(a+j)-b;
-    float q=dot(r,r);
-    d=vec3(min(q,d.x),min(max(q,d.x),d.y),min(max(q,d.y),d.z));
-  }
-  vec3 f=sqrt(d);
-  return f.yz-f.xx;
-}
 float linearZ(float z){
  return nearClip*farClip/(farClip-z*(farClip-nearClip));
 }
@@ -62,7 +44,8 @@ void main(){
     vec2 d=vec2((bone.y-742.)/39.,(bone.z-113.)/87.);
     float mask=1.-smoothstep(.86,1.66,length(d));
     mask=max(mask,1.-smoothstep(.68,1.81,length((bone.yz-vec2(688.,64.))/vec2(62.,42.))));
-    retraction=mask*section;
+    float nasalView=1.-smoothstep(.86,1.79,length((bone.yz-vec2(788.,93.))/vec2(55.,133.)));
+    retraction=max(mask,nasalView*nasal)*section;
     if(retraction>.997&&length(bone.yz-vec2(739.4,152.))<22.)discard;
   }
   float plateZ=texture2D(depths,uv).x;
@@ -220,7 +203,7 @@ export function glass(lens:Lens){
  return new ShaderMaterial({vertexShader,fragmentShader:body,side:FrontSide,
    uniforms:{
     reverse:{value:lens.exit.texture},plate:{value:lens.base.texture},depths:{value:lens.base.depthTexture},size:{value:lens.size},
-    section:{value:0},pressure:{value:0},breath:{value:.66},clarity:{value:.8},grip:{value:0},nearClip:{value:5},farClip:{value:16000},
+    section:{value:0},nasal:{value:0},pressure:{value:0},breath:{value:.66},clarity:{value:.8},grip:{value:0},nearClip:{value:5},farClip:{value:16000},
     lungA:{value:V()},lungB:{value:V()},reveal:{value:0},hover:{value:0},target:{value:V()},baseTint:{value:V(.008,.005,.004)}
    }})
 }

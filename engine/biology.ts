@@ -1,5 +1,5 @@
 import type {State} from './state'
-import {meterAt} from './meters'
+import {meterAt,level,points} from './meters'
 import {clamp,range,mix} from './math'
 
 // Mirror lib/Membrane.inc. The flow area is evaluated at the integration
@@ -48,6 +48,37 @@ export const sinuses=[
   {site:79,volume:11,radius:1.54,length:4.51},
   {site:82,volume:8.36,radius:.98,length:3.91}
 ] as const
+// A sinus is a compliant pocket on a narrow neck. Each pocket has
+// one pressure/flow pair. Positive flow goes out into the nasal cavity.
+// Volume is in millilitres, both dimensions of the neck in millimetres.
+// The isolated resonance uses the supplied effective length directly.
+export function sinusAt(s:State,index:number,c=346.2){
+ const v=sinuses[index]
+ if(!v)throw RangeError('Unknown nasal cavity')
+ const area=Math.PI*v.radius**2
+ const frequency=c/(2*Math.PI)*Math.sqrt(area*1000/(v.volume*v.length))
+ return {...v,area,frequency,pressure:s.sinus[2*index],flow:s.sinus[2*index+1],
+         meter:level(s,points.sinus+index)}
+}
+export type Boundary='velum'|'corner'|'slit'
+// Pressure drop from upstream to downstream, in Pa. Flow through
+// the slit is only the jet. Sweep and storage have separate sensors.
+export function across(s:State,name:Boundary){
+ const meter=level(s,points[name])
+ if(name==='velum')return {pressure:s.tract[58]-s.tract[37],flow:s.nasal,area:s.palate,meter}
+ if(name==='corner')return {pressure:s.mouthPhase,flow:s.vent,area:s.cornerArea,meter}
+ return {pressure:s.mouthPhase-s.cupPhase,flow:s.jet,area:s.open,meter}
+}
+// The glottis is a short constriction in series with cell 24.
+// profileAt reports the cell proper. Use this for the clear opening.
+export function throatAt(s:State,site:number){
+ const {area,width,depth}=oralSection(s,site)
+ const u=range(Math.abs(site-airway.glottis),.44,0)
+ const h=s.throat
+ return {area:mix(area,h,u),
+     width:mix(width,Math.sqrt(h/(Math.PI*1.82)),u),
+     depth:mix(depth,Math.sqrt(h*1.82/Math.PI),u)}
+}
 export function sectionLength(s:State,i:number){
  if(i<24){
     const [a,b,,,distance]=conductingTree.find(([lo,hi])=>i>=lo&&i<=hi)!

@@ -1,3 +1,4 @@
+import stress from './stress.glsl'
 import {
  BufferAttribute,BufferGeometry,DoubleSide,DynamicDrawUsage,Group,Mesh,ShaderMaterial,ShapeUtils,Vector2,Vector3
 } from 'three'
@@ -14,9 +15,16 @@ const vert=`
     local=position;
     gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
  }`
-const frag=lighting+`
+const frag=lighting+stress+`
  varying vec3 P,N,t,local;
  uniform float force,effort,fold,press,portion;
+ float wisps(vec2 q){
+   vec2 f=fract(q),a=floor(q);
+   f=f*f*(3.-2.*f);
+   vec3 p=vec3(a,7.);
+   return mix(mix(hash31(p),hash31(p+vec3(1.,0.,0.)),f.x),
+              mix(hash31(p+vec3(0.,1.,0.)),hash31(p+vec3(1.,1.,0.)),f.x),f.y);
+ }
  void main(){
    vec3 v=normalize(cameraPosition-P),n=normalize(N);
    n*=dot(n,v)<0.?-1.:1.;
@@ -24,52 +32,59 @@ const frag=lighting+`
    float edge=pow(1.-nv,2.);
    float enamel=step(3.5,t.x)*step(t.x,4.5);
    float oral=step(1.5,t.x);
-   float lower=step(.5,t.x);
+   float palatine=1.-step(.5,abs(t.x-3.));
+   float lower=1.-step(.5,abs(t.x-1.));
    float valve=step(4.5,t.x);
    float face=smoothstep(.81,.98,t.z);
-   float scale=mix(1.,.56,oral);
+   float scale=mix(1.,.51,oral);
    float x=local.x*scale,y=local.y*scale*mix(1.,-1.,lower);
    float z=local.z;
-   float theta=atan(y+2.,x+5.);
-   float fibres=14.2*length(vec2(.62*x,y-1.7))+.84*sin(23.*theta)+1.46*sin(x*1.43)+1.24*sin(y*.91-x*.33);
-   if(oral>.5)fibres=7.*length(vec2(x+23.,1.2*y+9.))+1.47*sin(x*.81-y*.24)+3.*sin(y*.7);
-   float layer=sin(.86*x+.83*y+.93*cos(x*.88));
-   float lines=sin(fibres+layer*.62);
-   float inc=1.-smoothstep(.87,2.9,fwidth(fibres));
-   float vein=bellCurve(sin(.88*x+.6*layer-1.72*y),.047);
-   float band=.773+.043*lines*inc+.049*layer+.025*sin(fibres*2.51)*inc+.11*vein*inc;
-   float grain=.38+.29*sin(.97*x+2.18*y)+.06*sin(3.45*x+1.3*y);
-   float mot=sat(.34*force+.2*press+.29*fold+.38*effort);
-   vec3 flesh=mix(vec3(.235,.041,.011),vec3(.298,.075,.024),lower);
-   flesh=mix(flesh,vec3(.187,.042,.021),oral);
-   flesh+=vec3(.103,.043,.023)*grain;
-   flesh*=band*(.63+.37*mot);
-   flesh*=1.-.33*smoothstep(6.,12.,abs(y))*(1.-oral);
-   float focus=bellCurve(x+2.,4.5)*bellCurve(y-4.2,3.1);
-   flesh+=candle*focus*(.093+.056*mot)*(1.-oral)*band;
+   vec2 p=vec2(x+.27*z,y+.09*z);
+   // Strands follow the two intersecting muscle directions. Small
+   // distortions follow material coordinates as the tongue arches.
+   vec2 longAxis=mix(vec2(4.1,y-4.),vec2(x+42.,y+18.),oral);
+   longAxis=normalize(longAxis+vec2(1e-5));
+   float cloud=wisps(p*.33);
+   float weave=wisps(p*.62+1.52*cloud);
+   vec2 bent=p+.66*longAxis*weave+.91*vec2(wisps(p*.75),wisps(p*.42));
+   float radius=length(mix(bent*vec2(1.,.69)+vec2(6.,-2.),bent+vec2(36.,20.),oral));
+   float arc=mix(bent.y-.69*bent.x,bent.y-bent.x*.17+.023*sq(x+18.),oral);
+   float under=wisps(vec2(.3*bent.x,arc*4.52));
+   float fibre=wisps(vec2(.49*bent.y,radius*6.72));
+   float detail=1.-smoothstep(.13,.46,fwidth(arc));
+   float grain=.38*cloud+.3*weave+.32*mix(.5,.5*(under+fibre),detail);
+   float mot=sat(.27*force+.31*press+.24*fold+.38*effort);
+   vec3 pigment=mix(vec3(.181,.031,.011),vec3(.19,.043,.018),lower);
+   pigment=mix(pigment,vec3(.135,.028,.012),oral);
+   pigment=mix(pigment,vec3(.171,.071,.028),palatine);
+   float band=.38+.59*wisps(p*.097)+.21*weave+.18*grain;
+   float depth=bellCurve(x+4.,2.8)*bellCurve(y-3.1,3.7);
+   vec3 flesh=pigment*(.19+1.6*grain)*(.49+.38*mot)*band;
+   flesh*=1.-.57*smoothstep(6.,12.,abs(y))*(1.-oral);
+   flesh+=candle*depth*(.029+.046*mot)*(1.-oral)*(.26+.89*grain);
    vec3 r=reflect(-v,n);
-   float lin=sat(n.y*.48+n.z*.4+.5);
-   vec3 reflected=studio(P,r,.051+.18*face+.09*oral)*(.104+.36*edge);
-   float width=min(.21,.42*max(length(dFdx(r)),length(dFdy(r))));
+   float lin=sat(n.y*.4+n.z*.27+.51);
+   float width=min(.16,.42*max(length(dFdx(r)),length(dFdy(r))));
+   vec3 reflected=studio(P,r,.068+width+.1*face+.08*oral);
+   vec3 glint=reflected*vec3(1.,.76,.62)*(.019+.144*edge);
    float strip=boxLight(r,vec3(.64,.83,.74)-P*.00032,vec2(.91,.16),-.27,.08+width);
    float streak=boxLight(r,vec3(-.8,.55,.6),vec2(.61,.05),.44,.042+width);
-   vec3 col=flesh*(.35+.55*lin+.26*edge)+warm*.31*edge;
-   col+=sun*(.61*strip+.52*streak);
-   col+=reflected*vec3(1.,.68,.53);
-   col+=vec3(.124,.039,.012)*sat(.5+.5*cos(.2*local.x-.24*z));
-   vec3 side=flesh*(.67+.813*lin)*(.74+.2*sin(x*.67-y*.3));
-   float bundle=abs(sin(x*1.6+sin(y*1.81)+.61*cos(x*y*.077)));
-   side+=vec3(.022,.006,.002)*max(.0,lines)*inc*bundle;
-   float line=bellCurve(t.z-.79,.064);
+   vec3 col=flesh*(.55+.66*lin)+warm*(.119*edge+.014*n.y);
+   col+=sun*(.34*strip+.24*streak)+glint;
+   vec3 side=flesh*(.46+.54*lin);
+   float line=bellCurve(t.z-.79,.113);
    col=mix(col,side,face);
-   float depth=.42+.06*grain+.17*mot+.021*inc*lines;
-   col*=mix(.61,depth,face);
-   col+=candle*(.37+3.*line)*line*(.91+.21*band);
-   col+=sun*line*.58;
-   col+=vec3(.72,.13,.015)*pow(sat(lines*.49+.51),17.)*.066*inc*sq(bundle)*(.04+mot*.56);
-   col+=vec3(.122,.038,.012)*pow(sat(grain),3.4)*mot;
-   float nerve=bellCurve(layer*.26+sin(x*.61+y*.85)+.72*sin(.77*x-y*.47),.016+min(.03,.1*fwidth(x)));
-   col+=candle*nerve*(.36+.76*grain)*inc;
+   col+=candle*(.12+1.41*line)*line*(.52+.42*band);
+   col+=sun*line*.35;
+   vec3 domain=vec3(bent.x*.24,bent.y*.29,z*.13);
+   domain+=.22*sin(1.49*domain.zxy+.76*domain.yzx);
+   vec2 gap=threads(domain);
+   float dp=max(.01,fwidth(gap.x)*.66);
+   float seam=bellCurve(gap.x,.011+dp)*.011/(.011+dp);
+   float knot=bellCurve(gap.y,.039+dp)*.039/(.039+dp);
+   float tension=smoothstep(.4,.72,weave)*(.19+.93*mot);
+   col+=warm*(.014+.31*tension)*(seam+.55*knot)+sun*.37*knot*knot;
+   col+=vec3(.22,.084,.017)*(.163+.34*mot)*pow(max(0.,fibre),4.2)*detail;
    if(enamel>.5){
        vec3 pearl=vec3(.85,.656,.44);
        col=pearl*(.15+.66*lin+.14*grain+.17*edge)+.37*reflected+.53*strip*sun;

@@ -91,7 +91,7 @@ export class World{
    this.view.aspect=width/height
    this.lens.resize(Math.round(width*scale),Math.round(height*scale))
  }
- pose(dt:number,cut=0,shown=true,section=0,focus=0){
+ pose(dt:number,cut=0,shown=true,section=0,focus=0,nose=0){
    const {state:s,player,horn,air,lungs,throat}=this
    air.update(s,dt)
    player.update(s)
@@ -99,7 +99,8 @@ export class World{
    player.trunk.place(lungs.root)
    lungs.root.visible=shown
    this.oral.update(s,player,shown?section:0)
-   throat.update(s,player,dt,focus,section)
+   this.oral.mat.uniforms.portion.value*=1-.73*nose
+   throat.update(s,player,dt,focus,section,nose)
    throat.root.visible=shown
    player.horn.place(horn.root)
    horn.update(s,cut,section)
@@ -107,6 +108,7 @@ export class World{
    this.column.mat.uniforms.preview.value=section
    const u=this.coat.uniforms
    u.section.value=section
+   u.nasal.value=nose
    u.lungA.value.copy(player.trunk.at(V(-66,492,31)))
    u.lungB.value.copy(player.trunk.at(V(67,492,31)))
    u.reveal.value=.45+.54*range(s.lift,.64,1.)
