@@ -156,9 +156,6 @@ export class World{
    this.lens.macro.uniforms.scope.value=larynx
    u.larynx.value=larynx
    u.folds.value.copy(throat.duct.points[40])
-   u.lungA.value.copy(player.trunk.at(V(-66,492,31)))
-   u.lungB.value.copy(player.trunk.at(V(67,492,31)))
-   u.reveal.value=.74+.25*range(s.lift,.64,1.)
    u.pressure.value=s.effort;u.breath.value=s.fill;u.grip.value=s.grip
  }
  aim(v:View){

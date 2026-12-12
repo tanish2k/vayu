@@ -126,7 +126,10 @@ void main(){
    float mm=depthHere();
    float depth=exp(-.0109*mm);
    float basal=1.-smoothstep(396.,484.,local.y);
-   float shade=mix(.28+.72*depth,.092+1.12*depth,limb)+.338*basal;
+   float average=mix(.28+.72*depth,.092+1.12*depth,limb)+.338*basal;
+   float deep=(.024+1.27*exp(-mm*.016))*(1.-.56*tip)+.07*basal;
+   float shade=mix(average,deep,.37*(.25+.75*limb));
+   shade*=1.+.37*(.21-.45*tip);
    vec3 gold=mix(vec3(1.,.15,.007),vec3(1.,.50,.095),center*(1.-tip*.63));
    gold.gb*=vec2(.59,.37)+depth*vec2(.60,.85);
    vec3 teal=mix(vec3(.005,.29,.34),vec3(.12,.75,.75),stream*.54);
@@ -183,14 +186,22 @@ void main(){
    float vein=trace*(.18+.56*mottled)+star*star*(.68+1.13*live);
    float tissue=(.021+.044*mottled+.027*bevel)*(1.+.72*live);
    vec3 amber=vec3(1.,.202,.023);
-   vec3 light=amber*(tissue+.244*rim+vein*(.7+.59*live))*gauze;
+   const float mixAmount=.29;
+   vec3 key=normalize(vec3(-.53,.75,.51));
+   float cover=sat(dot(n,key)*.57+.47);
+   float fill=sat(dot(n,normalize(vec3(.84,.73,.11))));
+   float pooled=(.101+.12*mottled+.013*bevel)*(.85+.67*live);
+   vec3 silk=vec3(1.,.275,.064)*pooled*(.255+.99*cover+.54*fill)
+        +vec3(.059,.014,.012)+vec3(.37,.125,.053)*rim
+        +vec3(.22,.068,.01)*vein*(.27+.41*live);
+   vec3 light=mix(amber*(tissue+.244*rim+vein*(.7+.59*live))*gauze,silk,mixAmount);
    vec3 bounce=studio(P,reflect(-v,n),.087+.066*fwidth(nv));
-   light+=bounce*vec3(.012,.007,.004)*(.6+4.9*rim);
-   light+=vec3(1.,.33,.053)*hot*(1.22+1.86*mottled);
+   light+=bounce*vec3(.012,.007,.004)*(.6+4.9*rim)*(1.+.85*mixAmount);
+   light+=vec3(1.,.33,.053)*hot*(1.22+1.86*mottled)*(1.-.62*mixAmount);
    light+=vec3(1.,.184,.012)*pow(1.-nv,1.46)*.218;
-   light*=1.-.79*line;
+   light*=1.-.83*line;
    light+=vec3(1.,.251,.053)*bevel*(.043+.157*rim);
-   light+=vec3(.82,.28,.105)*bellCurve(fissure-1.2,w)*.128/w;
+   light+=vec3(.82,.28,.105)*bellCurve(fissure-1.2,w)*.128/w*(1.-.6*mixAmount);
    float lobe=info.x>0.?(major>0.?5.:4.):major>0.?3.:minor>0.?2.:1.;
    float highlight=selected(lobe);
    light*=1.-.48*highlight;

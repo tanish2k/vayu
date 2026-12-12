@@ -59,7 +59,8 @@ void main(){
    base*=mix(.46,1.,smoothstep(-7.,0.,depth))*(.5+.5*lateral);
    base*=1.-.47*smoothstep(7.,18.,length(g.xy));
    base*=1.-.69*smoothstep(4.,8.,depth);
-   gl_FragColor=vec4(base,inspect*(.999+.001*body));
+   float opacity=inspect*mix(.31,1.,smoothstep(.52,.98,inspect));
+   gl_FragColor=vec4(base,opacity*(.999+.001*body));
 }`
 
 // A surface of finite thickness around the measured aperture. Share the
@@ -103,6 +104,7 @@ export class Folds{
      this.sleeve.update(amount)
      body.visible=amount>.018
      if(!body.visible)return
+     body.material.depthWrite=amount>.92
      const u=body.material.uniforms
      u.inspect.value=amount;u.effort.value=s.effort
      u.pressure.value=Math.tanh((s.tract[23]-s.tract[24])/110)

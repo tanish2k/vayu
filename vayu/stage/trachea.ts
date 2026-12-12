@@ -77,6 +77,8 @@ export class TrachealWall{
     const m=this.mesh
     m.visible=amount>.022
     if(!m.visible)return
+    // Only a solid wall should occlude the moving gas inside it.
+    m.material.depthWrite=amount>.92
     const show=range(amount,.56,.93)
     m.material.uniforms.alpha.value=mix(.28*amount,1,show)
     m.material.uniforms.expose.value=show

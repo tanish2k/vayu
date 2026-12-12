@@ -151,6 +151,11 @@ export class Director{
     this.shown=mix(this.shown,+!!this.hover,a)
     if(this.hover)u.target.value.copy(this.hover.spot)
     u.hover.value=this.shown*.45
+    const region=this.hover?.part
+    const peek=this.hud&&(region==='lungs'||region==='diaphragm')
+    const chest=k==='lungs'||k==='trunk'||k==='diaphragm'
+    const reveal=chest?1:peek?.81:0
+    u.reveal.value=mix(u.reveal.value,reveal,this.reduced?1:soft(dt,peek?9:5))
     const lobes=w.lungs.lobar
     const selected=this.hud&&this.studying&&this.hover?.lobe
     for(let i=1;i<lobes.length;i++)lobes[i]=mix(lobes[i],+(selected===i),a)

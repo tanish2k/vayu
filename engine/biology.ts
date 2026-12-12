@@ -137,3 +137,22 @@ export function oralSection(s:State,site:number){
  const a=ellipse(area,Math.max(2,width))
  return {...a,area,flow,pressure}
 }
+
+// Small-signal transverse displacement of the two lips under equal
+// opening forces. See Degree::set in lib/Membrane.inc at zero extension.
+// Relative to the static response, each oscillator contributes
+// 1/(1-r^2+i*r/Q). Add the complex displacements before taking the
+// magnitude. With m proportional to 1/f, static compliance scales as
+// 1/f. This diagnostic omits contact, axial coupling and acoustic load.
+export function lipResponse(s:Pick<State,'tension'|'lipQuality'|'lipAsymmetry'|'lipStretch'>,
+                            driveHz:number,ratio=1){
+ const q=s.lipQuality,base=s.tension*s.lipStretch*ratio
+ if(!(base>0&&q>0&&driveHz>=0))return 0
+ const top=1+.42*s.lipAsymmetry,bottom=1-.58*s.lipAsymmetry
+ if(!(top>0&&bottom>0))return 0
+ const a=driveHz/(base*top),b=driveHz/(base*bottom)
+ const r=1-a*a,t=1-b*b
+ const i=a/q,j=b/q
+ const w=1/(top*(r*r+i*i)),v=1/(bottom*(t*t+j*j))
+ return Math.hypot(w*r+v*t,w*i+v*j)/(1/top+1/bottom)
+}

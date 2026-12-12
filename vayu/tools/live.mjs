@@ -72,6 +72,9 @@ try{
  console.log('Release passed')
  if(process.argv.includes('--fault')){
     const bad=await b.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'})
+    const errors=[]
+    bad.on('pageerror',e=>errors.push(e.message))
+    bad.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,300))})
     await bad.route('**/vayu/a/figure-*.bin',async rule=>{
        const source=await rule.fetch()
        const body=await source.body()
@@ -81,8 +84,18 @@ try{
     await bad.goto(url)
     await bad.locator('#retry').waitFor()
     await shots(bad,'fault')
-    await bad.locator('#retry').click()
-    await bad.locator('#play').waitFor({state:'visible'})
+    assert.ok(errors.some(m=>m.includes('Changed resource')),errors.join(' '))
+    errors.length=0
+    await Promise.all([bad.waitForEvent('domcontentloaded'),bad.locator('#retry').click()])
+    try{
+        await bad.waitForFunction(()=>!document.querySelector('#threshold')||document.querySelector('#threshold.fault'))
+        assert.deepEqual(errors,[])
+        await bad.locator('#play').waitFor({state:'visible'})
+    }catch(e){
+        console.log('Retry',errors,await bad.locator('#phase').allTextContents())
+        await shots(bad,'retry-failed')
+        throw e
+    }
     await shots(bad,'narrow')
     console.log('Intake recovered on retry')
  }

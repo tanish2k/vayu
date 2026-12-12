@@ -1,3 +1,4 @@
+import {threeFeet} from './room-score'
 import {Score} from '../engine/score'
 import {registerPosition as r} from '../engine/hands'
 import type {Reprise} from '../engine/session'
@@ -82,4 +83,4 @@ function valves(){
    .at(8.915,{effort:0})
    return b.finish(10.345)
 }
-export const studies:(()=>Reprise)[]=[still,evening,valves]
+export const studies:(()=>Reprise)[]=[still,evening,valves,threeFeet]

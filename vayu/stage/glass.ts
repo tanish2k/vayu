@@ -22,15 +22,7 @@ varying vec3 P,N,bone,parts;
 uniform mat4 projectionMatrix;
 uniform sampler2D plate,depths,reverse;
 uniform float pressure,breath,clarity,grip,nearClip,farClip,hover,reveal,section,nasal,larynx;
-uniform vec3 target,baseTint,lungA,lungB,folds;
-// Distance from the line of sight to the two expanding lung volumes.
-// The smooth edge keeps the elbow and wrist readable outside the chest.
-float sight(vec3 lung,vec3 view,float size){
-  vec3 scale=vec3(1./89.,1./125.,1./83.)/size;
-  vec3 ray=normalize(scale*view),point=(P-lung)*scale;
-  float near=dot(ray,point);
-  return smoothstep(-.24,.62,near)*(1.-smoothstep(.74,1.40,length(point-ray*near)));
-}
+uniform vec3 target,baseTint,folds;
 uniform vec2 size;
 
 float linearZ(float z){
@@ -163,15 +155,13 @@ void main(){
   // ribcage. Attenuate the internal light over that longer path.
   float behind=smoothstep(75.,161.,dz);
   float crossed=(1.-hand)*arm*behind;
-  float through=sat(reveal*behind*arm*(1.-hand)*hot);
-  through*=smoothstep(.04,.38,direct.r+direct.g)*smoothstep(67.,188.,dz);
   depth*=1.-crossed*.86;
   under/=vec3(1.)+.92*under*arm*(1.-.74*hand);
   float teal=smoothstep(.015,.149,direct.g-direct.r);
   depth=mix(depth,vec3(.8,1.45,1.5),teal*max(head,throat)*.92);
   vec3 transmitted=under*depth*(.35+.65*thin);
   transmitted*=1.-.6*chest*(1.-smoothstep(.27,.83,direct.g+direct.r));
-  transmitted+=direct*through*vec3(.83,.8,.73)*(.51+.49*nv);
+  transmitted+=direct*crossed*teal*.31;
   // Warm reflections seen through the rear surface.
   vec3 body=baseTint*(.56+.66*iris+.29*glancing);
   vec3 haze=warm*(.009*back+.02*iris+.022*rim+.004*inner);
@@ -208,15 +198,38 @@ void main(){
   light+=vec3(.285,.176,.112)*contour*(.18+iris+.45*back);
   light+=vec3(.98,.12,.022)*(.064+.042*pressure)*lip;
   vec3 color=spec+light*(1.-f.r*.75);
-  float expand=.896+.166*breath;
-  float show=max(sight(lungA,view,expand),sight(lungB,view,expand));
-  // The closed pleural shell writes its entry distance to the HDR
-  // target. A broad feather begins outside the measured contour.
-  float crossing=sat((parts.x+parts.y)*1.43)*max(overLung,show*.81)*sat(reveal+.14);
-  float glass=mix(.98,.89,rim);
-  vec3 interiorLight=direct*vec3(.786,.827,.836)+.034*spec+.48*body;
-  color=mix(color,interiorLight,glass*crossing);
-  color=mix(color,interiorLight,.72*overLung*chest);
+  // Keep the near glass surface continuous across the lung silhouette.
+  // The exit buffer gives the path length through the arm. The negative
+  // plate depth is the entry surface of the lung in millimetres.
+  float sleeve=sat(1.54*(parts.x+parts.y))*(1.-hand);
+  float edge=smoothstep(.02,.85,nv);
+  float through=sleeve*overLung;
+  vec3 film=vec3(.017,.009,.006)*(.22+.8*edge);
+  vec3 line=vec3(1.,.48,.32)*(.125*rim+.133*contour);
+  vec3 faceLight=spec+(light-transmitted)*(1.-f.r*.75);
+  vec3 coat=sleeve*(film+line*(1.-.75*reveal));
+  color+=coat;
+  if(overLung>.001){
+     float gap=max(0.,-incident.a-1./gl_FragCoord.w-41.);
+     float gauze=mix(.49,.89,exp(-.0048*gap));
+     float path=min(thickness,154.)*sleeve;
+     vec3 attenuation=vec3(.90,.91,.92)*gauze*exp(-.0058*path);
+     attenuation*=mix(.12,1.,edge)*(1.-.46*f)*mix(1.,.72,sleeve);
+     vec3 transmission=mix(attenuation,vec3(.81,.84,.90),reveal*.88);
+     // Scatter a little light under the forward arm without disturbing
+     // the contour, reflected light or motion of the arm itself.
+     vec3 source=direct;
+     if(sleeve>.05){
+        vec2 width=vec2(size.y/size.x,1.)*projectionMatrix[1][1]*gl_FragCoord.w;
+        vec2 dx=width*vec2(.413,.218),dy=width*vec2(-.218,.413);
+        vec3 glow=.25*(texture2D(plate,uv+dx).rgb+texture2D(plate,uv-dx).rgb
+                         +texture2D(plate,uv+dy).rgb+texture2D(plate,uv-dy).rgb);
+        source=mix(source,glow,sleeve*.34*(1.-.85*reveal)*smoothstep(0.,59.,path));
+     }
+     vec3 surface=faceLight*mix(1.,.28,reveal);
+     float chestWindow=(.24+.59*reveal)*chest*overLung;
+     color=mix(color,coat+surface+source*transmission,sat(through+chestWindow));
+  }
   color+=vec3(.012,.69,.76)*hover*exp(-dot(P-target,P-target)/19000.)*(rim*.55+.033);
   if(retraction>.001){
      float interior=1.-smoothstep(.11,.37,nv);
@@ -226,7 +239,7 @@ void main(){
      color=mix(color,centre,retraction*(1.-edge*.83));
   }
   float behindDepth=abs(incident.a)>16.?abs(incident.a):0.;
-  float focusOnSurface=max(max(retraction,crossing),step(16.,incident.a)*readout);
+  float focusOnSurface=max(max(retraction,reveal*overLung),step(16.,incident.a)*readout);
   gl_FragColor=vec4(color,focusOnSurface>.42?behindDepth:1./gl_FragCoord.w);
 }`
 export function glass(lens:Lens){
@@ -234,6 +247,6 @@ export function glass(lens:Lens){
    uniforms:{house:{value:null},centre:{value:new Vector3()},
     reverse:{value:lens.exit.texture},plate:{value:lens.base.texture},depths:{value:lens.base.depthTexture},size:{value:lens.size},
     section:{value:0},nasal:{value:0},larynx:{value:0},folds:{value:V()},pressure:{value:0},breath:{value:.66},clarity:{value:.8},grip:{value:0},nearClip:{value:5},farClip:{value:16000},
-    lungA:{value:V()},lungB:{value:V()},reveal:{value:0},hover:{value:0},target:{value:V()},baseTint:{value:V(.008,.005,.004)}
+    reveal:{value:0},hover:{value:0},target:{value:V()},baseTint:{value:V(.008,.005,.004)}
    }})
 }

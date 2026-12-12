@@ -20,6 +20,8 @@ const fragmentShader=lighting+house+brass+`
 varying vec3 P,N,local;
 varying vec4 info;
 uniform float openShell;
+uniform sampler2D grind;
+uniform vec4 extent;
 #ifndef FLARED
 uniform float section;
 #endif
@@ -31,12 +33,30 @@ void main(){
 #ifndef FLARED
      if(local.x>120.)discard;
 #endif
-     float line=sin(local.x*53.+local.y*.7)*.5+.5;
-     float grind=sin(local.x*11.81+local.y*.72)*.5+.5;
-     float light=.36+.086*line+.105*grind;
-     float dotgrain=.64+.17*sq(sin(local.x*1.12))+.19*sq(cos(local.y*.97+local.x*.172));
-     vec3 gold=vec3(.96,.408,.092);
-     gl_FragColor=vec4(gold*(.48+2.18*sq(cos(.26*local.x+local.y*.085)))*light*dotgrain,1.);
+     vec2 p=info.yz;
+     vec3 eye=normalize(cameraPosition-P),normal=normalize(N);
+     vec3 ray=reflect(-eye,normal);
+     float d=texture2D(grind,(p-extent.xy)*extent.zw).r*.5;
+     vec2 footprint=fwidth(p);
+     float pixel=min(.4,.44*length(footprint));
+     float edge=bellCurve(d,.085+pixel)*.085/(.085+pixel);
+     float seam=bellCurve(d-.166,.075+pixel)*.075/(.075+pixel);
+     // Fine strokes seen at grazing incidence. Attenuate each
+     // frequency as the footprint crosses half a cycle.
+     float u=p.x*.43-p.y*.91;
+     float z=p.x*1.13+p.y*.31;
+     float spot=fwidth(u);
+     float silk=.044*sin(139.*u+.7*cos(z*2.1))*(1.-smoothstep(.008,.026,spot));
+     silk+=.04*sin(58.*u+z*.22)*(1.-smoothstep(.021,.064,spot));
+     silk+=.026*sin(22.*u+.41*cos(z))*(1.-smoothstep(.058,.15,spot));
+     float side=sat(normal.y+.42+.028*local.y);
+     float broad=.5+.5*cos(p.x*.115+local.y*.137+ray.x*5.+ray.y*3.3);
+     vec3 card=studio(P,ray,.226);
+     vec3 brass=vec3(.87,.383,.098);
+     vec3 ground=brass*(.242+.146*side+.23*broad+silk+card*.19);
+     ground*=1.-.5*seam;
+     ground+=vec3(1.,.649,.252)*edge*(.69+.43*side+1.25*broad);
+     gl_FragColor=vec4(ground,1.);
      return;
   }
 #ifdef FLARED
@@ -151,5 +171,5 @@ function apertureKnots(w:Meridian){
 }
 export function alloy(shell=false,wall?:Meridian,at?:Vector3){
  const extra:Record<string,{value:unknown}>=wall?{rail:{value:apertureKnots(wall)},shoulder:{value:at}}:{}
- return new ShaderMaterial({vertexShader,fragmentShader,defines:wall?{FLARED:1}:{},uniforms:{...extra,house:{value:null},centre:{value:new Vector3()},section:{value:0},openShell:{value:0},shell:{value:shell?1:0}},transparent:shell,depthWrite:!shell,side:FrontSide})
+ return new ShaderMaterial({vertexShader,fragmentShader,defines:wall?{FLARED:1}:{},uniforms:{...extra,grind:{value:null},extent:{value:[0,0,0,0]},house:{value:null},centre:{value:new Vector3()},section:{value:0},openShell:{value:0},shell:{value:shell?1:0}},transparent:shell,depthWrite:!shell,side:FrontSide})
 }

@@ -7,6 +7,36 @@ const canvas=document.querySelector<HTMLCanvasElement>('#stage')!
 const options=new URLSearchParams(location.search)
 const test=options.has('test'),live=options.has('live')||!test
 const curtain=window.intake
+// With a second WebGL context, some drivers keep the asynchronous
+// completion flag low even after linking. Enqueue all programs together,
+// allow parallel compilation, then check the link result directly.
+// Polling is bounded. A bad program must never show a ready instrument.
+async function prepare(world:World){
+ const {renderer,view,scene,lens,lungs}=world
+ for(const group of [scene,lens.glass,lungs.front])renderer.compile(group,view)
+ const gl=renderer.getContext()
+ const ext=gl.getExtension('KHR_parallel_shader_compile')
+ const queue=(renderer.info.programs??[]).map(v=>v.program as WebGLProgram)
+ const until=performance.now()+620
+ gl.flush()
+ let pending=queue.length
+ while(ext&&pending&&performance.now()<until){
+    await curtain.next()
+    if(gl.isContextLost())throw Error('Graphics context lost during startup')
+    pending=0
+    for(const p of queue)if(!gl.getProgramParameter(p,ext.COMPLETION_STATUS_KHR))pending++
+    curtain.stage(.84+.043*(1-pending/queue.length),'Focusing the light')
+ }
+ if(pending){
+    curtain.stage(.885,'Checking the light')
+    await curtain.next()
+ }
+ for(const p of queue){
+   if(!gl.getProgramParameter(p,gl.LINK_STATUS)){
+      throw Error(gl.getProgramInfoLog(p)||'Could not link the graphics program')
+   }
+ }
+}
 async function start(){
  curtain.stage(.62,'Preparing the breath')
  await curtain.next()
@@ -20,7 +50,7 @@ async function start(){
  let scale=test?1:Math.min(devicePixelRatio,Math.sqrt(2360000/(innerWidth*innerHeight)))
  const size=()=>world.size(innerWidth,innerHeight,scale)
  size()
- await Promise.all([world.renderer.compileAsync(world.scene,world.view),world.renderer.compileAsync(world.lens.glass,world.view),world.renderer.compileAsync(lungs.front,world.view)])
+ await prepare(world)
  curtain.stage(.89,'Polishing the brass')
  await curtain.next()
  world.prime()

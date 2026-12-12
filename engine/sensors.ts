@@ -66,6 +66,7 @@ export class Telemetry{
     s.fatigue=m[e+8]
     s.grip=m[e+10];s.rim=m[e+11]
     s.tension=m[e+19];s.restGap=m[e+16]
+    s.lipQuality=m[e+17];s.lipAsymmetry=m[idx.asym];s.lipStretch=m[idx.stretch]
     s.gap=m[5];s.top=m[7];s.bottom=m[9];s.topZ=m[6]-m[idx.lean];s.bottomZ=m[8]-m[idx.lean]
     s.speedLip=m[10];s.open=m[27];s.width=m[idx.width]
     s.lag=m[gauges.clock];s.transient=m[gauges.clock+1]
@@ -135,6 +136,6 @@ export class Telemetry{
   }
 }
 const posture=['arm','tendon','pull','thorax','muscle','regulation','demand','volume','fill','capacity','pressure','effort','inhale','inspiration','flow','meanFlow','fatigue','recoil','alveolar','amplitude','level','peak','slide'] as const
-const muscle=['cavity','load','rimArea','coupling','articulation','tongue','place','throat','dorsal','nasal','jaw','grip','rim','tension','restGap','width','mouth','cup','vent','arch','lean','tipArea','thickness','tractLength','cornerArea','palate','firm'] as const
+const muscle=['cavity','load','rimArea','coupling','articulation','tongue','place','throat','dorsal','nasal','jaw','grip','rim','tension','lipQuality','lipAsymmetry','lipStretch','restGap','width','mouth','cup','vent','arch','lean','tipArea','thickness','tractLength','cornerArea','palate','firm'] as const
 const detail=['gap','top','bottom','topZ','bottomZ','jet','open','speedLip','collision','power'] as const
 const instant=['lag','transient','pulse','reversed','rimSpeed','ventSpeed','nasalSpeed','lungFlow','cheekSound','throatSound','frequency','confidence','delay','post','cupPhase','mouthPhase','bellPressure','flux','through','mouthOut','sweep','storage','portPower','jetPower','tissuePower','extent','film'] as const

@@ -35,7 +35,7 @@ export function install(){
       </button>
    </section>
    <section id="tuning" aria-label="Lip tension and pitch">
-     <div id="ribbon">
+     <div id="ribbon" title="Estimated lip response. Drag to change tension.">
        <label for="tension">Lip tension <output id="tensionText"></output></label>
        <svg viewBox="0 0 400 80" preserveAspectRatio="none" aria-hidden="true">
          <defs>
@@ -86,6 +86,7 @@ export function install(){
     <p>You can also hold and drag with one finger or a mouse. Hover over the mouth or lungs for fine control. Double-click a part to move closer.</p>
     <div class="directions">${directions.map(([a,b])=>`<div><kbd>${a}</kbd><span>${b}</span></div>`).join('')}</div>
     <p id="inspectHint">In Inspect, drag to orbit, right-drag to pan and scroll to zoom. Hold A to play while you explore. The large note is written for B♭ trumpet. The smaller note is the sounding pitch.</p>
+    <p>The dot sets lip tension. The curve estimates how the unloaded lips respond to the current pitch at nearby tunings.</p>
     <button type="button" id="readNotes">Research, prompts and credits ${icon('right')}</button>
  </dialog>`)
 }

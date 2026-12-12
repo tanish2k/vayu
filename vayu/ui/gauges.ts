@@ -1,5 +1,6 @@
 import {el,svg,txt,active,bind,hold} from './icons'
 import {clamp,mix,deg,V} from '../stage/space'
+import {lipResponse} from '../../engine/biology'
 import {pitchName,reading} from '../../engine/sensors'
 import {centers,valveLength} from '../../engine/hands'
 import type {Engine} from '../../engine/audio'
@@ -115,9 +116,11 @@ export class Gauges{
     this.input.value=String(value)
     const t=performance.now()
     txt(el('tensionText'),compact||this.recent>0&&t-this.recent<2000||a.hands.direct?Math.round(100*value)+'%':'')
-    const span=.75+s.effort*.34,act=clamp((s.restGap+.14)/.5)
-    const k=1.05+.124*act
-    const y=(x:number)=>40+span*(17*Math.cos(k*2*Math.PI*x+.75-value*3.5)+3.4*Math.sin(4*Math.PI*x+1))
+    // The horizontal bead marks the actual control. Compare nearby
+    // unloaded lip tunings on the same log scale as direct mode.
+    const drive=s.frequency||s.tension*s.lipStretch
+    const maximum=Math.max(1,s.lipQuality)
+    const y=(x:number)=>61-43*clamp(lipResponse(s,drive,7.8**(x-value))/maximum)
     const m=400*value
     let d=''
     for(let i=0;i<=400;i+=4)d+=(i?'L':'M')+i+' '+y(i/400).toFixed(2)

@@ -18,8 +18,23 @@ await visit(async(p,shot)=>{
        await p.waitForFunction(k=>window.vayu.d.part===k,part)
        await wait(1050)
     }
+    // A crossed arm keeps its surface in the playing view. Only an
+    // intentional hover or the corresponding inspection opens the view.
+    const focus=()=>p.evaluate(()=>window.vayu.world.coat.uniforms.reveal.value)
+    await p.waitForFunction(()=>window.vayu.d.entered)
+    await mouse(.827,.611)
+    await wait(220)
+    assert.ok(await focus()<.01)
+    await shot(label+'-perform')
+    await mouse(.204,.752)
+    await p.waitForFunction(()=>window.vayu.world.coat.uniforms.reveal.value>.77)
+    assert.ok(await focus()<.83)
+    await shot(label+'-breath')
+    await mouse(.827,.611)
+    await p.waitForFunction(()=>window.vayu.world.coat.uniforms.reveal.value<.01)
     await p.locator('#inspect').click()
     await test('lungs')
+    assert.ok(await focus()>.97)
     // A label must correspond to an outward visible patch. Search in
     // screen space. Find each patch away from a shared boundary.
     const locations=await p.evaluate(()=>{

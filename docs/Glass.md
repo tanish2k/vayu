@@ -16,7 +16,7 @@ The breath gauge describes usable reserve. The surface encloses gas and tissue. 
 
 [Houston and colleagues, Table 3](https://thorax.bmj.com/content/49/5/500) measured diaphragm movement with ultrasound. We used seated posterior excursions of 15.1 and 13.7 mm per litre on the right and left. We taper that movement towards the front and the airway junction. The rib cage then expands until the enclosed surface matches the target volume. [Lung volume on CT](https://pmc.ncbi.nlm.nih.gov/articles/PMC4057220/) provides context for the distinction between air and tissue.
 
-We checked nine gas volumes from 1.25 to 8.25 L at 49 positions between lap and lips. Across those 441 checks, the smallest gap to the chest surface measured 2.65 mm. The volume error stayed below 0.00000003 L. This tests the drawing against the model. It cannot tell us the lung capacity of a particular musician.
+We checked nine gas volumes from 1.25 to 8.25 L at 49 positions between lap and lips. Across those 441 checks, the smallest gap to the chest surface measured 3.05 mm. The volume error stayed below 0.00000003 L. This tests the drawing against the model. It cannot tell us the lung capacity of a particular musician.
 
 ## Five lobes
 
@@ -46,7 +46,19 @@ In 1,848 checks, the drawn cross sections differed from their targets by less th
 
 The lip slit has a changing width and curvature. We recover its opening from the integrated flow area. This avoids drawing a gap at a step where the lips already touch. [High-speed images with pressure traces](https://www.phys.unsw.edu.au/jw/reprints/Trombone1.pdf) and [the DigiMouth study](DigiMouth.md) informed the model. Both sources concern trombones. The player here uses a different mouthpiece.
 
-The hand pose follows [standard trumpet technique](https://human.libretexts.org/Bookshelves/Music/Music_Performance/Brass_Techniques_and_Pedagogy_%28Weidner%29/02%3A_Instrument_Specific_Techniques_and_Pedagogies/2.01%3A_The_Trumpet). The left hand carries the instrument. Each right fingertip follows the travel of a button. We tested a grid of contact positions, the lift from the lap and the seal around the rim. The arm near the camera becomes clearer where it would hide the lungs.
+The hand pose follows [standard trumpet technique](https://human.libretexts.org/Bookshelves/Music/Music_Performance/Brass_Techniques_and_Pedagogy_%28Weidner%29/02%3A_Instrument_Specific_Techniques_and_Pedagogies/2.01%3A_The_Trumpet). The left hand carries the instrument. Each right fingertip follows the travel of a button. We tested a grid of contact positions, the lift from the lap and the seal around the rim. The right shoulder moves forward as the hand reaches over the valves. Both shoulders follow the moving chest. An elliptical contact surface limits the inward motion of the upper arm. It approximates local compression of the soft tissue.
+
+We checked the upper limbs against the trunk at 459 combinations of lift, gas volume and effort. We excluded the armpit joint where the surfaces join. The smallest clearances measured 6.88 mm on the right and 3.26 mm on the left.
+
+## Seeing through the arm
+
+Two rays through the same lung can meet different amounts of glass. A second surface tells us how far each ray travels inside the arm. A longer path attenuates more of the bronchial light. Reflections stay on the foreground arm. Hover over a lung to see through the arm more clearly. In Inspect, select Lungs to see all five lobes.
+
+## The tension curve
+
+The dot marks the current control setting. The curve estimates the relative movement of the two unloaded lips under a small oscillating force. We use the measured pitch when a note is sounding. At rest the drive follows the nominal transverse frequency. Distances along the curve represent logarithmic changes in lip frequency around the dot.
+
+We combine the upper and lower responses with their relative phase, then display their magnitude scaled by the mechanical quality factor. The diagnostic leaves out contact and the pressure load. The playing model retains both. In assisted mode, the player also adjusts the lips for each register and valve combination.
 
 ## What we chose to show
 

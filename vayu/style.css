@@ -61,7 +61,7 @@ nav button:hover{color:var(--light)}
 #volume strong{font-size:1.18em}
 #volume #driving{font-size:.676em;color:#ffe8cfce;white-space:nowrap;margin-top:.22em}
 #volume:hover,#volume[aria-pressed=true]{color:var(--light)}
-#tuning{position:absolute;left:58.3%;right:var(--right);top:70.8%;display:flex;align-items:center;font-size:var(--body);gap:1.19em;line-height:1.15}
+#tuning{position:absolute;left:min(62.3%,50% + 22vh);right:var(--right);top:70.8%;display:flex;align-items:center;font-size:var(--body);gap:1.19em;line-height:1.15}
 #ribbon{position:relative;flex:1;min-width:0;height:5.1em}
 #ribbon label{position:absolute;top:0;left:6%;white-space:nowrap;font-weight:375}
 #tensionText{font-size:.78em;margin-left:.44em;color:var(--pale)}
@@ -351,7 +351,7 @@ footer{bottom:0;align-items:flex-end;padding:0 var(--right) calc(var(--lower) + 
  #study{left:calc(50% - 2.29em);gap:.37em}
  #studySelect{flex:none}
  #studyData{left:calc(50% + 2.29em)}
- #tuning{left:56%;gap:.48em}
+ #tuning{gap:.48em}
  #pitch{padding-left:.86em;min-width:5.7em}
  #tensionText{display:none}
  #tuning #ribbon{margin-top:.72em}

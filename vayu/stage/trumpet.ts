@@ -2,6 +2,7 @@ import {Group,Mesh,Vector3,BufferGeometry,ShapeUtils,Vector2} from 'three'
 import {V,X,Y,Z,vec,range,diff,deg} from './space'
 import {Forms,arc,curve,braid,full,type Profile} from './forms'
 import {alloy} from './metal'
+import {Finish} from './grind'
 import {socket} from './casing'
 import {Piston,steel,valveCenter,holes} from './pistons'
 import {setup,mouth,network,bendX,bendY,shellCenter,end,bellR,slides,lead,tail,profile,shell,bellAt,shank,rearRadius,radiusAtExit} from './bore'
@@ -18,7 +19,8 @@ function brace(o:Forms,a:Vector3,b:Vector3,r=1.73){
  const axis=diff(b,a).normalize(),len=a.distanceTo(b)
  o.turn(a,axis,[[0,4.82],[1.1,4.95],[1.6,4.71],[2.4,3.97],[3,2.9],[3.26,2.38],[3.7,2.57],[4.08,2.57],[4.51,2],[6,r],[len-6,r],[len-4.51,2],[len-4.08,2.57],[len-3.7,2.57],[len-3.26,2.38],[len-3,2.9],[len-2.4,3.97],[len-1.6,4.71],[len-1.1,4.95],[len,4.82]],edge,24)
 }
-function slab(form:Forms,profile:Profile,center=O){
+function slab(finish:Finish,form:Forms,profile:Profile,center=O){
+   finish.profiles.push(profile)
    const p=profile.map(([x,y])=>new Vector2(x,y))
    const triangles=ShapeUtils.triangulateShape(p,[])
    for(const sign of [1,-1]){
@@ -30,7 +32,7 @@ function slab(form:Forms,profile:Profile,center=O){
       }
    }
 }
-function cup(){
+function cup(finish:Finish){
  const o=new Forms()
  const radius=setup.rimRadius+setup.rimWidth
  const curve:Profile=mouth.map(p=>[p.x,p.r])
@@ -40,11 +42,11 @@ function cup(){
  o.turn(O,X,curve.reverse(),7,80)
  const outer:Profile=[[0,mouth[0].r],[0,10.65],[.06,r-.45],[.31,r-.1],[.93,r],[2.82,r],[3.14,r-.08],[3.43,r-.38],[3.67,r-.93],[3.72,r-1.21],[4,r-1.35],[5.2,r-1.39],[6.51,r-1.48],[7.87,r-1.73],[9.39,r-2.23],[11.26,r-3.12],[13.06,r-4.57],[14.57,5.59],[15.78,4.72],[17.2,4.34],[18,4.18],[18.84,4.2],[19,4.52],[19.28,4.69],[19.65,4.69],[19.91,4.45],[20.3,4.06],[21,3.97],[23,3.98],[23.19,4.44],[23.53,4.65],[24.81,4.65],[25,4.42],[25.3,4.12],[26,4.15],[45,5.03],[46,5.18],[59.2,5.21],[61.42,5.16],[shank-.24,5.04],[shank,4.98],[shank,4.2]]
  o.turn(O,X,outer,edge,84)
- slab(o,[...curve,...outer.slice(1)])
+ slab(finish,o,[...curve,...outer.slice(1)])
  o.ring(V(2.71,0,0),X,r-.02,.107,gold,90,8)
  return o
 }
-function bell(){
+function bell(finish:Finish){
  const o=new Forms()
  const inner=rearRadius.slice(0,tail.length)
  const points=tail.slice()
@@ -52,9 +54,9 @@ function bell(){
  o.tube(points,inner.map(r=>r+.54),gold,64,false,{from:socket(0)})
  o.tube(points,inner,7,64,true,{from:socket(0)})
  // A second pair of faces closes a longitudinal cut through the bell.
- slab(o,[...profile.slice().reverse(),...shell],shellCenter)
+ slab(finish,o,[...profile.slice().reverse(),...shell],shellCenter)
  for(const [x,y,r] of [[end,bellR+.14,1.17],[end-1.12,radiusAtExit(end-1.12)+.5,.26]]){
-    slab(o,Array.from({length:36},(_,i)=>[x+r*Math.sin(i*Math.PI/18),y+r*Math.cos(i*Math.PI/18)]),shellCenter)
+    slab(finish,o,Array.from({length:36},(_,i)=>[x+r*Math.sin(i*Math.PI/18),y+r*Math.cos(i*Math.PI/18)]),shellCenter)
  }
  // Separate inside and outside retain the edge profile when seen head-on.
  o.turn(shellCenter,X,shell,6,192)
@@ -67,7 +69,7 @@ function bell(){
  }
  return o
 }
-function pipe(){
+function pipe(finish:Finish){
  const o=new Forms()
  const a=lead.at(-1)!,z=a.z
  const seat=a.clone().addScaledVector(X,11)
@@ -83,7 +85,7 @@ function pipe(){
  inner.push([347,setup.radius])
  o.turn(O,X,inner.reverse(),7,52)
  const rec:Profile=[[52.2,5.2],[52.3,6.19],[52.67,6.87],[53,7.13],[54,7.13],[54.3,6.93],[73,6.9],[73.7,6.69],[74.5,6.63],[75,6.37],[78,6.09],[86,5.94]]
- slab(o,[...rec,[120,6.04],[120,4.7],...inner.filter(p=>p[0]<120),[shank,5.24],[52.2,5.32]])
+ slab(finish,o,[...rec,[120,6.04],[120,4.7],...inner.filter(p=>p[0]<120),[shank,5.24],[52.2,5.32]])
  o.tube([V(55,0,0),V(255,0,0),V(362,0,0)], [5.78,6.33,6.5],gold,56)
  o.turn(O,X,rec,edge,52)
  collar(o,V(61,0,0),X,5,6.99)
@@ -199,10 +201,13 @@ export class Trumpet{
  constructor(public spools:BufferGeometry[]){
    this.root.name='B♭ trumpet'
    const part=(s:Forms,n:string)=>this.sections.push(s.mesh(this.metal,n,this.root))
-   part(cup(),'mouthpiece');part(pipe(),'leadpipe');part(tuning(),'tuning')
+   const inlet=new Finish(),outlet=new Finish()
+   part(cup(inlet),'mouthpiece');part(pipe(inlet),'leadpipe');part(tuning(),'tuning')
+   inlet.bind(this.brassSection,27)
    this.sections[0].material=this.sections[1].material=this.brassSection
    part(waterKey(),'key')
-   this.sections.push(bell().mesh(this.flare,'bell',this.root))
+   this.sections.push(bell(outlet).mesh(this.flare,'bell',this.root))
+   outlet.bind(this.flare,8)
    this.valves=spools.map((g,i)=>{
      part(slide(i),'slide'+(i+1))
      return new Piston(i,this.root,this.metal,g)

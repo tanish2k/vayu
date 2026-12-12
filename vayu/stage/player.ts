@@ -81,7 +81,7 @@ function vermilion(s:Surface){
 export class Player{
  skin:Mesh<Surface>
  // Turn toward the listener once the horn has cleared the lap.
- bearing={face:3.1,shoulder:-26.2,gaze:.62,lean:-1,reach:[.915,.235],fan:[.01,-.245],lap:[169,249.45,256],rest:[-.27,.2,.27],curve:[12,15,132]}
+ bearing={face:3.1,shoulder:-26.2,gaze:.62,lean:-1,reach:[.455,.235],fan:[-.088,.28],lap:[169,249.45,256],rest:[-.27,.2,.27],curve:[12,15,132]}
  trunk=new Frame()
  neck=new Frame()
  head=new Frame()
@@ -92,6 +92,7 @@ export class Player{
  private arms=sideNames.map(prepare)
  private joint=new Float64Array(8*45)
  private def:Float32Array
+ private inner:number[]=[]
  private chest:number[]=[]
  private face:number[]=[]
  private patch:number[]=[]
@@ -120,6 +121,10 @@ export class Player{
        this.face.push(k,hole,cheek,range(y,738.8,739.75),range(g,34,9)*range(z,127,152))
      }
    }
+   for(let i=0;i<raw.length;i+=3){
+      const x=-raw[i],w=range(features[i],.53,.97)*range(x,162,213)*range(x,338,264)
+      if(w>0)this.inner.push(i,w)
+   }
    this.surf.refine(raw,this.surf.data)
    this.surf.refine(features,bands)
    this.surf.setAttribute('mask',new BufferAttribute(bands,3))
@@ -143,6 +148,15 @@ export class Player{
    const h=this.horn,l=st.lift
    const s=this.shoulders[i].copy(this.trunk.at(ar.s))
    s.add(V(18+l*(right?36:2),-32*l+st.effort*1.5,-side*3*l))
+   // The right shoulder protracts as the fingers reach over the leadpipe.
+   // Fit both clavicles in the moving frame of the ribs, before solving
+   // the elbow and wrist. Offsets are specific to this player's mesh.
+   const inhale=thoracicVolumes(st).delta/3.75
+   const start=right?range(l,.27,.79):range(l,.39,.94)
+   const full=.5*(inhale+Math.hypot(inhale,.06))
+   const widening=(right?18+2*inhale:4+4*inhale)*start+full*(right?19:14)
+   const forward=(right?50+31*inhale:4+4*inhale)*start
+   s.add(V(-side*widening,0,forward).applyQuaternion(this.trunk.q))
    const w=this.wrists[i].copy(h.at(palm.p))
    const wr=Q().multiplyQuaternions(h.q,palm.q)
    const landing=right?range(l,.032,.72):1
@@ -256,6 +270,32 @@ export class Player{
       p[i]+=n.x*dx;p[i+1]+=n.y*dx;p[i+2]+=n.z*dx
    }
  }
+ // Approximate the pectoral wall with a transverse ellipse fitted to
+ // this torso. Compress only the medial right arm in trunk coordinates.
+ // The shoulder, wrist, elbow and chest volume are unchanged.
+ private axilla(p:Float32Array,st:State){
+   const {trunk}=this
+   const v=V(),q=trunk.q.clone().invert()
+   const delta=thoracicVolumes(st).delta
+   const rx=197.8+7.9*delta,rz=177+10.74*delta
+   const mixIn=range(st.lift,.18,.68)
+   if(mixIn===0)return
+   for(let i=0;i<this.inner.length;i+=2){
+      const k=this.inner[i],w=this.inner[i+1]
+      v.fromArray(p,k).sub(trunk.v).applyQuaternion(q)
+      const z=v.z-19,x=v.x
+      if(x>0||z<0)continue
+      const r=Math.hypot(x/rx,z/rz)
+      const t=range(v.y,319,429)*range(v.y,570,515)*range(z,0,61)
+      // Use a soft constraint over the last few millimetres.
+      const push=(1-r)*rx
+      const h=push< -8 ? 0 : push>8 ? push : (8+push)**2/32
+      const d=h*t*w*mixIn/Math.max(r,.56)
+      v.x+=x/rx*d
+      v.z+=z/rz*d
+      v.applyQuaternion(trunk.q).add(trunk.v).toArray(p,k)
+   }
+ }
  update(st:State){
    this.posture(st)
    const {raw,src}=this.surf,c=this.chest,m=this.face,d=this.def
@@ -297,6 +337,7 @@ export class Player{
      d[k+2]+=b*(co-1)-a*si
    }
    skin(d,src,this.layout,this.joint)
+   this.axilla(src,st)
    this.surf.update(p=>this.seat(st,p))
  }
 }
