@@ -5,7 +5,13 @@ namespace sotto {
 // object enters the acoustic loop. The display slows the phase of a recent
 // measured cycle. When the signal is irregular it shows the latest frame.
 struct Scope {
-    static constexpr int N=1024, maxLag=282, window=300, bins=128;
+#ifdef SOTTO_OBSERVER
+    SOTTO_OBSERVER::Motion motion;
+    static constexpr int N=SOTTO_OBSERVER::Motion::N;
+#else
+    static constexpr int N=1024;
+#endif
+    static constexpr int maxLag=282, window=300, bins=128;
     static constexpr double fs=12000.;
     using Nose=Airway::Nose;
     static constexpr int sites=Airway::N+Nose::common+2*Nose::paired;
@@ -122,7 +128,12 @@ struct Scope {
     int ptr=0,samples=0,filmLength=0,airLength=0;
     bool showColumn=false,showPlayer=false;
     double period=0,confidence=0;
-    void reset(){ptr=samples=filmLength=airLength=0;period=confidence=0;}
+    void reset(){
+#ifdef SOTTO_OBSERVER
+        motion={};
+#endif
+        ptr=samples=filmLength=airLength=0;period=confidence=0;
+    }
     void observe(double pressure,const Voice &v){
         // Sample every fourth audio frame. This buffer drives graphics only.
         if(samples++%4==0){
@@ -132,6 +143,7 @@ struct Scope {
                 f.column(v.s.pipe);
 #ifdef SOTTO_OBSERVER
                 f.observer.sample(v);
+                motion.observe(f.observer,v);
 #endif
                 if(filmLength<N)filmLength++;
             }else filmLength=0;
@@ -180,6 +192,7 @@ struct Scope {
             t=imax+period*(1-mod);
         }
 #ifdef SOTTO_OBSERVER
+        if(motion.events&&showColumn)t=motion.lag;
         if(!showColumn&&!showPlayer)t=0.;
 #endif
         int d=int(t);
@@ -212,6 +225,7 @@ struct Scope {
         }
 #ifdef SOTTO_OBSERVER
         a.observer.write(out+222+count+airValues,b.observer,showColumn&&filmLength>1?w:0.f);
+        motion.stamp(out+222+count+airValues);
 #endif
         // The instantaneous sensor readings stay available at 1 and 2.
         // These additional fields correspond to the frame shown in the viewer.

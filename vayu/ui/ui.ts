@@ -64,7 +64,7 @@ export class UI implements Shell{
     el('capture').setAttribute('aria-label',el('capture').title)
     el('home').hidden=!d.detached
     active(el('speed'),a.motion)
-    txt(el('speed'),a.motion?'⅛×':'1×')
+    txt(el('speed'),a.motion?'Slow':'1×')
     el('slowLabel').hidden=!a.motion
     img('audio',a.volume===0?'mute':'volume')
     el('audio').title=a.volume===0?'Unmute · M':'Mute · M'
@@ -152,6 +152,10 @@ export class UI implements Shell{
        this.view()
     }
     el('skip').hidden=d.at>introLength*.775||!d.hud
+    if(a.motion){
+       const t=a.state.transient
+       txt(el('slowLabel'),t?(t&8?'Tongue':'Valves')+' · ⅛ speed':a.state.locked?'Pressure cycle · 1.25 Hz':'Slow motion')
+    }
     this.pad.tick(ms)
     d.w.cutaway.place(d,d.separated&&shown&&!this.rack,this.clock||.016)
     if(!shown)return

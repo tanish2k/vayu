@@ -14,7 +14,7 @@ const idx=Object.fromEntries(keys.map((k,i)=>[k,160+i]))
 const e=keys.length+160,air=e+62,taps=air+24+249
 export const gauges={
   pose:160,extra:e,air,taps,summary:taps+240,bore:taps+248,velocity:taps+376,cup:taps+504,
-  direct:taps+538,outlet:taps+562,body:taps+568,common:taps+584,wall:taps+590,sinus:taps+673,chest:taps+681,count:taps+699
+  direct:taps+538,outlet:taps+562,body:taps+568,common:taps+584,wall:taps+590,sinus:taps+673,chest:taps+681,clock:taps+699,count:taps+701
 }
 export const cents=(frequency:number)=>6900+1200*Math.log2(frequency/440)
 const notes=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B']
@@ -58,7 +58,8 @@ export class Telemetry{
     s.tension=m[e+19];s.restGap=m[e+16]
     s.gap=m[5];s.top=m[7];s.bottom=m[9];s.topZ=m[6]-m[idx.lean];s.bottomZ=m[8]-m[idx.lean]
     s.speedLip=m[10];s.open=m[27];s.width=m[idx.width]
-    s.locked=m[e+1]>.5
+    s.lag=m[gauges.clock];s.transient=m[gauges.clock+1]
+    s.locked=m[e+1]>.5&&!s.transient
     s.cupPhase=m[e+2];s.mouthPhase=m[e+3]
     s.collision=m[e+20];s.power=m[e+22]
     s.delay=m[taps+240];s.post=m[taps+241]
@@ -107,7 +108,7 @@ export class Telemetry{
     const smooth=(rate:number)=>this.settled?1-Math.exp(-dt*rate):1
     const slow=smooth(15),fast=smooth(64),fixed=smooth(27)
     for(const k of posture)to[k]=mix(to[k],s[k],slow)
-    for(const k of muscle)to[k]=mix(to[k],s[k],fast)
+    for(const k of muscle)to[k]=to.slow?s[k]:mix(to[k],s[k],fast)
     for(const k of detail)to[k]=to.slow?s[k]:mix(to[k],s[k],fixed)
     for(const k of instant)to[k]=s[k]
     for(let j=0;j<3;j++)to.press[j]=s.press[j]
@@ -123,4 +124,4 @@ export class Telemetry{
 const posture=['arm','tendon','pull','thorax','muscle','regulation','demand','volume','fill','capacity','pressure','effort','inspiration','flow','meanFlow','fatigue','recoil','alveolar','amplitude','level','peak','slide'] as const
 const muscle=['cavity','load','rimArea','coupling','articulation','tongue','place','throat','dorsal','nasal','jaw','grip','rim','tension','restGap','width','mouth','cup','vent','arch','lean','tipArea','thickness','tractLength','cornerArea','palate','firm'] as const
 const detail=['gap','top','bottom','topZ','bottomZ','jet','open','speedLip','collision','power'] as const
-const instant=['pulse','rimSpeed','ventSpeed','nasalSpeed','lungFlow','cheekSound','throatSound','frequency','confidence','delay','post','cupPhase','mouthPhase','flux','through','mouthOut','sweep','storage','portPower','jetPower','tissuePower','extent','film'] as const
+const instant=['lag','transient','pulse','rimSpeed','ventSpeed','nasalSpeed','lungFlow','cheekSound','throatSound','frequency','confidence','delay','post','cupPhase','mouthPhase','flux','through','mouthOut','sweep','storage','portPower','jetPower','tissuePower','extent','film'] as const

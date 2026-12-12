@@ -108,3 +108,27 @@ test('a probe follows both piston routes, through travel, slide and return',asyn
     check(w.forward+w.backward,a.pressure)
  }
 })
+
+test('slow view stretches a measured stroke while the audio stream remains identical',async()=>{
+ const real=await Simulation.create({automatic:false,seed:1}),slow=await Simulation.create({automatic:false,seed:1})
+ for(const r of [real,slow]){r.motor({effort:.48});r.render(17600)}
+ slow.motion(true)
+ let travel=0,lag=0,tip=0
+ for(let j=0;j<202;j++){
+    if(j===20)for(const r of [real,slow])r.motor({valves:[0,1,0]})
+    if(j===86)for(const r of [real,slow])r.motor({seal:1})
+    if(j===148)for(const r of [real,slow])r.motor({seal:0,valves:[0,0,0]})
+    const one=real.render(128),other=slow.render(128)
+    for(const channel of ['left','right'])assert.deepEqual(one[channel],other[channel])
+    const s=other.state
+    if(s.transient===2&&s.press[1]>.2&&s.press[1]<.8)travel++
+    if(s.transient===8&&s.articulation>.25&&s.articulation<.86)tip++
+    if(s.transient===2&&s.press[1]>.28&&s.press[1]<.71){
+       assert.ok(one.state.press[1]>.99)
+       assert.ok(Math.abs(s.lag-(j-19)*128*.875/rate)<.001)
+    }
+    lag=Math.max(lag,s.lag)
+ }
+ assert.ok(lag>.07&&lag<.172)
+ assert.ok(travel>=9&&tip>=8)
+})

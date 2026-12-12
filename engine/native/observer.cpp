@@ -12,7 +12,36 @@ struct Branches {
     static constexpr int stride=80, bins=32, summary=3*stride, bores=summary+8;
     static constexpr int streams=bores+128, cup=streams+128, shortFlow=cup+34;
     static constexpr int edges=shortFlow+24, physiology=edges+6, common=physiology+16, walls=common+6;
-    static constexpr int sinus=walls+Airway::N+Airway::Nose::common+2*Airway::Nose::paired, lung=sinus+8, size=lung+18;
+    static constexpr int sinus=walls+Airway::N+Airway::Nose::common+2*Airway::Nose::paired, lung=sinus+8, chrono=lung+18, size=chrono+2;
+    // One time coordinate for a moving valve, tongue, duct and lip.
+    // The fast part of a strike lasts about 10 ms. Read its measured
+    // history at 1/8 speed. Rejoin the live view once it has settled.
+    struct Motion {
+        static constexpr int N=2048;
+        double previous[4]{},lag{};
+        int still{},events{};
+        bool ready=false;
+        void observe(const Branches &b,const Voice &v){
+           double p[4]={b.x[70],b.x[stride+70],b.x[2*stride+70],v.human.tipSeal};
+           int changed=0;
+           for(int i=0;i<4;i++){
+              if(ready&&fabs(previous[i]-p[i])>(i==3?.00046:.000017))changed|=1<<i;
+              previous[i]=p[i];
+           }
+           ready=true;
+           if(changed){
+              events|=changed;
+              still=0;
+           }else if(events)still++;
+           if(events){
+              lag=fmin(lag+.875,N-3.);
+              if(still>lag+28.){lag=0;events=0;}
+           }
+        }
+        void stamp(float *out)const{
+           out[chrono]=lag/12000.;out[chrono+1]=events;
+        }
+    };
     float x[size];
     // This read happens after a write. tap(1) is the present sample.
     // At sub-sample delays the centred interpolator would require a
@@ -33,6 +62,7 @@ struct Branches {
         pressure=float(a+b);flow=float(1000.*(a-b)*area(h.radial[j])/(rho*c));
     }
     void sample(const Voice &voice){
+        x[chrono]=x[chrono+1]=0;
         const auto &s=voice.s;
         const Pipe &p=s.pipe;
         const auto &h=p.horn;
@@ -143,6 +173,7 @@ struct Branches {
 static_assert(222+count+Scope::airValues+Branches::size<=sizeof(meter)/sizeof(float));
 EXPORT(both) void both(int active){
     scope.showColumn=scope.showPlayer=active>0;
+    scope.motion={};scope.filmLength=scope.airLength=0;
 }
 EXPORT(sensorCount) int sensorCount(){
     return 222+count+Scope::airValues+Branches::size;
