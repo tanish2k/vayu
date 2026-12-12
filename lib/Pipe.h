@@ -143,10 +143,12 @@ struct Pipe {
 struct Cup {
     double M{},R{},L{},Z{},h{},u{},p{},p0{},res{},a{},beta{},pc{},ut{};
     bool bypass=false;
+    double roughness{},size{},aperture{};
     void set(const Body &b,double z){
         bypass=b.cup<=0;
         if(bypass){Z=z;return;}
         double A=area(b.throat);
+        aperture=A;size=2.*b.throat;
         h=bulk*dt/(2*b.cup);
         M=2*rate*rho*b.neck/A;
         R=b.loss*(.00015*b.neck/(A*sq(b.throat))+.011*rho*c/A);
@@ -156,7 +158,8 @@ struct Cup {
     void prepare(double back){
         if(bypass){p0=2*back;res=Z;return;}
         beta=1/(M+R+Z+L*fabs(ut));
-        a=(M*u-2*back)*beta;
+        // Fluctuations of the separated flow are internal to the load.
+        a=(M*u-2*back+roughness)*beta;
         res=h/(1+h*beta);
         p0=(p-h*a)/(1+h*beta);
     }

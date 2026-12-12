@@ -40,6 +40,8 @@ struct Controls {
 #include "Phrasing.h"
 struct Human : Chest {
     RNG rng,convection;
+    JetNoise lipJet,backbore;
+    double shearStrength{},eddyStrength{};
     bool seeded=false;
     double inspiration{},mouthWave{},origin{},inPose{},lagIn{},jawShape{},draw{};
     Drift motor[10];
@@ -77,6 +79,8 @@ struct Human : Chest {
         upper.set(2480+540*v[tongue]+110*mouthShift,4.1);
         draw+=.135*(target-alveolar-draw);
         pTarget=v[airway]>.5?target-draw:target;
+        shearStrength=.0175*v[shear];
+        eddyStrength=.026*v[eddy];
         fTarget=(v[source]==1?v[caneHz]:v[hz])*(1+tremor+.044*wiggle*sin(2*pi*phase-.72));
         gTarget=v[gap]+m*(.015*k+.009*l+.003*j)+.049*wiggle*wave;
         pDiff=(pTarget-drive)/96.;
@@ -97,15 +101,30 @@ struct Human : Chest {
         drive+=pDiff;emb.hz+=fDiff;emb.relax+=gDiff;
         // Reynolds proxy of the moving slit; noise is pressure in the channel,
         // thus the tract, lips and air column all respond.
-        double u=fmin(fabs(s.lips.speed),140.);
-        double transition=smooth((u*fmax(0.,s.lips.gap)*125000.-350.)/1700.);
-        double force=amount*transition*sq(u)*.0065;
-        turb+=.30*(rng.white()-turb);
-        jetForce+=.18*(force-jetForce);
-        s.lips.noiseForce=turb*jetForce;
         if(s.tract.distributed){
             double a=convection.white(),b=convection.white(),c0=convection.white();
             s.tract.air.excite(a,b,c0,convection.white());
+            // Local hydraulic diameter of a moving rectangular aperture.
+            double w=.001*emb.width;
+            double depth=2.*s.lips.slit/(w+fmax(0.,s.lips.gap));
+            double shear=lipJet.tick(s.lips.speed,depth,rng.white(),amount*shearStrength,.097);
+            s.lips.noiseForce=shear;
+            auto &cu=s.cup;
+            if(cu.aperture>0.){
+                double speed=cu.ut/cu.aperture;
+                double wake=backbore.tick(speed,cu.size,convection.white(),amount*eddyStrength,.235);
+                // The fluctuating part of the pressure drop may not exceed
+                // half of the loss at the previous velocity.
+                double loss=.125*rho*sq(speed);
+                cu.roughness=limit(wake,-loss,loss);
+            }
+        }else{
+            double u=fmin(fabs(s.lips.speed),140.);
+            double transition=smooth((u*fmax(0.,s.lips.gap)*125000.-350.)/1700.);
+            double force=amount*transition*sq(u)*.0065;
+            turb+=.30*(rng.white()-turb);
+            jetForce+=.18*(force-jetForce);
+            s.lips.noiseForce=turb*jetForce;
         }
         double out=s.tick(drive,emb);
         if(s.tract.distributed){

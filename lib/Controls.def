@@ -193,3 +193,6 @@ PARAM(tonguePlace, .5, 0, 1, 22)
 PARAM(wallMass, 1., .6, 3, 48)
 PARAM(corner, .12, 0, 3, 17)
 PARAM(intake, 78, 15, 206, 19)
+// Fluctuating pressures. Controls are ratios of nominal intensities.
+PARAM(shear, 1, 0, 3, 15)
+PARAM(eddy, 1, 0, 3, 15)
