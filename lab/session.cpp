@@ -67,3 +67,30 @@ extern "C" void axial(const double *p,int n,float *out){
         }
     }
 }
+
+// Two experiments characterize the complete two-port. A fixed dissipative
+// load at the narrow end keeps both impulse responses short.
+extern "C" void isolate(const double *p,int n,double *out,double *profile){
+    auto v=std::make_unique<Voice>();
+    for(int k=0;k<count;k++)v->target.set(k,p[k]);
+    v->control();
+    auto &cu=v->s.cup;
+    for(auto& s:cu.bowl.state){
+        *profile++=s.at;
+        *profile++=s.radius;
+    }
+    double z=rho*c/cu.aperture;
+    Cup ready=cu;
+    for(int end=0;end<2;end++){
+        cu=ready;
+        cu.Z=z;
+        for(int i=0;i<n;i++){
+            double a=i==0&&end==0?1.e-12:0.;
+            double b=i==0&&end==1?1.e-12:0.;
+            cu.prepare(b*z);
+            double u=cu.tick(a);
+            *out++=cu.pc*(1.e12/z);
+            *out++=(b+u)*1.e12;
+        }
+    }
+}

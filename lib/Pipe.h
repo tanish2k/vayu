@@ -75,7 +75,11 @@ struct Body {
     bool holes=false,exterior=false;
     double distance=.95,aim=14,shedding=.61,hardware=.47;
     Chimney port[holesCount]{};
+    bool profileCup=false;
+    double rim=.00835,curvature=0.,separation=.275;
 };
+#include "Boundary.h"
+#include "Bowl.h"
 #include "Toneholes.h"
 #include "Bell.h"
 #include "Horn.h"
@@ -145,13 +149,18 @@ struct Pipe {
 // The throat fluid has inertia and loses energy in the constriction.
 struct Cup {
     double M{},R{},L{},Z{},h{},u{},p{},p0{},res{},a{},beta{},pc{},ut{};
-    bool bypass=false;
+    bool bypass=false,detailed=false;
+    Bowl bowl;
+    double maxWake=.125;
     double roughness{},size{},aperture{};
     void set(const Body &b,double z){
+        detailed=b.profileCup;
         bypass=b.cup<=0;
         if(bypass){Z=z;return;}
         double A=area(b.throat);
         aperture=A;size=2.*b.throat;
+        if(detailed)bowl.set(b);
+        maxWake=detailed?.25*b.separation:.125;
         h=bulk*dt/(2*b.cup);
         M=2*rate*rho*b.neck/A;
         R=b.loss*(.00015*b.neck/(A*sq(b.throat))+.011*rho*c/A);
@@ -160,6 +169,11 @@ struct Cup {
     }
     void prepare(double back){
         if(bypass){p0=2*back;res=Z;return;}
+        if(detailed){
+            bowl.prepare(back,Z,roughness);
+            p0=bowl.state[0].base;res=bowl.state[0].res;
+            return;
+        }
         beta=1/(M+R+Z+L*fabs(ut));
         // Fluctuations of the separated flow are internal to the load.
         a=(M*u-2*back+roughness)*beta;
@@ -169,6 +183,12 @@ struct Cup {
     double tick(double q){
         pc=p0+res*q;
         if(bypass)return ut=q;
+        if(detailed){
+            double shank=bowl.advance(q);
+            ut=bowl.state[Bowl::arc].u;
+            p=bowl.state[0].P;u=bowl.state[Bowl::arc].U;
+            return shank;
+        }
         ut=a+beta*pc;
         p=2*pc-p;
         u=2*ut-u;

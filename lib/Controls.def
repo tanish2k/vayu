@@ -221,3 +221,8 @@ PARAM(rimWidth, 3.15, 1.6, 7.8, 35)
 PARAM(padDepth, 4.9, 3, 8, 42)
 PARAM(grip, 0, 0, 1, 22)
 PARAM(coordinate, 0, 0, 1, 25)
+// Detailed mouthpiece. Contour is a volume-conserving shape change.
+// Separation is the additional loss coefficient referred to throat speed.
+PARAM(profileCup, 0, 0, 1, 1)
+PARAM(curvature, 0, -.86, .86, 43)
+PARAM(separation, .275, .05, 1.35, 42)

@@ -158,7 +158,7 @@ struct Human : Chest {
                 double wake=backbore.tick(speed,cu.size,convection.white(),amount*eddyStrength,.235);
                 // The fluctuating part of the pressure drop may not exceed
                 // half of the loss at the previous velocity.
-                double loss=.125*rho*sq(speed);
+                double loss=cu.maxWake*rho*sq(speed);
                 cu.roughness=limit(wake,-loss,loss);
             }
         }else{
@@ -244,6 +244,8 @@ struct Voice {
             for(int j=0;j<12;j++)b.profile[j]=v[b0+j]*.001;
             for(int j=0;j<3;j++){b.extra[j]=v[loop1+j]*.001;b.valves[j]=v[valve1+j];}
         }
+        b.profileCup=v[profileCup]>.5;b.rim=v[rimRadius]*.001;
+        b.curvature=v[curvature];b.separation=v[separation];
         b.holes=v[holes]>.5;
         if(b.holes){
             b.hardware=v[hardware];b.travelTime=v[actionTime];
