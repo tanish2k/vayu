@@ -17,7 +17,7 @@ const idx=Object.fromEntries(keys.map((k,i)=>[k,160+i]))
 const e=keys.length+160,air=e+62,taps=air+24+249
 export const gauges={
   pose:160,extra:e,air,taps,summary:taps+240,bore:taps+248,velocity:taps+376,cup:taps+504,
-  direct:taps+538,outlet:taps+562,body:taps+568,common:taps+584,wall:taps+590,sinus:taps+673,chest:taps+681,clock:taps+699,aperture:taps+701,count:taps+702
+  direct:taps+538,outlet:taps+562,body:taps+568,common:taps+584,wall:taps+590,sinus:taps+673,chest:taps+681,clock:taps+699,aperture:taps+701,beam:taps+702,count:taps+1151
 }
 export const cents=(frequency:number)=>6900+1200*Math.log2(frequency/440)
 const notes=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B']
@@ -71,6 +71,8 @@ export class Telemetry{
     s.lag=m[gauges.clock];s.transient=m[gauges.clock+1]
     s.locked=m[e+1]>.5&&!s.transient
     s.bellPressure=m[gauges.aperture];s.cupPhase=m[e+2];s.mouthPhase=m[e+3]
+    s.radiator=m[gauges.beam]
+    s.incident.set(m.subarray(gauges.beam+1,gauges.count))
     s.collision=m[e+20];s.power=m[e+22]
     s.delay=m[taps+240];s.post=m[taps+241]
     s.slide=m[idx.horn]>.5?(m[idx.length]-this.referenceLength)*.5:0
@@ -123,7 +125,7 @@ export class Telemetry{
     for(const k of instant)to[k]=s[k]
     for(let j=0;j<3;j++)to.press[j]=s.press[j]
     to.meters=s.meters
-    to.locked=s.locked;to.instrument=s.instrument;to.boreFluxSites=s.boreFluxSites
+    to.locked=s.locked;to.instrument=s.instrument;to.radiator=s.radiator;to.incident.set(s.incident);to.boreFluxSites=s.boreFluxSites
     to.nostrils[0]=s.nostrils[0];to.nostrils[1]=s.nostrils[1]
     to.borePressure.set(s.borePressure);to.boreFlow.set(s.boreFlow)
     to.bowl.set(s.bowl);to.shank.set(s.shank);to.shortFlow.set(s.shortFlow);to.portOut.set(s.portOut);to.commonFlow.set(s.commonFlow)

@@ -226,6 +226,9 @@ void advance(double incident,double *out){
     const double flow=pi*inletR*inletR*(incident-reflected);
     sections.measure(force,flow,out);
 #endif
+#ifdef SOTTO_SURVEY
+    survey(nverts,speed,work,potential,step);
+#endif
     for(int j=0;j<nverts;j++){
         speed[j]+=work[j];
         potential[j]+=speed[j];

@@ -142,3 +142,5 @@ export class Simulation{
   }
 }
 export {GlottalOpening} from './glottis'
+export {RadiationMap} from './bell/map'
+export type {LocalSound,DiskSound} from './bell/map'

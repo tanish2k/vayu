@@ -50,6 +50,12 @@ export function sample(f:Field){
  const {sub,waves,L,ticks,stride}=f
  const channels=L+15+(extended(f)?12:0),count=sub*ticks
  const width=pre*sub
+ const filter=lowpass(sub)
+ const data=dft(f,channels,width,filter,count)
+ return data
+}
+export function lowpass(sub:number){
+ const width=pre*sub
  const filter=new Float64Array(width+1)
  const cutoff=.68
  for(let i=0;i<=width;i++){
@@ -57,6 +63,10 @@ export function sample(f:Field){
   const taper=.35875+.48829*Math.cos(a)+.14128*Math.cos(2*a)+.01168*Math.cos(3*a)
   filter[i]=(i===0?cutoff:Math.sin(pi*cutoff*i/sub)*sub/(pi*i))*taper
  }
+ return filter
+}
+function dft(f:Field,channels:number,width:number,filter:Float64Array,count:number){
+ const {sub,waves,L,ticks,stride}=f
  const data=Array.from({length:channels},()=>new Float64Array(N*2))
  const row=new Float64Array(channels)
  for(let j=-pre;j<ticks-pre;j++){
@@ -126,7 +136,7 @@ function passive(x:Float32Array){
  const bound=maximum(x)
  if(bound>.99990)for(let j=0;j<reflections;j++)x[j]*=.99990/bound
 }
-export function resolve(f:Field,profile=defaultBell,report?:(x:Float64Array[])=>void){
+export function resolve(f:Field,profile=defaultBell,report?:(x:Float64Array[])=>void,transmit?:Float64Array){
  const m=sample(f)
  const velocities=extended(f)?locations:0
  const corrected=3+angles+locations
@@ -160,6 +170,9 @@ export function resolve(f:Field,profile=defaultBell,report?:(x:Float64Array[])=>
   }
   const x=.5*(pr+qr/a0),y=.5*(pp+qp/a0),norm=x*x+y*y
   const tr=x/norm,ti=-y/norm
+  if(transmit){
+     transmit[j]=lp*tr;transmit[j+1]=lp*ti
+  }
   spectrum[j]=pr*tr-pp*ti-1
   spectrum[j+1]=pp*tr+pr*ti
   const shift=w*f.grid.R/step

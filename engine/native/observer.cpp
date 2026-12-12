@@ -14,7 +14,7 @@ struct Branches {
     static constexpr int stride=80, bins=32, summary=3*stride, bores=summary+8;
     static constexpr int streams=bores+128, cup=streams+128, shortFlow=cup+34;
     static constexpr int edges=shortFlow+24, physiology=edges+6, common=physiology+16, walls=common+6;
-    static constexpr int sinus=walls+Airway::N+Airway::Nose::common+2*Airway::Nose::paired, lung=sinus+8, chrono=lung+18, aperture=chrono+2, size=aperture+1;
+    static constexpr int sinus=walls+Airway::N+Airway::Nose::common+2*Airway::Nose::paired, lung=sinus+8, chrono=lung+18, aperture=chrono+2, beam=aperture+1, size=beam+1+Bell::len;
     // One time coordinate for a moving valve, tongue, duct and lip.
     // The fast part of a strike lasts about 10 ms. Read its measured
     // history at 1/8 speed. Rejoin the live view once it has settled.
@@ -84,6 +84,18 @@ struct Branches {
         e[13]=t.node[t.tip].areaMM;
         e[14]=p.flared||!p.ported?128:0;
         x[aperture]=p.flared&&h.exterior?float(h.bell.pressure()):0;
+        // Copy the incident wave at the bell inlet at this exact time.
+        // The view can reconstruct any point from its radiation kernel
+        // without sampling this instrument again or executing on this thread.
+        x[beam]=0;
+        if(p.flared&&h.exterior&&h.bell.portion>=1.){
+            const Bell &bell=h.bell;
+            x[beam]=bell.now==Bell::concert?2:bell.now==Bell::standard?3:4;
+#ifdef SOTTO_TURNED
+            if(bell.now==Bell::spun)x[beam]=1;
+#endif
+            __builtin_memcpy(x+beam+1,bell.input+bell.head,Bell::len*sizeof(float));
+        }else __builtin_memset(x+beam+1,0,Bell::len*sizeof(float));
         e[15]=s.cup.detailed?17:0;
         // Signed wall displacement, mm. Not included in areaMM, which
         // is the resting area after voluntary motion, in square mm.

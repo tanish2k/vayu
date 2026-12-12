@@ -29,36 +29,38 @@ struct Sections {
       }
       return n;
    }
+   static void weigh(int end,double left,double right,double *slice){
+      for(int i=0;i<end;i++)slice[i]=0.;
+      for(int h=0;h<ntri;h++){
+         const auto &a=t[h].v;
+         if(a[0]>=end||a[1]>=end||a[2]>=end)continue;
+         const double u=pts[a[0]].z,v=pts[a[1]].z,w=pts[a[2]].z;
+         if((u>=right&&v>=right&&w>=right)||(u<=left&&v<=left&&w<=left))continue;
+         Corner p[6]{},q[6];
+         for(int i=0;i<3;i++){
+            p[i].z=pts[a[i]].z;p[i].r=pts[a[i]].r;p[i].q[i]=1.;
+         }
+         int n=cut(p,3,left,true,q);
+         n=cut(q,n,right,false,p);
+         for(int i=1;i<n-1;i++){
+            const auto &x=p[0],&y=p[i],&z=p[i+1];
+            const double twice=(y.z-x.z)*(z.r-x.r)-(y.r-x.r)*(z.z-x.z);
+            // Exact integral on a clipped triangle of each of the
+            // three original basis functions, weighted by 2 pi r.
+            for(int j=0;j<3;j++){
+               double b=(x.r+y.r+z.r)*(x.q[j]+y.q[j]+z.q[j]);
+               b+=x.r*x.q[j]+y.r*y.q[j]+z.r*z.q[j];
+               slice[a[j]]+=twice*b*(pi/12.);
+            }
+         }
+      }
+   }
    void setup(int end){
       inside=end;
       error=largest=scale=0;
       const double dz=61.*c/(96000.*slabs);
       for(int k=0;k<slabs;k++){
-         for(int i=0;i<end;i++)mass[k][i]=0.;
-         const double left=dz*(k-slabs),right=dz*(k+1-slabs);
-         for(int h=0;h<ntri;h++){
-            const auto &a=t[h].v;
-            if(a[0]>=end||a[1]>=end||a[2]>=end)continue;
-            const double u=pts[a[0]].z,v=pts[a[1]].z,w=pts[a[2]].z;
-            if((u>=right&&v>=right&&w>=right)||(u<=left&&v<=left&&w<=left))continue;
-            Corner p[6]{},q[6];
-            for(int i=0;i<3;i++){
-               p[i].z=pts[a[i]].z;p[i].r=pts[a[i]].r;p[i].q[i]=1.;
-            }
-            int n=cut(p,3,left,true,q);
-            n=cut(q,n,right,false,p);
-            for(int i=1;i<n-1;i++){
-               const auto &x=p[0],&y=p[i],&z=p[i+1];
-               const double twice=(y.z-x.z)*(z.r-x.r)-(y.r-x.r)*(z.z-x.z);
-               // Exact integral on a clipped triangle of each of the
-               // three original basis functions, weighted by 2 pi r.
-               for(int j=0;j<3;j++){
-                  double b=(x.r+y.r+z.r)*(x.q[j]+y.q[j]+z.q[j]);
-                  b+=x.r*x.q[j]+y.r*y.q[j]+z.r*z.q[j];
-                  mass[k][a[j]]+=twice*b*(pi/12.);
-               }
-            }
-         }
+         weigh(end,dz*(k-slabs),dz*(k+1-slabs),mass[k]);
          ranges[k][0]=end;ranges[k][1]=0;
          for(int i=0;i<end;i++)if(mass[k][i]){
              if(i<ranges[k][0])ranges[k][0]=i;
