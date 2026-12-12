@@ -335,3 +335,52 @@ test('path station numbers do not bleed between the two nasal branches',async()=
     }
  }
 })
+
+test('both sides of all eighteen openings share measured flow and retain independent pressures',async()=>{
+  const {bypass,valveWindows,lensPoint,uncovered,loopStation}=await import('../../build/wind.mjs')
+  const g=foldedTrumpet(trumpet.base)
+  const sim=await Simulation.create({automatic:false,seed:90857})
+  sim.monitor(true)
+  const {radius}=trumpet.base
+  const peak=[0,0,0]
+  let splits=0
+  for(const x of [0,.47,.5,.53,1,0]){
+     sim.motor({effort:.5,valves:[x,x,x]})
+     const s=sim.render(x===0||x===1?17511:4800).state
+     for(const r of g.routes){
+        const q=valveWindows(r,s)
+        assert.equal(q.length,6)
+        const {start,stop}=bypass(r)
+        assert.deepEqual([loopStation(r,start,'before'),loopStation(r,start),
+                          loopStation(r,stop,'before'),loopStation(r,stop)],[4,5,26,27])
+        for(const u of q){
+           if(u.opening===0)assert.equal(Math.abs(u.flow),0)
+           if(u.opening>0&&u.opening<1)splits++
+           const index=r.index,mm=u.station,leg=u.leg
+           const a=probe(g,s,{leg,index,mm,face:'before'})
+           const b=probe(g,s,{leg,index,mm,face:'after'})
+           assert.ok(Math.abs(a.flow-u.flow)<1.e-6&&Math.abs(b.flow-u.flow)<1.e-6)
+           if(u.id.startsWith('slide')){
+              assert.ok(Math.abs(a.pressure-u.upstream)<.001)
+              assert.ok(Math.abs(b.pressure-u.downstream)<.001)
+              assert.equal(a.meter.flow,b.meter.flow)
+              assert.equal(a.meter.rmsFlow,b.meter.rmsFlow)
+              if(u.opening>.99)assert.ok(Math.abs(a.pressure-b.pressure)<.001)
+              if(u.opening>.01&&u.opening<.92)peak[index]=Math.max(peak[index],Math.abs(u.pressureDrop))
+           }
+           const area=uncovered(radius,u.shift)
+           assert.ok(Math.abs(u.opening*Math.PI*radius*radius-area)<.001)
+           if(!area)continue
+           let poly=0,last=lensPoint(0,radius,u.shift)
+           for(let j=1;j<=256;j++){
+              const [a,b]=lensPoint(2*Math.PI*j/256,radius,u.shift)
+              assert.ok(Math.hypot(a,b)<=radius+.00001&&Math.hypot(a,b-u.shift)<=radius+.00001)
+              poly+=(last[0]*b-last[1]*a)*.5
+              last=[a,b]
+           }
+           assert.ok(Math.abs(poly-area)<.011)
+        }
+     }
+  }
+  assert.ok(splits>=54&&peak.every(k=>k>.01))
+})

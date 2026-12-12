@@ -1,5 +1,8 @@
 #ifdef SOTTO_DRILLED
 #include "Drilling.inc"
+#ifndef COMPARE_SINGLE
+#define SOTTO_WINDOWS
+#endif
 // Each 4.84 mm ferrule has a transit time between one and two samples.
 // Use a one-sample delay followed by a first-order Thiran allpass.
 // With unit loss its gain is exactly one, even at Nyquist. Loss acts
@@ -46,7 +49,14 @@ struct Port {
         // Time variation of the aperture therefore cannot add energy.
         flow=pressure*admit+freeFlow;
         stored=(2.*root*flow-stored)*fmin(.99965,root*3.);
+#ifdef SOTTO_WINDOWS
+        // The new ducts include wall loss on both travelling waves.
+        // Keep mass continuous at the aperture, including total closure.
+        // Pressure can persist in the sealed volume of a slide.
+        return incident+flow;
+#else
         return absorb*(incident+flow);
+#endif
     }
 };
 struct ValveEnd {
@@ -60,7 +70,11 @@ struct ValveEnd {
         base=-norm*(through.freeFlow+loop.freeFlow);
     }
     double result(double incoming)const{return base+r*incoming;}
+#ifdef SOTTO_WINDOWS
+    void finish(double input,Delay<16> &shortTube,Delay<16> &longTube){
+#else
     void finish(double input,Delay<16> &shortTube,Delay<512> &longTube){
+#endif
         pressure=input+result(input);
         shortTube.write(through.reflect(pressure));
         longTube.write(loop.reflect(pressure));
@@ -71,6 +85,34 @@ struct ValveEnd {
         return (b.base+b.r*a.base)/(1.-a.r*b.r);
     }
 };
+#ifdef SOTTO_WINDOWS
+// Each drilled leg is bounded by two separate restrictions. At the
+// common face it meets the other piston route. At the opposite face it
+// connects only to its own slide. Define positive through-flow here as
+// motion FROM the slide INTO the piston, for either leg.
+struct DrilledLeg {
+    Delay<16> outward,inward;
+    Loss fromValve,fromSlide;
+    Port window;
+    double samples{},pressure{};
+    void set(double length,double bore,double loss){
+       samples=rate*length/c;
+       fromValve.set(length,bore,loss);
+       fromSlide.set(length,bore,loss);
+    }
+    double accept(double slide,double M,double inv,double friction){
+       window.prepare(fromValve.process(outward.read(samples)),M,inv,friction);
+       // p = 2 incident - flow on the slide side.
+       // flow = admit * p + freeFlow on the piston side.
+       pressure=(2.*slide-window.freeFlow)/(1.+window.admit);
+       inward.write(window.reflect(pressure));
+       return pressure-slide;
+    }
+    double incoming(){
+       return fromSlide.process(inward.read(samples));
+    }
+};
+#endif
 struct Valve {
     Delay<16> shortL,shortR;
     Delay<512> longL,longR;
@@ -81,6 +123,16 @@ struct Valve {
 #ifdef SOTTO_DRILLED
     Loss forward,back;
     double direct{};
+#ifdef SOTTO_WINDOWS
+    DrilledLeg start,end;
+    double slide()const{return len-start.samples-end.samples;}
+    // A synthetic 25 mm extension can leave only 1.67 samples between
+    // the supplementary windows. Keep that leg strictly causal.
+    double readSlide(const Delay<512> &wave)const {
+        double d=slide();
+        return d<2.?mix(wave.tap(1),wave.tap(2),limit(d-1.,0.,1.)):wave.read(d);
+    }
+#endif
 #else
     static constexpr double direct=7.;
 #endif
@@ -103,7 +155,14 @@ struct Valve {
         friction=.0057*loss;
 #ifdef SOTTO_DRILLED
         forward.set(drum,bore,loss);back.set(drum,bore,loss);
+#ifdef SOTTO_WINDOWS
+        start.set(Drilling::start[index],bore,loss);
+        end.set(Drilling::end[index],bore,loss);
+        double run=ext+drum-Drilling::start[index]-Drilling::end[index];
+        lp.set(run,bore,loss);rp.set(run,bore,loss);
+#else
         lp.set(ext+drum,bore,loss);rp.set(ext+drum,bore,loss);
+#endif
 #else
         lp.set(ext,bore,loss);rp.set(ext,bore,loss);
 #endif
@@ -137,7 +196,17 @@ struct Valve {
         // Excess inertance from a short neck plus a fringe correction.
         double a=1./fmax(.0005,areaA)-1.,b=1./fmax(.0005,areaB)-1.;
         double ma=sleeve*a,mb=sleeve*b;
-#ifdef SOTTO_DRILLED
+#ifdef SOTTO_WINDOWS
+        // Read all incident waves at the same instant, then scatter.
+        // Neither end may see the other end's update for this step.
+        double u=start.incoming(),v=end.incoming();
+        double x=lp.process(readSlide(longL));
+        double y=rp.process(readSlide(longR));
+        left.prepare(back.process(shortL.read(direct)),u,ma,mb,a,b,friction);
+        right.prepare(forward.process(shortR.read(direct)),v,ma,mb,a,b,friction);
+        longR.write(start.accept(x,mb,b,friction*b));
+        longL.write(end.accept(y,mb,b,friction*b));
+#elif defined(SOTTO_DRILLED)
         left.prepare(back.process(shortL.read(direct)),lp.process(longL.read(len)),ma,mb,a,b,friction);
         right.prepare(forward.process(shortR.read(direct)),rp.process(longR.read(len)),ma,mb,a,b,friction);
 #else
@@ -146,8 +215,13 @@ struct Valve {
 #endif
     }
     void tick(double fromLeft,double fromRight){
+#ifdef SOTTO_WINDOWS
+        left.finish(fromLeft,shortR,start.outward);
+        right.finish(fromRight,shortL,end.outward);
+#else
         left.finish(fromLeft,shortR,longR);
         right.finish(fromRight,shortL,longL);
+#endif
         toLeft=left.result(fromLeft);toRight=right.result(fromRight);
     }
 };

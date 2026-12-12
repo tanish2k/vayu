@@ -2,11 +2,12 @@ import {clamp,mix} from '../math'
 import {dx,type Point as Radius} from '../geometry'
 import type {State} from '../state'
 import {points,level,meterAt,type Level} from '../meters'
+import {loopStation,type Face} from './windows'
 import {length,foldedTrumpet,type Path} from './layout'
 
 export type Layout=ReturnType<typeof foldedTrumpet>
 export type Leg='cup'|'lead'|'direct'|'loop'|'link'|'rear'
-export type Location={leg:Leg,mm:number,index?:number}
+export type Location={leg:Leg,mm:number,index?:number,face?:Face}
 export type Reading={pressure:number,flow:number|null,opening:number,meter?:Level}
 export function sectionRadius(curve:Radius[],x:number){
  let i=0
@@ -42,7 +43,7 @@ function read(a:Float32Array,x:number){
 // A probe reads taps on one specific leg. Distances are measured from
 // that leg's upstream face. Closed tubes can hold a reflected wave.
 // "opening" is geometric overlap, independent of local particle motion.
-export function probe(g:Layout,s:State,{leg,index=0,mm}:Location):Reading{
+export function probe(g:Layout,s:State,{leg,index=0,mm,face}:Location):Reading{
  let pressure=0,flow:number|null=0,opening=1,meter:Level|undefined
  const j=80*index
  if(leg==='cup'){
@@ -73,7 +74,7 @@ export function probe(g:Layout,s:State,{leg,index=0,mm}:Location):Reading{
  }else{
     const route=g.routes[index]
     if(!route||leg==='link'&&!index)throw RangeError('No such passage')
-    const f=clamp(mm/length(leg==='direct'?route.through:route[leg]))
+    const f=leg==='loop'?loopStation(route,mm,face):clamp(mm/length(leg==='direct'?route.through:route[leg]))
     const b=s.branches
     if(leg==='link'){
        meter=level(s,points.window+2*index+1,points.window+2*index-2,f)
@@ -85,10 +86,10 @@ export function probe(g:Layout,s:State,{leg,index=0,mm}:Location):Reading{
        opening=b[j+66]
        meter=meterAt(s,points.path+40*index+32,7*f)
     }else{
-       pressure=read(b,j+31*f)
-       flow=read(b,j+32+31*f)
+       pressure=read(b,j+f)
+       flow=read(b,j+32+f)
        opening=b[j+67]
-       meter=meterAt(s,points.path+40*index,31*f)
+       meter=meterAt(s,points.path+40*index,f)
     }
  }
  return {pressure,flow,opening,meter}

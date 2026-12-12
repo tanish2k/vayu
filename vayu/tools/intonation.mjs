@@ -12,7 +12,7 @@ const dynamic=process.argv.includes('--full')?[0,.25,.5,.75,1,1.25,1.5,1.75,2]:[
 const trials=process.argv.includes('--full')?4:1
 const peak=arr=>Math.max(...arr.map(x=>Math.abs(x)))
 if(isMainThread){
- const n=Math.max(1,Math.min(10,availableParallelism()-2))
+ const n=Math.max(1,Math.min(Number(process.env.VAYU_WORKERS)||10,availableParallelism()-2))
  for(let j=52;j<=82;j++)for(const v of dynamic)for(let k=0;k<trials;k++)tasks.push([j,v,21577+3124*k])
  const group=Array.from({length:n},()=>[])
  for(let i=0;i<tasks.length;i++)group[i%n].push(tasks[i])
@@ -21,7 +21,7 @@ if(isMainThread){
    w.on('message',yes);w.on('error',no)
  })))
  const rows=blocks.flat().sort((a,b)=>a.note-b.note||a.v-b.v||a.seed-b.seed)
- const end=process.argv.includes('--full')?'full':'quick'
+ const end=process.env.VAYU_TEST|| (process.argv.includes('--full')?'full':'quick')
  writeFileSync(file('compare-'+end+'.json'),JSON.stringify({models,rows},null,2)+'\n')
  let different=rows.filter(q=>q.straight.hash!==q.base.hash)
  console.log(rows.length,'independent attacks, hashes changed with sensors:',different.length)

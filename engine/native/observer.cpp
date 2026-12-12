@@ -129,13 +129,39 @@ struct Branches {
         for(int i=0;i<3;i++){
             const Valve &v=h.valves[i];
             float *o=x+stride*i;
+#ifdef SOTTO_WINDOWS
+            // Knots 4 / 5 and 26 / 27 coincide in space. Flow is
+            // continuous. Pressure steps across each conducting window.
+            // At either end use the actual incident wave after wall loss.
+            auto drum=[](const Port &p){return 2.*p.incident+p.flow;};
+            auto tap=[&](int j,double pressure,double flow){
+                o[j]=float(pressure);o[j+bins]=float(1000.*flow/p.z);
+            };
+            tap(0,drum(v.left.loop),v.left.loop.flow);
+            tap(4,drum(v.start.window),-v.start.window.flow);
+            tap(5,v.start.pressure,-v.start.window.flow);
+            tap(26,v.end.pressure,v.end.window.flow);
+            tap(27,drum(v.end.window),v.end.window.flow);
+            tap(31,drum(v.right.loop),-v.right.loop.flow);
+            for(int k=1;k<4;k++){
+                line(v.start.outward,v.start.inward,v.start.samples,k*.25,p.z,o[k],o[bins+k]);
+                line(v.end.inward,v.end.outward,v.end.samples,k*.25,p.z,o[k+27],o[bins+k+27]);
+            }
+            for(int k=1;k<21;k++)line(v.longR,v.longL,v.slide(),k/21.,p.z,o[5+k],o[bins+5+k]);
+#else
             for(int k=0;k<bins;k++)line(v.longR,v.longL,v.len,k/(bins-1.),p.z,o[k],o[k+bins]);
+#endif
             o[64]=v.left.pressure;o[65]=v.right.pressure;
             o[66]=v.areaA;o[67]=v.areaB;
             o[68]=v.left.through.flow*1000./p.z;
             o[69]=v.left.loop.flow*1000./p.z;
             o[70]=v.pos;o[71]=v.speed;
             for(int j=0;j<8;j++)line(v.shortR,v.shortL,v.direct,j/7.,p.z,o[72+j],x[shortFlow+8*i+j]);
+#ifdef SOTTO_WINDOWS
+            o[72]=float(drum(v.left.through));o[79]=float(drum(v.right.through));
+            x[shortFlow+8*i]=o[68];
+            x[shortFlow+8*i+7]=float(-1000.*v.right.through.flow/p.z);
+#endif
             // From the two waves on the common side. Compare against
             // the independent sums of the two port flow measurements.
             x[common+2*i]=(v.left.pressure-2.*v.toLeft)*1000./p.z;
