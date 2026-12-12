@@ -1,9 +1,21 @@
-import {sampleAirway,airway,sectionLength} from './biology'
+import {conductingTree,sampleAirway,airway,sectionLength} from './biology'
 import type {State} from './state'
 import {clamp,mix,range} from './math'
 export type Region='air'|'left'|'right'|'bronchi'
 export type Site={
    channel:Region,site:number,mm:number,span:number,segment:'trachea'|'bronchi'|'mouth'|'nose'|'common',position:number
+}
+// Aggregate taps on a symmetric tree. Flow is the SUM over a
+// generation. A single equivalent daughter carries 1/count of it.
+export function bronchialStation(distance:number){
+ let offset=0
+ for(let j=9;j>0;j--){
+    const [first,last,count,radius,span]=conductingTree[j]
+    const t=clamp((distance-offset)/span)
+    if(t<1||j===1)return {generation:j,radius,count,first,last,offset,span,t}
+    offset+=span
+ }
+ throw RangeError('No conducting tree')
 }
 const {trachea,glottis,left,right,mouth,nasalJunction,nasalFork}=airway
 // A measurement line through the conducting airway. Distances are

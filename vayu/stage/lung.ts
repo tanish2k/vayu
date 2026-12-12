@@ -1,6 +1,8 @@
-import {Mesh,Group,Vector3,ShaderMaterial,AdditiveBlending,DoubleSide,FrontSide,BufferGeometry,BufferAttribute,DynamicDrawUsage,CustomBlending,OneFactor,ZeroFactor} from 'three'
+import {Mesh,Group,Vector3,ShaderMaterial,AdditiveBlending,DoubleSide,FrontSide,BufferGeometry,BufferAttribute,DynamicDrawUsage,CustomBlending,OneFactor,ZeroFactor,ConstantAlphaFactor} from 'three'
+import stress from './stress.glsl'
 import {V,X,Y,Z,diff,mix,range,clamp,plane} from './space'
 import {Forms,full,curve,contents} from './forms'
+import {Diaphragm} from './diaphragm'
 import {AirField,flowShader} from './airfield'
 import type {State} from './state'
 import {thoracicMotion,excursion,type PulmonaryShape,type Motion} from '../../engine/pulmonary'
@@ -51,15 +53,22 @@ function membrane(side:number,forms:Forms){
  forms.vertex(shell(side,0,1),Y,side,0,1)
  for(let i=0;i<n;i++)face(last,last-n+(i+1)%n,last-n+i)
 }
+import {bronchialStation} from '../../engine/airway'
 import {conductingTree} from '../../engine/biology'
-const section=conductingTree.map(([a,b])=>(a+b)/2)
-const radius=conductingTree.map(g=>g[3])
+type Reach={line:P[],level:number,parent?:Reach,side:number}
+function trace(paths:Reach[]){
+ const goal=V(-88,428,51)
+ const tip=paths.filter(p=>p.level===9).sort((a,b)=>a.line.at(-1)!.distanceTo(goal)-b.line.at(-1)!.distanceTo(goal))[0]
+ const list:Reach[]=[]
+ for(let p:Reach|undefined=tip;p;p=p.parent)list[p.level]=p
+ return list
+}
 
-function bronchus(o:Forms,side:number){
+function bronchus(o:Forms,side:number,paths:Reach[]){
  const rnd=seeded(side<0?7065:132071)
  const points:P[]=[]
  while(points.length<3150){
-    const a=full*rnd(),v=rnd(),f=Math.sqrt(.05+.93*rnd())
+    const a=full*rnd(),v=rnd(),f=Math.sqrt(.057+.886*rnd())
     if(rnd()>Math.pow(Math.sin(v*Math.PI),.64))continue
     const p=shell(side,a,v,f)
     if(p.y<342&&Math.abs(p.x)<91)continue
@@ -72,18 +81,28 @@ function bronchus(o:Forms,side:number){
    for(const p of cloud)c.add(p)
    return c.multiplyScalar(1/cloud.length)
  }
- function extend(from:P,via:P,cloud:P[],level:number,prev:P){
+ function extend(from:P,via:P,cloud:P[],level:number,prev:P,parent?:Reach){
    const delta=diff(via,from),len=delta.length(),dir=delta.normalize()
    const a=plane(dir,Math.abs(dir.y)>.85?X:Y)
    const mid=from.clone().lerp(via,.45).addScaledVector(a,(rnd()-.5)*len*.284).addScaledVector(prev,len*(level===1?.138:.201))
-   const p=curve([from,mid,via],level<5?10:5)
-   const ratio=(.88+.22*rnd())*(level<3?1:.91)
-   const radii=p.map((_,i)=>{
-       const u=i/(p.length-1)
-       return radius[level]*mix(1.12,level===9?.115:.68,u)*ratio*(level<=2?.72:1.)
-   })
-   o.tube(p,radii,section[level],level<4?14:level<7?8:5)
-   if(level===9||cloud.length<5)return
+   const p=curve([from,mid,via],level<5?12:6)
+   const current={line:p,level,side,parent}
+   paths.push(current)
+   const [distal,proximal,,radius]=conductingTree[level]
+   const n=level<4?18:level<7?10:6
+   // Analogue of the symmetric tree. Pressure is the same across
+   // a generation. Each daughter takes half the parent's current.
+   // Segment lengths here are spatial, not the acoustic path lengths.
+   const first=o.count
+   const rad=p.map((_,i)=>radius*mix(1.061,level===9?.28:.902,i/(p.length-1)))
+   o.tube(p,rad,distal,n)
+   for(let i=first;i<o.count;i++){
+      const z=Math.floor((i-first)/n)/(p.length-1)
+      const station=mix(proximal,distal,z)
+      o.C[4*i]=station
+      o.C[4*i+1]=level+z*.99
+   }
+   if(level===9)return
    const c=centroid(cloud)
    // Use the plane of the largest transverse spread, with small changes
    // of azimuth between generations.
@@ -95,11 +114,14 @@ function bronchus(o:Forms,side:number){
    }
    if(level===1)v.set(.13*side,1,-.24).normalize()
    if(v.lengthSq()<.5)v.copy(a)
-   const cut=(rnd()-.5)*Math.min(14,len*.37)
-   const groups:P[][]=[[],[]]
-   for(const p of cloud)groups[p.dot(v)>c.dot(v)+cut?1:0].push(p)
+   // Keep enough distribution points for exactly 2^level branches
+   // without losing the asymmetry between left and right lobes.
+   cloud.sort((a,b)=>a.dot(v)-b.dot(v))
+   const keep=2**(8-level)
+   const share=level===1?(side<0?.619:.607):.454+.092*rnd()
+   const cut=clamp(Math.round(cloud.length*share),keep,cloud.length-keep)
+   const groups=[cloud.slice(0,cut),cloud.slice(cut)]
    for(const [index,g] of groups.entries()){
-      if(g.length<2)continue
       const goal=centroid(g)
       const toward=diff(goal,via)
       if(level===1){
@@ -108,11 +130,11 @@ function bronchus(o:Forms,side:number){
       }
       const step=level===8?.936:level===2?.5:.416+.19*rnd()
       const reach=toward.length()
-      if(reach<1.)continue
+      if(reach<.0001)throw Error('Empty bronchial segment')
       const align=toward.dot(dir)/reach
       if(align<.03&&level>2)toward.addScaledVector(dir,(.03-align)*reach*.62)
       const end=via.clone().addScaledVector(toward,step)
-      extend(via,end,g,level+1,dir)
+      extend(via,end,g,level+1,dir,current)
    }
  }
  extend(fork,V(34*side,side>0?520:514,35),points,1,V(0,-1,0))
@@ -147,37 +169,63 @@ varying vec4 info,values;
 void main(){
    float facing=sat(dot(normalize(N),normalize(cameraPosition-P)));
    float d=info.x;
-   float level=smoothstep(.0,13.,d);
-   float power=(.031+pow(facing,5.6))*(.347+.86*level+.94*smoothstep(4.,8.,d))*(1.-.5*smoothstep(8.,12.,d));
-   float v=info.z;
-   float flux=sat(abs(values.y)*4.);
-   float pressure=sat(abs(values.x)*.00041);
-   float pulse=.5+.5*cos(v*.32+drift*15.+d);
-   float passage=.5+.5*cos(d*1.75+drift*6.);
-   float angle=sat(.63+local.z*.008);
-   vec3 gold=mix(vec3(1.,.131,.005),vec3(1.,.502,.072),facing*facing*sqrt(level));
-   vec3 tone=mix(gold,vec3(.002,.529,.628),smoothstep(9.,13.,d)*.989);
-   float energy=2.76+2.61*lung+1.12*pressure+flux*(.84+2.64*pow(sat(pulse),6.));
-   float leaf=smoothstep(0.,7.,d);
-   vec3 col=tone*energy*(power+.036)*(1.34-.89*smoothstep(8.,12.,d))*(.22+.78*angle)*(1.-.65*slow*flux*(1.-passage));
+   float g=info.y;
+   float limb=smoothstep(1.41,3.8,g);
+   float tip=smoothstep(5.1,9.6,g);
+   float center=pow(facing,7.7);
+   float rim=pow(1.-facing,3.);
+   float stream=sat(abs(values.y)*2.41);
+   float pressure=sat(abs(values.x)*.000257);
+   float wave=mix(sat(values.w*2.26),stream,slow);
+   float pulse=.5+.5*cos(info.z*.33+drift*13.6+g*1.7);
+   float depth=smoothstep(-43.,82.,local.z);
+   float shade=mix(.236,1.,depth);
+   vec3 gold=mix(vec3(1.,.148,.008),vec3(1.,.36,.036),center*(1.-tip*.62));
+   vec3 teal=mix(vec3(.004,.34,.37),vec3(.13,.71,.72),stream*.58);
+   float carina=1.-smoothstep(1.03,2.34,g);
+   vec3 tone=mix(gold,teal,carina);
+   float energy=.87+.61*lung+.59*pressure+wave*(.38+1.26*pow(sat(pulse),6.));
+   float strength=mix(.97,2.45,limb)*(1.-.49*tip);
+   float lit=.057+.036*limb+.031*depth+.092*rim;
+   float core=center*(1.06+.87*limb);
+   // In phase view, cool tints identify negative volume velocities.
+   float back=slow*sat(-values.y*3.21);
+   tone=mix(tone,vec3(.057,.279,.463),back*.84);
+   vec3 col=tone*(lit+.113*facing*facing+core)*strength*energy*shade;
+   col+=vec3(.039,.133,.154)*carina*(.27+.43*wave)*center;
    gl_FragColor=vec4(col,1.);
 }`
-const outer=flowShader+`
+const outer=flowShader+stress+`
 varying vec3 P,N,local;
 varying vec4 info,values;
 void main(){
    vec3 n=normalize(N);
-   float nv=abs(dot(n,normalize(cameraPosition-P)));
+   float nv=sat(abs(dot(n,normalize(cameraPosition-P))));
    float rim=pow(1.-nv,3.);
    float hot=pow(1.-nv,8.);
    float mottled=.5+.25*sin(dot(local,vec3(.13,.074,.107)))+.25*sin(local.y*.16+local.z*.044);
-   float u=info.y,v=info.z;
-   float scar=abs(v-.42+.16*cos(u)-.21*sin(u));
-   float seam=exp(-scar*88.);
+   float v=info.z;
+   float side=info.x;
+   float a=abs(local.x);
+   float diagonal=local.y-477.+.57*local.z+.29*(a-48.)+.74*sin(a*.1);
+   float horizontal=local.y-501.+.047*local.z+.047*a;
+   float oblique=exp(-abs(diagonal)*.72);
+   float minor=exp(-abs(horizontal)*.81)*step(side,0.)*smoothstep(-34.,47.,local.z);
+   float seam=max(oblique,minor);
+   vec3 cell=local*.057;
+   cell+=.28*sin(1.83*cell.yzx)+.11*cos(5.37*cell.zxy)+.05*sin(10.*cell);
+   vec2 gap=threads(cell);
+   float pix=.68*max(.005,fwidth(gap.x));
+   float trace=(.013/(.013+pix))/(1.+pow(abs(gap.x)/(.013+pix),2.));
+   float star=(.037/(.037+pix))/(1.+pow(abs(gap.y)/(.037+pix),2.));
    float live=lung*.61+drive*.22+breath*.16;
    vec3 amber=vec3(1.,.257,.044);
-   vec3 light=amber*((.036+.094*mottled)*(1.+live)+.45*rim+.073*seam);
-   light+=vec3(1.,.41,.13)*hot*.69;
+   float edgeVessel=trace*(.094+.274*mottled)+star*star*(.46+.68*live);
+   float bloom=(.027+.041*mottled)*(1.+live);
+   float warmth=.82+.18*smoothstep(-40.,55.,local.z);
+   vec3 light=amber*(bloom+.18*rim+.106*seam+edgeVessel*(.82+.56*live))*warmth;
+   light+=vec3(1.,.438,.091)*hot*.93;
+   light+=vec3(1.,.21,.009)*pow(1.-nv,1.51)*.33;
    // Preserve the entry depth of the pleura in the spare channel.
    // The later glass pass can reveal the lung behind either arm.
    gl_FragColor=vec4(light,-1./gl_FragCoord.w);
@@ -205,23 +253,27 @@ export function expand(p:Vector3,dx:number,v:Motion){
 }
 export class Lungs{
  root=new Group()
+ paths:Reach[]=[]
+ selected:Reach[]
  branches:Mesh
  shell:Mesh
  cage=V(1,0,1)
+ diaphragm:Diaphragm
  profile:PulmonaryShape
  motion!:Motion
  rest:BufferAttribute
  constructor(air:AirField){
    const o=new Forms(),t=new Forms()
    for(const s of [-1,1]){
-      membrane(s,o);bronchus(t,s)
+      membrane(s,o);bronchus(t,s,this.paths)
    }
+   this.selected=trace(this.paths)
    const material=(fragmentShader:string,shell=0)=>new ShaderMaterial({vertexShader:vert,fragmentShader,
      uniforms:{...air.uniforms,cage:{value:this.cage},shell:{value:shell}},transparent:true,depthWrite:false,side:FrontSide,blending:AdditiveBlending})
    this.branches=t.mesh(material(branch),'lungs',this.root)
    const pleura=material(outer,1)
    pleura.blending=CustomBlending
-   pleura.blendSrc=OneFactor;pleura.blendDst=OneFactor
+   pleura.blendSrc=OneFactor;pleura.blendDst=ConstantAlphaFactor;pleura.blendAlpha=.185
    pleura.blendSrcAlpha=OneFactor;pleura.blendDstAlpha=ZeroFactor
    this.shell=o.mesh(pleura,'lungs',this.root)
    this.branches.renderOrder=4;this.shell.renderOrder=3
@@ -236,13 +288,25 @@ export class Lungs{
    const slope=contents(g)*.000001-reference
    a.copyArray(this.rest.array)
    this.profile={reference,slope}
+   this.diaphragm=new Diaphragm(g,this.root)
  }
- update(s:State){
+ point(mm:number){
+   // Each individual path terminates at the carina. Return the
+   // current position on a representative right basal branch.
+   const {generation,t}=bronchialStation(mm)
+   const p=this.selected[generation].line
+   const z=(1-t)*(p.length-1)
+   const i=Math.min(p.length-2,Math.floor(z))
+   const q=p[i].clone().lerp(p[i+1],z-i)
+   return expand(q,excursion(q.x,q.y,q.z),this.motion)
+ }
+ update(s:State,dt=.016,focus=0){
    const g=this.shell.geometry
    const {position:a,slopes:u}=g.attributes
    const p=V(),rest=this.rest
    const v=this.motion=thoracicMotion(s,this.profile)
    this.cage.set(v.x,v.delta,v.z)
+   this.diaphragm.update(s,v,dt,focus)
    for(let i=0;i<a.count;i++){
       p.fromBufferAttribute(rest,i)
       expand(p,u.getW(i),v)

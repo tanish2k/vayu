@@ -5,7 +5,7 @@ import {Duct} from './duct'
 import {valveCenter} from './pistons'
 import {World,framing,type View} from './world'
 export const names={
-  lungs:'Lungs',lip:'Embouchure',throat:'Airway',head:'Head',trunk:'Chest',
+  lungs:'Lungs',diaphragm:'Diaphragm',lip:'Embouchure',throat:'Airway',head:'Head',trunk:'Chest',
   tongue:'Tongue',teeth:'Teeth',palate:'Palate',nose:'Nasal passages',maxilla:'Maxillary sinuses',sphenoid:'Sphenoid sinuses',vent:'Corners',glottis:'Glottis',
   right:'Right arm',left:'Left arm',fingers:'Fingering',hand:'Grip',
   mouthpiece:'Mouthpiece',leadpipe:'Leadpipe',bell:'Bell',tuning:'Tuning slide',key:'Water key',
@@ -18,7 +18,7 @@ export const oralParts:Part[]=['lip','throat','mouthpiece','tongue','nose','maxi
 export const keys=['J','K','L']
 export const valve=(i:number):Part=>('valve'+(i+1)) as Part
 export const index=(p?:Part)=>p?.startsWith('valve')?Number(p.slice(-1))-1:-1
-export const groupOf=(p:Part)=>p==='lip'||p==='mouthpiece'?'mouth':p==='lungs'||p==='trunk'?'lungs':''
+export const groupOf=(p:Part)=>p==='lip'||p==='mouthpiece'?'mouth':p==='lungs'||p==='diaphragm'||p==='trunk'?'lungs':''
 export function anchor(w:World,p:Part){
  const {player:r,state}=w
  const at=(x:number,y:number,z:number)=>r.horn.at(V(x,y,z))
@@ -28,6 +28,7 @@ export function anchor(w:World,p:Part){
  if(i>=0)return r.horn.at(valveCenter(i).add(V(0,-26,-1)))
  switch(p){
     case 'lungs':return chest(0,488-13*(state.fill-.65),18)
+    case 'diaphragm':return chest(0,387-w.lungs.motion.delta*13,18)
     case 'trunk':return chest(0,425,6)
     case 'head':return r.head.at(V(0,797,46))
     case 'lip':return at(-1.8,-1,0)
@@ -58,7 +59,7 @@ export function anchor(w:World,p:Part){
 }
 type Angle=[number,number,number,number?]
 const study:Record<Part,Angle>={
-  lungs:[399,12,3],lip:[37,-10,3,19],throat:[284,-4,2],head:[365,19,5],trunk:[695,16,3],
+  diaphragm:[267,58,-24],lungs:[379,51,3],lip:[37,-10,3,19],throat:[284,-4,2],head:[365,19,5],trunk:[695,16,3],
   tongue:[106,-6,4],palate:[97,-13,1],teeth:[63,8,9],nose:[139,32,24],maxilla:[108,72,24],sphenoid:[103,135,25],vent:[73,32,-14],glottis:[96,9,16],
   right:[588,-44,15],left:[568,162,11],fingers:[224,36,26],hand:[217,144,-10],
   mouthpiece:[89,-7,3,21],leadpipe:[151,4,16],bell:[231,58,12],tuning:[196,25,16],key:[94,42,-16],
@@ -78,7 +79,7 @@ export function inspect(w:World,p:Part,custom?:Mark):View{
    if(p==='bell'||p==='tuning'||p==='leadpipe'||p.startsWith('slide'))target.lerp(w.player.horn.at(custom.spot),.65)
  }
  const tall=clamp((1.12-aspect)*1.16)
- const slim=(p==='bell'||oralParts.includes(p)||p==='fingers'||p==='lungs')?1.12:.8
+ const slim=(p==='bell'||oralParts.includes(p)||p==='fingers'||p==='diaphragm'||p==='lungs')?1.12:.8
  const height=h*Math.max(1,slim/Math.max(.365,aspect))
  target.y-=height*(.015+.044*tall)
  return framing(target,height,y,e,fov)
@@ -93,7 +94,7 @@ export class Picker{
    w.oral.root.traverse(add)
    this.pickable.push(w.throat.duct,...w.throat.nasal,...w.throat.corners)
    this.pickable.push(...w.throat.sinuses.map(o=>o.sac))
-   this.pickable.push(w.player.skin,w.lungs.shell)
+   this.pickable.push(w.player.skin,w.lungs.shell,w.lungs.diaphragm.mesh)
  }
  hit(x:number,y:number):Mark|undefined{
    const {w,ray}=this,{player:r}=w
@@ -127,10 +128,10 @@ export class Picker{
      const finger=p>.39
      // The outer shell is intentionally transparent. Let a ray reach
      // the lung surface under the chest and upper arm.
-     const lung=physical.find(v=>v.object===w.lungs.shell)
+     const lung=physical.find(v=>v.object===w.lungs.shell||v.object===w.lungs.diaphragm.mesh)
      let part:Part
      if(finger)part=a>b?'fingers':'hand'
-     else if(lung)part='lungs'
+     else if(lung)part=lung.object===w.lungs.shell?'lungs':'diaphragm'
      else if(a+b>.59)part=a>b?'right':'left'
      else if(bone.distanceTo(lip)<28)part='lip'
      else if(Math.abs(bone.x)<29&&bone.z>137&&bone.y>756&&bone.y<802)part='nose'

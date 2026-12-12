@@ -91,13 +91,13 @@ export class World{
    this.view.aspect=width/height
    this.lens.resize(Math.round(width*scale),Math.round(height*scale))
  }
- pose(dt:number,cut=0,shown=true,section=0,focus=0,nose=0){
+ pose(dt:number,cut=0,shown=true,section=0,focus=0,nose=0,muscle=0){
    const {state:s,player,horn,air,lungs,throat}=this
    air.update(s,dt)
    player.update(s)
    player.skin.visible=shown
    player.trunk.place(lungs.root)
-   lungs.update(s)
+   lungs.update(s,dt,muscle)
    lungs.root.visible=shown
    this.oral.update(s,player,shown?section:0)
    this.oral.mat.uniforms.portion.value*=1-.73*nose

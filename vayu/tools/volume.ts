@@ -19,7 +19,15 @@ for(const volume of steps){
    lungs.update(st)
    const v=contents(g)*1e-6
    g.computeBoundingBox()
-   g.boundsTree=new MeshBVH(g)
+   const pleura=new MeshBVH(g)
+   g.boundsTree=pleura
+   const muscle=lungs.diaphragm.mesh.geometry
+   muscle.computeBoundingBox()
+   muscle.boundsTree=new MeshBVH(muscle)
+   if(pleura.intersectsGeometry(muscle,new Matrix4())){
+      console.log('Lung contacts diaphragm at',volume)
+      result.intersection++
+   }
    const slopes=g.attributes.slopes
    for(let i=0;i<slopes.count;i++){
       const det=1-slopes.getY(i)*lungs.motion.delta
@@ -35,7 +43,7 @@ for(const volume of steps){
          point.copy(distances.point)
          best=distances.distance
       }
-      if(wall.intersectsGeometry(g,new Matrix4())){
+      if(wall.intersectsGeometry(muscle,new Matrix4())||wall.intersectsGeometry(g,new Matrix4())){
          result.intersection++
          console.log('Contact at',volume,lift,point.toArray().map(Math.round))
       }

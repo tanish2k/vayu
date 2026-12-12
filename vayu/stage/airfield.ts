@@ -21,7 +21,9 @@ export class AirField{
    u.slow.value=+s.slow;u.breath.value=s.inspiration
    u.velocity.value=s.amplitude
    u.pre.value=s.delay||99;u.post.value=s.post||17
-   this.travel+=dt*(s.flow-s.inspiration*1.16)*(s.slow?.22:1)
+   // Cumulative lung displacement carries the bronchial tracer.
+   // Include inspiration and the gas lost during compression.
+   this.travel=4.5-s.thorax
    u.drift.value=this.travel
    for(let i=0;i<83;i++){
       const k=4*i

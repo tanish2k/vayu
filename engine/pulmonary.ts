@@ -18,7 +18,7 @@ export function excursion(x:number,y:number,z:number){
  // Right is -x. Reduce excursion toward the costal attachment in
  // front, and hold the bifurcation still. Slope is mm per L.
  const post=1-.41*range(z,-29,90)
- return mix(15.1,13.7,range(x,-20,20))*post*(1-range(y,401,554))
+ return mix(15.1,13.7,range(x,-20,20))*post*(1-range(y,401,550))
 }
 // Each vertex first moves axially in proportion to the change in gas.
 // The oriented volume of a closed mesh is then linear in gas because

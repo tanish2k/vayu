@@ -7,7 +7,7 @@ import {stroke} from '../stage/pistons'
 import {el,svg,txt,bind,icon,active} from './icons'
 import {slit,sinusAt} from '../../engine/biology'
 import type {Engine} from '../../engine/audio'
-const order:Part[]=['stage','lungs','throat','glottis','nose','maxilla','sphenoid','palate','tongue','teeth','vent','lip','mouthpiece','leadpipe','tuning','valve3','slide3','valve2','slide2','valve1','slide1','bell','key','fingers','hand','head','trunk','left','right','suit','chair']
+const order:Part[]=['stage','lungs','diaphragm','throat','glottis','nose','maxilla','sphenoid','palate','tongue','teeth','vent','lip','mouthpiece','leadpipe','tuning','valve3','slide3','valve2','slide2','valve1','slide1','bell','key','fingers','hand','head','trunk','left','right','suit','chair']
 export class Study{
    trace:Trace
    choice!:HTMLSelectElement
@@ -93,6 +93,10 @@ export class Study{
          case 'vent':return s.cornerArea.toFixed(2)+' mm² total　·　'+flow(s.vent)
          case 'mouthpiece':return pressure(s.cupPhase)+' cup　·　'+flow(s.jet)
          case 'throat':return pressure(s.mouthPhase)+' mouth　·　'+s.throat.toFixed(1)+' mm² throat'
+         case 'diaphragm':{
+            const descent=(s.thorax-(1.25+.36*s.capacity))*15.1
+            return Math.abs(descent).toFixed(1)+' mm '+(descent<0?'above':'below')+' rest  ·  '+pressure(s.muscle)+' effort'
+         }
          case 'lungs':case 'trunk':return s.volume.toFixed(2)+' / '+s.capacity.toFixed(1)+' L　·　'+pressure(s.alveolar)
          case 'leadpipe':return pressure(s.borePressure[4])+'　·　'+((s.delay+network.entrance)/96).toFixed(2)+' ms to valves'
          case 'bell':return flow(s.flux)+'　·　'+Math.round(network.bell[0])+' mm reach'

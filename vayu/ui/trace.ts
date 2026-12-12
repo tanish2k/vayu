@@ -1,6 +1,6 @@
 import {BoreTrace,type Selector,type Station} from '../../engine/brass/trace'
 import {type Reading} from '../../engine/brass/field'
-import {AirwayTrace,type Region} from '../../engine/airway'
+import {AirwayTrace,bronchialStation,type Region} from '../../engine/airway'
 import {boundaries,flowText as format,pressureText as pressure,PointHistory} from './boundary'
 import type {Duct} from '../stage/duct'
 import {network} from '../stage/bore'
@@ -16,9 +16,9 @@ const choices=[
     ['direct'+i,'Valve '+(i+1)+' · direct'],['loop'+i,'Valve '+(i+1)+' · slide'],
     ...(i>0?[['link'+i,'Link '+(i+1)+' → '+i]]:[])
  ]),
- ['rear','Return & bell'],['air','Trachea to lips'],['left','Left nostril'],['right','Right nostril'],...boundaries
+ ['rear','Return & bell'],['bronchi','Bronchi'],['air','Trachea to lips'],['left','Left nostril'],['right','Right nostril'],...boundaries
 ]
-const playerSide=(name:string)=>['air','left','right'].includes(name)
+const playerSide=(name:string)=>['bronchi','air','left','right'].includes(name)
 const ductPoint=(d:Duct,u:number)=>{
    const at=d.steps*clamp(u),k=Math.min(d.steps-1,Math.floor(at))
    return d.points[k].clone().lerp(d.points[k+1],at-k)
@@ -50,7 +50,8 @@ function place(k?:Part):[string,number]{
       case 'nose':return ['right',.335]
       case 'glottis':return ['air',120/290]
       case 'head':case 'throat':return ['air',.683]
-      case 'trunk':case 'lungs':return ['air',.04]
+      case 'diaphragm':return ['bronchi',.12]
+      case 'trunk':case 'lungs':return ['bronchi',.58]
    }
    if(k?.startsWith('slide'))return ['loop'+(+k.slice(-1)-1),.5]
    return ['auto',.37]
@@ -120,6 +121,7 @@ export class Trace{
          else if(name==='corner')d.focus('vent')
          else if(name==='slit')d.focus('lip')
          else if(name==='air')d.focus('throat')
+         else if(name==='bronchi')d.focus('lungs')
          else if(d.detached&&name==='auto')d.reset()
          else if(d.detached&&this.player&&name!=='auto')d.reset()
          this.last=d.part
@@ -148,6 +150,7 @@ export class Trace{
       }
       const q=this.tissue.at(u*this.span)
       const a=w.throat
+      if(q.segment==='bronchi')return w.player.trunk.at(w.lungs.point(q.mm))
       if(q.segment==='nose')return ductPoint(a.nasal[this.nose===59?1:2],q.position)
       if(q.segment==='common')return ductPoint(a.nasal[0],q.position)
       return ductPoint(a.duct,(q.segment==='trachea'?10*q.position:10+28*q.position)/38)
@@ -258,7 +261,8 @@ export class Trace{
      svg('probeBead').setAttribute('cy',String(y))
      this.thumb.value=String(this.u)
      const k=this.player?this.tissue.at(this.u*this.span).site:0
-     const label=this.player?(this.nose?(k>=59?'Nasal cavity':'Nasopharynx'):
+     const bronchus=this.name==='bronchi'?bronchialStation(this.span*this.u):undefined
+     const label=bronchus?'Gen '+bronchus.generation+'  ·  '+bronchus.count+' tubes':this.player?(this.nose?(k>=59?'Nasal cavity':'Nasopharynx'):
         k<23.6?'Trachea':k<25?'Glottis':k<38?'Pharynx':k<48?'Mouth':'Tongue tip'):description(this.path.at(this.span*this.u))
      const onValve=!this.player&&(this.path.at(this.span*this.u).leg==='loop'||this.path.at(this.span*this.u).leg==='direct')
      const state=onValve?'  ·  '+Math.round(100*instant.opening)+'% open':''
@@ -268,7 +272,7 @@ export class Trace{
      txt(el('place'),label+'  ·  '+mm+state)
      txt(el('rmsName'),stats?'Pressure RMS':'Pressure')
      txt(el('rms'),pressure(rms))
-     txt(el('netName'),stats?'Mean flow':'Flow')
+     txt(el('netName'),bronchus?'Total flow':stats?'Mean flow':'Flow')
      txt(el('net'),net===null?'—':format(net))
      txt(el('rateName'),stats?'Flow RMS':this.player?'Area':'Position')
      txt(el('flowAmp'),stats?format(meter!.rmsFlow):this.player?this.tissue.read(this.u*this.span).area.toFixed(1)+' mm²':Math.round(this.u*100)+'%')

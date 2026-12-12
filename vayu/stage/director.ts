@@ -105,7 +105,8 @@ export class Director{
     if(this.opening<.001)this.opening=0
     const nasal=!!this.part&&['nose','maxilla','sphenoid'].includes(this.part)
     this.nose=mix(this.nose,Number(nasal&&this.studying),a)
-    w.pose(dt,cut??this.valve,true,this.opening,+(this.oral||this.studying&&this.flow),this.nose)
+    w.pose(dt,cut??this.valve,true,this.opening,+(this.oral||this.studying&&this.flow),this.nose,
+         this.part==='diaphragm'?1:this.part==='lungs'?.46:this.part==='trunk'?.29:0)
     if(this.studying)w.column.update(s,0,+this.flow,this.flow)
     const k=this.part
     const b=k?inspect(w,k,this.mark):e.view
