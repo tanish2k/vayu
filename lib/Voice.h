@@ -119,6 +119,14 @@ struct Voice {
     Controls target,current;
     Phrasing phrasing;
     void touch(int n){phrasing.touch(n,current,human.motor[4].x);}
+    void place(double cupPeak){
+        // With no remaining acoustic energy an idle player can prepare the
+        // next aperture before the pressure rise. Preserve the state if live.
+        if(!fresh&&cupPeak<5&&human.drive<12){
+            fresh=true;clock=0;
+            s.lips=Generator{};
+        }
+    }
     Studio studio;
     HalfBand decimate;
     bool fresh=true;

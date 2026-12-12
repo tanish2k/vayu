@@ -40,13 +40,7 @@ EXPORT(commit) void commit(){
     for(int i=0;i<count;i++)player.target.set(i,command[i]);
 }
 EXPORT(place) void place(){
-    // Set the initial pose of an idle player without abruptly moving the lips.
-    // Only called when a new gesture starts after an extended rest.
-    if(!player.fresh&&cupPeak<5&&player.human.drive<12){
-        player.fresh=true;
-        player.clock=0;
-        player.s.lips=Generator{};
-    }
+    player.place(cupPeak);
 }
 EXPORT(render) void render(int n){
     if(n<0||n>quantum)return;

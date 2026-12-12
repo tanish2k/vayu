@@ -12,9 +12,9 @@ export const clamp=(x:number,a=0,b=1)=>Math.min(b,Math.max(a,x))
 export const keyName=(n:number)=>['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'][n%12]+(Math.floor(n/12)-1)
 export const noteHz=(n:number)=>440*Math.pow(2,(n-69)/12)
 export const feel:Pose[]=[
-  {attack:88,release:335,tonguing:.228,shaping:.88},
-  {attack:46,release:135,tonguing:.43,shaping:.70},
-  {attack:24,release:80,tonguing:.83,shaping:.58}
+  {attack:135,release:671,tonguing:.228,shaping:.88},
+  {attack:74,release:359,tonguing:.43,shaping:.70},
+  {attack:46,release:231,tonguing:.83,shaping:.58}
 ]
 export const bb:Pose={horn:1,length:1355,radius:5.825,cup:1.645,throat:1.752,neck:10.37,gain:.145}
 export type Patch={id:string,name:string,type:string,phrase:string,body:Pose,color:string}

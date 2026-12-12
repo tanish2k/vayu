@@ -182,10 +182,38 @@ button.solid{padding:0 16px}
  #editor{inset:7px;max-width:none;width:auto}#toast{min-width:245px;text-align:center}.list .minor{font-size:10px}dialog{padding:18px}
 }
 @media(max-width:390px){
- #volume{display:none}#rec>span{font-size:0}#rec{width:16px;gap:0}.master{display:none}.deck .selector{font-size:16px}#bank{min-width:74px}#bank>i{display:none}.zoneLabel .subtle{font-size:0}.status{font-size:0;gap:0}
+ #rec>span{font-size:0}#rec{width:17px;gap:0}.master input#volume{width:43px}.deck .selector{font-size:16px}#bank{min-width:74px}#bank>i{display:none}.zoneLabel .subtle{font-size:0}.status{font-size:0;gap:0}
 }
 
 #listener{display:block;background:radial-gradient(ellipse at 50% 89%,#41463f,#252724);height:173px;width:100%;border-radius:12px;box-shadow:inset 0 1px 4px #181b1570;touch-action:none;cursor:crosshair}
 #listener+p{padding:0 5px}
 #controls p{margin:12px 2px 8px}
 #breathing{display:block;width:100%;height:140px;border-radius:11px;background:linear-gradient(145deg,#353832,#262825)}
+
+#inputMode{display:flex;align-items:center;border-radius:6px;background:#dddcd5;padding:2px}
+#inputMode button{font:11px var(--mono);padding:4px 11px;line-height:1.03;border-radius:5px;color:#555850}
+#inputMode button.on{box-shadow:0 1px 2px #17181023;background:#fcfbf5;color:var(--ink)}
+.pistons{flex:0 0 auto;display:flex;align-items:center;gap:13px;margin:0 23px 0 3px}
+.piston{position:relative;touch-action:none;font:16px var(--mono);margin-top:-2px;color:var(--ink);width:clamp(43px,5.2vw,65px);aspect-ratio:1;border:1px solid #aeada3;border-radius:50%;background:linear-gradient(#f9f9f6,#dfded5);box-shadow:0 4px #bfbbb1,0 5px #9e9b93,0 7px 7px #25251c33,inset 0 2px 2px white;transform:translateY(calc(var(--pushed,0)*4px))}
+.piston span{pointer-events:none;background:radial-gradient(circle at 24% 18%,#fff,#eeece4 85%);border-radius:50%;width:80%;height:80%;display:grid;place-items:center;box-shadow:0 0 1px #fff,inset 1px 1px 2px #b1b0a8}
+.piston.down{color:var(--red);box-shadow:0 1px #9e9b93,0 2px 3px #25251c35,inset 0 1px 3px white}
+.piston.down span{background:#fff6ee;box-shadow:0 0 0 1px #e7936c}
+@media(max-width:590px){
+ #inputMode button{font-size:10px;padding:4px 8px}
+ .pistons{gap:6px;margin-right:5px}.piston{width:38px;font-size:13px}
+ .pistons+.touch label{left:7px;top:8px}.pistons+.touch label:last-child{bottom:8px;top:auto;left:auto;right:7px}
+ #inputMode:not([hidden])+#how{display:none}
+}
+@media(max-width:359px){
+ .master>span{display:none}.pistons{gap:3px}
+ .piston{width:36px}header{gap:8px}
+}
+
+#handTools{display:flex;align-items:center;margin-left:auto;gap:14px}
+#register{font:11px var(--mono);border:1px solid #cecec4;color:var(--ink);border-radius:5px;padding:1px 5px;background:#f7f6ef}
+@media(max-width:590px){
+ .zoneLabel{gap:6px}#handTools{gap:4px}#register{padding:1px;font-size:10px}#follow{gap:3px;font-size:9px}
+}
+@media(max-width:389px){
+ #handTools .micro{font-size:0}#inputMode button{padding:4px 7px}
+}

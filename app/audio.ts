@@ -35,7 +35,7 @@ export class AudioBus{
   info?:Packet
   lastFile?:Blob
   active=false
-  constructor(readonly onData:(packet:Packet)=>void,readonly notify:(message:string)=>void,readonly finished:()=>void){}
+  constructor(readonly onData:(packet:Packet)=>void,readonly notify:(message:string)=>void,readonly finished:()=>void,readonly interrupted:()=>void){}
   private async boot(){
     let ctx:AudioContext
     try{ctx=new AudioContext({sampleRate:48000,latencyHint:'interactive'})}
@@ -46,8 +46,9 @@ export class AudioBus{
     const url=local?'data:text/javascript;charset=utf-8,'+encodeURIComponent(worklet)
                    :URL.createObjectURL(new Blob([worklet],{type:'text/javascript'}))
     const raw=Uint8Array.from(atob(module64),ch=>ch.charCodeAt(0))
-    const [mod]=await Promise.all([WebAssembly.compile(raw),ctx.audioWorklet.addModule(url),ctx.resume()])
-    if(!local)URL.revokeObjectURL(url)
+    let mod:WebAssembly.Module
+    try{[mod]=await Promise.all([WebAssembly.compile(raw),ctx.audioWorklet.addModule(url),ctx.resume()])}
+    finally{if(!local)URL.revokeObjectURL(url)}
     const node=this.unit=new AudioWorkletNode(ctx,'sotto-column',{
       numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2],
       processorOptions:{mod,keys:controls.map(c=>c.name)}
@@ -80,6 +81,7 @@ export class AudioBus{
     this.unit?.disconnect()
     this.ctx?.close().catch(()=>{})
     this.unit=undefined;this.ctx=undefined;this.promise=undefined;this.queue=[]
+    this.info=undefined;this.active=false;this.interrupted()
   }
   enable(){
     if(!this.promise)this.promise=this.boot().catch(e=>{

@@ -25,10 +25,23 @@ let take=pieces[0],started=false
 let padX=0,padY=0,bend=0,midiAir=1,midiVib=0
 let seed=4677
 let lastMeter=0,lastRedraw=0,lastPeak=0,dirty=true
-let overrides:Pose={}
+let overrides:Pose={},offsets:Pose={},baseline:Pose={}
+let handMode=false,followValves=true
+const openPitches=[58,65,70,74,77,82]
+const register=el<HTMLSelectElement>('register')
+register.innerHTML=openPitches.map(n=>'<option value="'+n+'">'+keyName(n)+'</option>').join('')
+const scaling=['pressure','hz','weight','width','quality','pivot','contact','stretch']
+const perKey=[...scaling,'tongue','gap','lean','thick','depth','asym','arch','mouth']
+const valveDepth=new Map<number,number>()
+const velocities=new Map<number,number|undefined>()
 const heldNotes:number[]=[]
 const heldValves=new Set<number>()
-const bus=new AudioBus(updateMeters,notice,()=>{recordingUI(false);notice('Recording saved as a 24-bit WAV.')})
+const bus=new AudioBus(updateMeters,notice,()=>{recordingUI(false);notice('Recording saved as a 24-bit WAV.')},()=>{
+ started=playing=false
+ clearHands();showTake();recordingUI(false);refresh();state('Paused')
+ send({type:'volume',value:+vol.value/100})
+ send({type:'reset',seed:++seed,values:applied()})
+})
 let scene:Sculpture|undefined
 try{scene=new Sculpture(el<HTMLCanvasElement>('model'))}catch(error){
  console.warn('Using a flat acoustic section. WebGL 2 was unavailable.',error)
@@ -37,13 +50,32 @@ try{scene=new Sculpture(el<HTMLCanvasElement>('model'))}catch(error){
 function unlock(){started=true;void bus.enable()}
 function send(x:AudioEvent){bus.send(x)}
 function state(x:string,active=false){text('status',x);el('status').parentElement!.classList.toggle('on',active)}
+function finger(a:Pose){
+ for(const [i,p] of valveDepth)a['valve'+i]=p
+ for(const i of heldValves)a['valve'+i]=1
+ if(!handMode||!followValves||patch.id!=='bb')return note
+ // Move the player's lips with the finger combination. Never change the
+ // acoustic length except by routing the actual ports and the third slide.
+ const weight=(x:number)=>clamp((x-.24)/.49)
+ const amount=2*weight(a.valve1)+weight(a.valve2)+3*weight(a.valve3)
+ const target=clamp(note-amount,52,82)
+ if(target===note)return note
+ const left=Math.floor(target),right=Math.ceil(target),p=target-left
+ const x=fromMap(left,style,1),y=fromMap(right,style,1),base=fromMap(note,style,1)
+ for(const k of Object.keys(x)){
+    if(k.startsWith('valve'))continue
+    const val=x[k]*(1.-p)+y[k]*p
+    a[k]=bound(k,scaling.includes(k)&&base[k]?a[k]*val/base[k]:a[k]+val-base[k])
+ }
+ return Math.round(target)
+}
 const applied=()=>{
  const a={...v}
- a.hz=bound('hz',v.hz*(1+padX*.175+bend*.09))
- a.pressure=held&&!inspired?bound('pressure',v.pressure*(1+padY*.78)*midiAir):0
+ finger(a)
+ a.hz=bound('hz',a.hz*(1+padX*.175+bend*.09))
+ a.pressure=held&&!inspired?bound('pressure',a.pressure*(1+padY*.78)*midiAir):0
  a.inhale=inspired?.98:0
  a.vibrato=clamp(a.vibrato+midiVib)
- for(const i of heldValves)a['valve'+i]=1
  return a
 }
 function sync(initial=false,touch?:number){
@@ -51,7 +83,7 @@ function sync(initial=false,touch?:number){
  send({type:'pose',values:applied(),initial,touch})
 }
 function clearHands(){
-  heldNotes.length=0;heldValves.clear();held=inspired=false;padX=padY=bend=0;midiAir=1
+  heldNotes.length=0;heldValves.clear();valveDepth.clear();velocities.clear();held=inspired=false;padX=padY=bend=midiVib=0;midiAir=1
   button('blow').classList.remove('active');button('inhale').classList.remove('active')
   $('.key.active,.touch.active,#preview.active').forEach(x=>x.classList.remove('active'))
   markPad()
@@ -61,7 +93,7 @@ function gate(on:boolean,key=-1){
  const fresh=on&&!held
  held=on
  button('blow').classList.toggle('active',on)
- sync(fresh,on?key:0)
+ sync(fresh,on?(handMode&&followValves?finger({...v}):key):0)
 }
 function blow(on:boolean){
  if(latch&&!on)return
@@ -129,6 +161,7 @@ function selectPatch(p:Patch,values?:Pose){
  patch=p
  v={...defaults,...patch.body,...values}
  overrides=values?{...values}:{}
+ handMode=false;followValves=true;offsets={};baseline={...defaults,...patch.body}
  note=58;style=1;octave=0
  clearHands()
  take=pieces.find(d=>d.id===p.phrase)??pieces[0]
@@ -161,8 +194,8 @@ click('help',()=>open('Playing Sotto',`
 <p>Drag any knob vertically. Double-click to restore its default. On a pipe, move across the pad to change lip tension. Move up to add air. Some settings give only breath.</p>
 <h3>Play a B♭ trumpet</h3>
 <p>Choose B♭ trumpet. Play the keys with <strong>A W S E D F T G Y H U J K</strong>. Use Z and X to shift the keyboard. The keys show concert pitch. Use <strong>1, 2, 3</strong> to press valves. Drag a held note vertically to shape its pressure. Press another key for a slur.</p>
-<p>Each note selects a tested lip posture and valve combination. Selecting another note restores its own player settings. Changes to the instrument remain in effect. The pitch may change or the lips may stop vibrating.</p>
-<p>Use Build → Player for attack and release times. Tonguing shapes the initial consonant. Lip support helps keep pitch steady as the air fades. Slur effort changes how far the lips move to leave a resonance.</p>
+<p>Each note selects a tested lip posture and valve combination. Adjustments to breath, mouth and lips follow you from one note to the next. Double-click a knob to remove the adjustment. Choose Valves to play the brass directly with the pad. Select the open pitch beside Follow. Press a piston or drag it up for a half valve. With Follow, the player adjusts the lips and breath as the fingers move. Turn it off to hold the same posture. The pitch may change or the lips may stop vibrating.</p>
+<p>Use Build → Player for attack and release times. Breath lead lets air through the lips before a note. First motion sets how far the player moves toward a separate starting posture. Tonguing shapes the initial consonant. Lip support helps keep pitch steady as the air fades. Slur effort changes how far the lips move to leave a resonance.</p>
 <h3>See inside</h3>
 <p>Drag the model to orbit. Use + or − to zoom. Double-click to restore the view. Pause freezes the display alone. In Section, warmer colors indicate compression. Blue indicates rarefaction. Profile edits the bore.</p>
 <p>Lengths and radii use different display scales. The lips are a schematic. When the pitch is steady, Section and Lips track one cycle in slow motion. Between tones they show the latest sample.</p>
@@ -180,7 +213,7 @@ click('rec',()=>{unlock();bus.record(!bus.active);recordingUI(bus.active)})
 const vol=el<HTMLInputElement>('volume')
 vol.oninput=()=>{vol.style.setProperty('--amount',vol.value+'%');send({type:'volume',value:+vol.value/100})}
 function save(){
- const data={version:1,instrument:patch.id,properties:v,overrides:Object.keys(overrides),style,note}
+ const data={version:1,instrument:patch.id,properties:v,overrides:Object.keys(overrides),style,note,offsets,baseline,handMode,followValves}
  download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'Sotto - '+patch.name+'.json')
 }
 click('save',save);click('store',save)
@@ -194,7 +227,7 @@ file.onchange=async()=>{
   if(!patch||a.version!==1||!a.properties)throw Error()
   const pose:Pose={}
   for(const k of Object.keys(defaults)){
-    const f=a.properties[k]
+    const f=Object.hasOwn(a.properties,k)?a.properties[k]:defaults[k]
     if(typeof f!=='number'||!Number.isFinite(f))throw Error()
     pose[k]=bound(k,f)
   }
@@ -204,6 +237,12 @@ file.onchange=async()=>{
   if(Array.isArray(a.overrides))overrides=Object.fromEntries(a.overrides.filter((k:unknown)=>typeof k==='string'&&Object.hasOwn(pose,k)).map((k:string)=>[k,pose[k]]))
   if(Number.isInteger(a.style))style=clamp(a.style,0,2)
   if(Number.isInteger(a.note))note=clamp(a.note,52,82)
+  for(const k of Object.keys(defaults)){
+    if(Number.isFinite(a.baseline?.[k]))baseline[k]=bound(k,a.baseline[k])
+    if(perKey.includes(k)&&Number.isFinite(a.offsets?.[k]))offsets[k]=clamp(a.offsets[k],-200,200)
+  }
+  handMode=!!(patch.body.horn&&a.handMode)
+  followValves=a.followValves!==false
   renderPlay();notice('Setup loaded')
  }catch{notice('Choose a Sotto setup file.')}
  finally{file.value=''}
@@ -212,7 +251,7 @@ file.onchange=async()=>{
 // Physical controls
 const labels:Record<string,string>={
  azimuth:'Position',aim:'Aim',sway:'Sway',space:'Width',decay:'Decay',
- attack:'Attack',release:'Release',tonguing:'Tonguing',shaping:'Phrasing',slurring:'Slur effort',support:'Lip support',taper:'Breath taper',
+ leadIn:'Breath lead',voiceOn:'First motion',attack:'Attack',release:'Release',tonguing:'Tonguing',shaping:'Phrasing',slurring:'Slur effort',support:'Lip support',taper:'Breath taper',
  pressure:'Breath',hz:'Lip tension',gap:'Opening',tongue:'Tongue',air:'Air noise',motion:'Motion',vibrato:'Vibrato',room:'Room',
  lean:'Lip offset',thick:'Lip thickness',quality:'Lip Q',weight:'Moving mass',asym:'Asymmetry',depth:'Lip depth',width:'Lip width',
  glottis:'Glottal area',balance:'Compensation',recoil:'Chest elasticity',seal:'Tongue seal',capacity:'Lung capacity',mouth:'Oral volume',pulse:'Vibrato rate',length:'Length',radius:'Bore radius',cup:'Cup volume',
@@ -221,11 +260,11 @@ const labels:Record<string,string>={
 }
 const front=['pressure','hz','gap','tongue','air','motion','vibrato','room']
 const shapeSet=new Set([...shapeKeys,'length','cup','throat','neck','horn','loop1','loop2','loop3'])
-const percent=['balance','sway','tonguing','slurring','shaping','support','taper','tongue','seal','motion','air','vibrato','room','valve1','valve2','valve3']
+const percent=['voiceOn','balance','sway','tonguing','slurring','shaping','support','taper','tongue','seal','motion','air','vibrato','room','valve1','valve2','valve3']
 const mm=['gap','lean','thick','depth','width','arch','length','radius','throat','neck','loop1','loop2','loop3',...shapeKeys]
-const units=(k:string)=>k==='glottis'?'mm²':k==='aim'||k==='azimuth'?'°':k==='decay'?'s':k==='space'?'m':k==='attack'||k==='release'?'ms':k==='pressure'?'kPa':k==='hz'||k==='pulse'?'Hz':k==='mouth'||k==='cup'?'cm³':k==='capacity'?'L':k==='distance'?'m':percent.includes(k)?'%':mm.includes(k)?'mm':''
+const units=(k:string)=>k==='glottis'?'mm²':k==='aim'||k==='azimuth'?'°':k==='decay'?'s':k==='space'?'m':k==='attack'||k==='release'||k==='leadIn'?'ms':k==='pressure'?'kPa':k==='hz'||k==='pulse'?'Hz':k==='mouth'||k==='cup'?'cm³':k==='capacity'?'L':k==='distance'?'m':percent.includes(k)?'%':mm.includes(k)?'mm':''
 const factor=(k:string)=>k==='pressure'?.001:percent.includes(k)?100:1
-const decimals=(k:string)=>['aim','azimuth'].includes(k)||percent.includes(k)||['length','mouth','attack','release','loop1','loop2','loop3'].includes(k)?0:k==='gap'?3:k==='hz'?1:2
+const decimals=(k:string)=>['aim','azimuth'].includes(k)||percent.includes(k)||['length','mouth','leadIn','attack','release','loop1','loop2','loop3'].includes(k)?0:k==='gap'?3:k==='hz'?1:2
 const fmt=(k:string,x:number)=> (x*factor(k)).toFixed(decimals(k))+(units(k)?(units(k)==='%'?'':' ')+units(k):'')
 function limits(k:string){
  let {min:lo,max:hi}=panel[idx[k]]
@@ -241,11 +280,18 @@ function unrange(k:string,x:number,editor=false){
  const [lo,hi]=limits(k)
  return !editor&&k==='hz'?lo*(hi/lo)**clamp(x):lo+(hi-lo)*clamp(x)
 }
+function restore(k:string){
+ control(k,baseline[k]??defaults[k])
+ delete overrides[k];delete offsets[k]
+}
 function control(k:string,x:number){
  if(playing)stopTake()
  const [lo,hi]=limits(k)
  v[k]=clamp(x,lo,hi)
  overrides[k]=v[k]
+ if(patch.id==='bb'&&perKey.includes(k)){
+    offsets[k]=scaling.includes(k)&&baseline[k]?v[k]/baseline[k]:v[k]-baseline[k]
+ }
  if(shapeSet.has(k)||k==='tongue'&&mode==='lips')sceneDirty()
  sync();refreshKnob(k);editorValue(k);footer();if(tab==='space')drawListener();if(tab==='player')drawChest(bus.info?.meters)
 }
@@ -266,7 +312,7 @@ function makeDials(){
      pos=clamp(pos+(prev-e.clientY)/(e.altKey?1190:k==='pressure'||k==='hz'?430:202));prev=e.clientY
      control(k,unrange(k,pos))
    }
-   d.ondblclick=()=>control(k,patch.body[k]??defaults[k])
+   d.ondblclick=()=>restore(k)
    d.onkeydown=e=>{
      if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(e.code))return
      e.preventDefault();control(k,unrange(k,e.code==='Home'?0:e.code==='End'?1:range(k,v[k])+(e.code==='ArrowUp'||e.code==='ArrowRight'?1:-1)*(e.altKey?.001:.009)))
@@ -301,7 +347,7 @@ function buildEditor(){
    '<p>Lower compensation to feel the pressure fall as the lungs empty. Hold Shift to take a breath.</p>'+
    group('Mouth',['mouth','tongue','seal','air'])+
    group('Embouchure',['hz','gap','width','thick','lean','depth','weight','quality','asym','arch','stretch','contact','pivot'])+
-   group('Live phrasing',['attack','release','tonguing','shaping','slurring','support','taper'])+group('Expression',['motion','vibrato','pulse'])
+   group('Live phrasing',['leadIn','attack','release','voiceOn','tonguing','shaping','slurring','support','taper'])+group('Expression',['motion','vibrato','pulse'])
  area.innerHTML=tab==='player'?tract:tab==='body'?
  group('Tube',['length','radius','loss','warp'])+group('Mouthpiece',['cup','throat','neck'])+
  (v.horn?group('Valves',['valve1','valve2','valve3','loop1','loop2','loop3'])+group('Bore profile',shapeKeys.filter(k=>k!=='radius')):'<p>Choose a flared instrument to edit the full bore and valve loops.</p>'):
@@ -315,7 +361,7 @@ function buildEditor(){
   const k=input.id.slice(2)
   const entry=el<HTMLInputElement>('in-'+k)
   input.oninput=()=>control(k,unrange(k,+input.value,true))
-  input.ondblclick=()=>control(k,patch.body[k]??defaults[k])
+  input.ondblclick=()=>restore(k)
   entry.onfocus=()=>{entry.value=String(+((v[k]*factor(k)).toFixed(5)));entry.select()}
   entry.onblur=()=>{const val=parseFloat(entry.value);if(Number.isFinite(val))control(k,val/factor(k));editorValue(k)}
   entry.onkeydown=e=>{if(e.key==='Enter')entry.blur()}
@@ -334,20 +380,55 @@ function markPad(){
  const dot=document.querySelector<HTMLElement>('.touch i')
  if(dot){dot.style.left=(50+padX*48)+'%';dot.style.top=(50-padY*46)+'%'}
 }
+function chooseHands(use:boolean){
+ if(handMode===use)return
+ if(playing)stopTake()
+ clearHands();handMode=use
+ if(use){
+   note=openPitches.reduce((a,b)=>Math.abs(note-a)<=Math.abs(note-b)?a:b)
+   playRecipe(note)
+   for(const i of [1,2,3])v['valve'+i]=overrides['valve'+i]??0
+ }else playRecipe(note)
+ sync(false,-2);renderPlay();refresh()
+}
+click('byKey',()=>chooseHands(false));click('byHand',()=>chooseHands(true))
+function followMark(){
+   el('follow').classList.toggle('on',followValves)
+   button('follow').setAttribute('aria-pressed',String(followValves))
+}
+click('follow',()=>{followValves=!followValves;followMark();sync()})
+register.onchange=()=>{
+ playRecipe(+register.value)
+ if(held)sync(false,finger({...v}))
+}
+function illuminate(m?:Float32Array){
+ if(!handMode)return
+ for(const i of [1,2,3]){
+   const op=el('piston-'+i)
+   if(!op)continue
+   const a=m?m[18+i]:(heldValves.has(i)?1:valveDepth.get(i)??v['valve'+i])
+   op.classList.toggle('down',a>.4)
+   op.style.setProperty('--pushed',String(a))
+   op.setAttribute('aria-pressed',String(a>.5))
+ }
+}
 function renderPlay(){
  const trumpet=patch.id==='bb'
- text('zoneTitle',trumpet?'Concert pitch':'Expression')
- text('how',trumpet?'Z / X   octave':'Drag up for more air · right for more tension')
+ text('zoneTitle','Expression');show('zoneTitle',!trumpet);show('inputMode',trumpet)
+ el('byHand').classList.toggle('on',handMode);el('byKey').classList.toggle('on',!handMode)
+ button('byHand').setAttribute('aria-pressed',String(handMode));button('byKey').setAttribute('aria-pressed',String(!handMode))
+ show('how',!handMode);show('handTools',handMode);followMark();register.value=String(note)
+ text('how',trumpet?'Concert pitch · Z / X octave':'Drag up for more air · right for more tension')
  el('modeRow').innerHTML=trumpet?['Soft','Open','Bright'].map((s,i)=>'<button class="'+(style===i?'on':'')+'">'+s+'</button>').join(''):''
  $('#modeRow button').forEach((b,i)=>b.onclick=()=>{style=i;renderPlay();playRecipe(note,1.)})
  const area=el('playing')
- if(trumpet){
+ if(trumpet&&!handMode){
    let html='',white=0
    const black=(n:number)=>[1,3,6,8,10].includes(n%12)
    const total=Array.from({length:31},(_,i)=>i+52).filter(n=>!black(n)).length
    for(let n=52;n<=82;n++){
      const label=codeKeys[n-firstNote()]?.replace('Key','').replace('Semicolon',';')||''
-     html+='<button data-n="'+n+'" class="key '+(black(n)?'black':'')+'" style="'+(black(n)?'left:'+white*100/total+'%;width:'+62/total+'%':'')+'" title="'+keyName(n)+'" aria-label="'+keyName(n)+'">'+label+'</button>'
+     html+='<button data-n="'+n+'" class="key '+(black(n)?'black':'')+'" style="'+(black(n)?'left:'+Math.min(white,total-.31)*100/total+'%;width:'+62/total+'%':'')+'" title="'+keyName(n)+'" aria-label="'+keyName(n)+'">'+label+'</button>'
      if(!black(n))white++
    }
    area.innerHTML='<div class="keyboard">'+html+'</div>'
@@ -373,6 +454,32 @@ function renderPlay(){
    $('.key').forEach(b=>{b.onkeydown=e=>{if(e.code==='Enter'&&!e.repeat)keyDown(+b.dataset.n!)};b.onkeyup=e=>{if(e.code==='Enter')keyUp(+b.dataset.n!)}})
  }else{
    area.innerHTML='<div class="touch" role="button" aria-label="Pressure and lip tension pad" tabindex="0" id="pad"><label>↑ Pressure</label><i></i><label>Tension →</label></div>'
+   if(trumpet){
+     const pistons=document.createElement('div')
+     pistons.className='pistons'
+     area.prepend(pistons)
+     for(const i of [1,2,3]){
+        const p=document.createElement('button');p.className='piston';p.id='piston-'+i
+        p.innerHTML='<span>'+i+'</span>'
+        p.title='Press valve '+i+'. Drag upward for a partial stroke.'
+        p.setAttribute('aria-label','Valve '+i)
+        pistons.append(p)
+        let down=0
+        bindPad(p.id,(on,e)=>{
+           if(on){
+             unlock();if(playing)stopTake()
+             down=e.clientY;valveDepth.set(i,1)
+           }else valveDepth.delete(i)
+           sync();illuminate()
+        })
+        p.onpointermove=e=>{
+           if(!p.hasPointerCapture(e.pointerId))return
+           valveDepth.set(i,clamp(1.+(e.clientY-down)/108))
+           sync();illuminate()
+        }
+     }
+     illuminate()
+   }
    const pad=el('pad')
    const move=(e:PointerEvent)=>{
      if(!Number.isFinite(e.clientX))return
@@ -391,10 +498,16 @@ function renderPlay(){
 function playRecipe(n:number,expression=1.,force?:number){
  if(playing)stopTake()
  note=n
+ if(handMode)register.value=String(n)
  if(patch.id==='bb'){
     const d=fromMap(n,force??style,expression)
-    for(const [k,x] of Object.entries(feel[force??style]))d[k]=overrides[k]??x
-    d.taper=overrides.taper??d.taper
+    Object.assign(d,feel[force??style])
+    Object.assign(baseline,d)
+    for(const k of Object.keys(d)){
+       if(k in offsets)d[k]=bound(k,scaling.includes(k)?d[k]*offsets[k]:d[k]+offsets[k])
+       if(k in overrides&&(k in feel[force??style]||k==='taper'||k==='voiceOn'))d[k]=overrides[k]
+       if(k.startsWith('valve')&&handMode)d[k]=v[k]
+    }
     const offset=d.loop3-276
     delete d.loop3
     d.loop3=clamp((overrides.loop3??276)+offset,25,430)
@@ -406,7 +519,7 @@ function keyDown(n:number,velocity?:number){
  if(n<52||n>82)return
  unlock();if(playing)stopTake()
  const i=heldNotes.indexOf(n);if(i>=0)heldNotes.splice(i,1)
- heldNotes.push(n)
+ heldNotes.push(n);velocities.set(n,velocity)
  const dynamic=velocity===undefined?style:velocity<.39?0:velocity<.82?1:2
  const a=velocity===undefined?1:.92+.15*velocity
  playRecipe(n,a,dynamic)
@@ -415,9 +528,13 @@ function keyDown(n:number,velocity?:number){
 }
 function keyUp(n:number){
  const i=heldNotes.indexOf(n);if(i<0)return
- heldNotes.splice(i,1)
+ heldNotes.splice(i,1);velocities.delete(n)
  $('.key[data-n="'+n+'"]').forEach(k=>k.classList.remove('active'))
- if(heldNotes.length&&note===n){playRecipe(heldNotes.at(-1)!);sync(false,note)}
+ if(heldNotes.length&&note===n){
+   const to=heldNotes.at(-1)!,vel=velocities.get(to)
+   playRecipe(to,vel===undefined?1.:.92+.15*vel,vel===undefined?style:vel<.39?0:vel<.82?1:2)
+   sync(false,note)
+ }
  else if(!heldNotes.length&&!latch)gate(false)
 }
 window.addEventListener('keydown',e=>{
@@ -649,6 +766,7 @@ function updateMeters(p:Packet){
      meter('flow',String(Math.round(m[4]*1000)))
      meter('lungs',Math.max(0,m[3]).toFixed(2))
      if(tab==='player')drawChest(m)
+     illuminate(m)
    }
    if(playing)for(const k of front)refreshKnob(k,m[160+idx[k]])
  }

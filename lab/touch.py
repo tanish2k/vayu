@@ -2,9 +2,9 @@
 from holdout import *
 lib.motion_run.argtypes=(c_void_p,c_int,c_void_p,c_void_p,c_uint32,c_void_p)
 lib.motion_run.restype=None
-feel=[dict(attack=88,release=335,tonguing=.228,shaping=.88),
-      dict(attack=46,release=135,tonguing=.43,shaping=.7),
-      dict(attack=24,release=80,tonguing=.83,shaping=.58)]
+feel=[dict(attack=135,release=671,tonguing=.228,shaping=.88),
+      dict(attack=74,release=359,tonguing=.43,shaping=.7),
+      dict(attack=46,release=231,tonguing=.83,shaping=.58)]
 def action(x,notes,style,amp=1.,seed=45363,**over):
     events=np.full(len(x),-999,dtype=np.int32)
     for start,end,p in notes:

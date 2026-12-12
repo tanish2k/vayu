@@ -19,11 +19,21 @@ extern "C" void sweep(const double *p,int n,float *out){
 extern "C" void motion_run(const double* presets,int n,float *out,float *diag,uint32_t seed,const int *action){
     auto v=std::make_unique<Voice>();
     v->human.rng.seed=seed|1u;
+    double hp=0,peak=0;
+    bool held=false;
     for(int i=0;i<n;i++){
         for(int k=0;k<count;k++)v->target.set(k,*presets++);
-        if(action&&action[i]!=-999)v->touch(action[i]);
+        if(action&&action[i]!=-999){
+            int next=action[i];
+            if(!held&&next>0)v->place(peak);
+            v->touch(next);held=next>0;
+        }
         for(int j=0;j<48;j++){
             v->tick(out);out+=2;
+            if(action){
+                hp+=.008*(v->s.cup.pc-hp);
+                peak=fmax(peak*.9995,fabs(v->s.cup.pc-hp));
+            }
             if(diag){
                 auto &a=*v;
                 double z[]={a.raw,a.breathP,a.human.drive,a.s.tract.mouth,a.s.cup.pc,

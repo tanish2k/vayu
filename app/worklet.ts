@@ -64,7 +64,9 @@ class Column extends AudioWorkletProcessor {
     this.meterClock+=l.length
     if(this.meterClock>=sampleRate/50||this.v.end){
       this.meterClock%=sampleRate/50
-      this.port.postMessage({meters:this.v.read(),trace:this.trace,frames:this.frames,ms:this.v.modelTime/48,ending:this.v.end,gaps:this.gaps})
+      // Restrict the message to sensor values. A view of the original
+      // buffer can force structured clone to copy the entire WASM heap.
+      this.port.postMessage({meters:this.v.read().slice(),trace:this.trace,frames:this.frames,ms:this.v.modelTime/48,ending:this.v.end,gaps:this.gaps})
       this.v.end=false
     }
     return true
