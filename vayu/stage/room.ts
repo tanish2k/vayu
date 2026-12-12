@@ -11,7 +11,7 @@ import radiance from './reflections.glsl'
 // The point of view crosses the threshold at the start of the performance.
 export const turn=4
 const bottom=roomFloor-19,top=1990,back=-4140
-const lamp=V(-1002,bottom,-1805)
+const lamp=V(-954,bottom,-1805)
 const center=V(255,bottom,-84)
 const alcove=V(2822,90,back)
 const radius=1375

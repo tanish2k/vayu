@@ -5,7 +5,7 @@ import {mouth} from './bore'
 import {Jet} from './jet'
 import {Tissue,tissue} from './tissue'
 import {mouthShape} from './palate'
-import {Player,oralFrame,jawDrop,compression} from './player'
+import {Player,oralFrame,jawDrop,compression,cant} from './player'
 import {slit} from '../../engine/biology'
 import type {State} from './state'
 
@@ -150,6 +150,8 @@ export class Mouth{
     this.root.visible=amount>.1
     if(!this.root.visible)return
     oralFrame(player,s).place(this.root)
+    const tilt=cant(s)*Math.PI/180
+    this.jet.mesh.rotation.y=tilt
     this.jet.update(s,amount)
     const u=this.mat.uniforms
     u.portion.value=range(amount,.1,.79)
@@ -157,8 +159,8 @@ export class Mouth{
     u.fold.value=s.articulation
     u.press.value=s.amplitude
     u.effort.value=s.effort
-    this.upper.populate(z=>labium(s,1,z))
-    this.lower.populate(z=>labium(s,-1,z))
+    this.upper.populate(z=>labium(s,1,z),.08,tilt)
+    this.lower.populate(z=>labium(s,-1,z),.08,tilt)
     this.tongue.populate(z=>tongue(s,z),.14)
     this.vault.populate(z=>palate(s,z),.129)
     this.incisor.position.x=-compression(s)

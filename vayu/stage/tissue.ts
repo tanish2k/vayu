@@ -3,7 +3,7 @@ import stress from './stress.glsl'
 import {
  BufferAttribute,BufferGeometry,DoubleSide,DynamicDrawUsage,Group,Mesh,ShaderMaterial,ShapeUtils,Vector2,Vector3
 } from 'three'
-import {V,clamp,mix} from './space'
+import {V,clamp,mix,range} from './space'
 import lighting from './reflections.glsl'
 
 const vert=`
@@ -117,7 +117,7 @@ export class Tissue{
    this.skin.renderOrder=1
    parent.add(this.skin)
  }
- populate(section:Contour,bevel=.08){
+ populate(section:Contour,bevel=.08,cant=0){
    const rim=section(0),n=rim.length,rows=this.slices+3
    if(n!==this.count){
      this.count=n
@@ -151,6 +151,14 @@ export class Tissue{
             q.z-=k===0?.0001:k===1?.32*bevel:bevel
          }
          if(k===0)polygon.push(new Vector2(q.x,q.y))
+         // From the last cell in the tract to the contact surface,
+         // move the soft tissue into the cup's tilted frame.
+         if(cant){
+            const a=cant*range(q.x,-7.14,-2.43)
+            const x=q.x*Math.cos(a)+q.z*Math.sin(a)
+            q.z=q.z*Math.cos(a)-q.x*Math.sin(a)
+            q.x=x
+         }
          p.setXYZ(row+i,q.x,q.y,q.z)
          g.setXYZ(row+i,this.kind,i/n,k===0?1:k===1?.79:k===2?.45:0)
          if(k){

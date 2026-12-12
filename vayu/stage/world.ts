@@ -16,12 +16,12 @@ import {steel} from './pistons'
 import {V,deg,clamp,range,mix} from './space'
 import type {State} from './state'
 
-export type View={target:Vector3,height:number,yaw:number,angle:number,fov:number}
+export type View={target:Vector3,height:number,yaw:number,angle:number,fov:number,squeeze?:number}
 export const framing=(target:Vector3,height:number,yaw:number,angle:number,fov:number)=>({target,height,yaw,angle,fov})
 export const copyView=(v:View)=>({...v,target:v.target.clone()})
 export function between(a:View,b:View,t:number){
- return framing(a.target.clone().lerp(b.target,t),a.height*(b.height/a.height)**t,
-          mix(a.yaw,b.yaw,t),mix(a.angle,b.angle,t),mix(a.fov,b.fov,t))
+ return {...framing(a.target.clone().lerp(b.target,t),a.height*(b.height/a.height)**t,
+          mix(a.yaw,b.yaw,t),mix(a.angle,b.angle,t),mix(a.fov,b.fov,t)),squeeze:mix(a.squeeze??1,b.squeeze??1,t)}
 }
 export const introLength=6.9
 export function entry(time:number,aspect=16/9){
@@ -31,8 +31,11 @@ export function entry(time:number,aspect=16/9){
  const narrow=range(aspect,1.33,.68)
  const phone=range(aspect,1.02,.49)
  const wide=framing(V(834.96-narrow*536,322,-58.39),2930*Math.pow(w,.23),4,3,18.5)
- const ready=framing(V(220,539-phone*116,63),830*Math.pow(w,.733),4.5,4,24)
- const singing=framing(V(276,671-narrow*43-phone*66*w,38),552*w,10,.52,21.3)
+ const ready=framing(V(220,539-phone*116,63),830*Math.pow(w,.733),6.35,4.75,21)
+ const singing=framing(V(252,672-narrow*43-phone*66*w,38),565*w,12.84,5.76,17.35)
+ // Gentle anamorphic framing in performance only. Inspection uses a
+ // spherical lens so a measured cross section has equal scales.
+ const squeeze=1+.063*range(aspect,.63,1.58)
  const r=clamp(time/introLength)
  const t=range(r,0,1)
  const mid=.744
@@ -41,6 +44,7 @@ export function entry(time:number,aspect=16/9){
  const s=Math.sin(t*Math.PI)/Math.sin(mid*Math.PI)
  v.height*=Math.exp(s*midLog)
  // Rounded transition between room, lap and embouchure.
+ v.squeeze=mix(1,squeeze,range(t,.532,1))
  v.target.x+=s*(ready.target.x-mix(wide.target.x,singing.target.x,mid))
  v.target.z+=s*(ready.target.z-mix(wide.target.z,singing.target.z,mid))
  v.target.y+=s*(ready.target.y-mix(wide.target.y,singing.target.y,mid))
@@ -148,7 +152,10 @@ export class World{
    view.fov=v.fov
    view.position.setFromSphericalCoords(r,Math.PI*.5-v.angle*deg,v.yaw*deg).add(v.target)
    view.lookAt(v.target)
+   const aspect=view.aspect
+   view.aspect/=v.squeeze??1
    view.updateProjectionMatrix();view.updateMatrixWorld()
+   view.aspect=aspect
    lens.focalDistance=r
    lens.macro.uniforms.strength.value=range(h,327,128)
    lens.pupil=clamp(18.75*Math.min(1,h/435)**.88+range(h,976,2900)*16.5,1.4,42)

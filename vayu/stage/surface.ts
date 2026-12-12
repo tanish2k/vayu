@@ -80,9 +80,10 @@ export class Surface extends BufferGeometry {
       for(let j=0;j<3;j++,k++)out[k]=b*out[k]+c*src[k]
     }
   }
-  update(){
+  update(afterRefine?:(p:Float32Array)=>void){
     const {src,xyz:p,nrm:n,index4:q}=this
     this.refine(src,p)
+    afterRefine?.(p)
     n.fill(0)
     for(let i=0;i<q.length;i+=4){
       let a=3*q[i],b=3*q[i+1],c=3*q[i+2],d=3*q[i+3]

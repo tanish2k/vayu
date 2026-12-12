@@ -21,6 +21,9 @@ export const lip=V(0,739.4,156.4)
 // Head frame in mouthpiece axes. Origin follows the lips during the
 // lift, then the loaded metal rim when contact has been made.
 export const compression=(s:State)=>s.rim>0?clamp(1.54-s.rim,-2.8,1.2)*s.lift:0
+// A small transverse cant at the embouchure. The player points the
+// instrument toward their right. Keep the dental arch in the skull frame.
+export const cant=(s:State)=>-6.35*range(s.lift,.54,.98)
 export const jawDrop=(s:State)=>clamp(.109*(s.cavity-46.87)+1.94*s.inspiration,-1.35,4.8)
 export function oralFrame(player:Player,s:State){
    const f=new Frame(player.head.q.clone().multiply(yaw(-90)),player.head.at(lip))
@@ -48,8 +51,32 @@ function prepare(side:Side){
  return {s,e,w,right,direction,a:a.length(),b:b.length(),restA,restB,palm,fingers}
 }
 
+// Infer the two lips from mesh connectivity inside the contact band.
+// A coordinate test cannot separate them. Their free edges overlap
+// slightly in elevation before the player loads the rim.
+function vermilion(s:Surface){
+   const n=s.count,p=s.raw,mask=new Int8Array(n)
+   const root=Int32Array.from({length:n},(_,i)=>{
+      const a=Math.abs(p[3*i])
+      return a>3.9&&a<17.6&&Math.abs(p[3*i+1]-lip.y)<3.9&&p[3*i+2]>lip.z-9.6?i:-1
+   })
+   function find(i:number){
+      if(root[i]<0)return -1
+      while(root[i]!==i)i=root[i]
+      return i
+   }
+   for(let i=0;i<s.edges.length;i+=4){
+       const j=find(s.edges[i]),k=find(s.edges[i+1])
+       if(j>=0&&k>=0&&j!==k)root[k]=j
+   }
+   const side=new Float64Array(n)
+   for(let i=0;i<n;i++)if(root[i]>=0)side[find(i)]+=p[3*i+1]-lip.y
+   for(let i=0;i<n;i++)if(root[i]>=0)mask[i]=Math.sign(side[find(i)])
+   return mask
+}
 export class Player{
  skin:Mesh<Surface>
+ bearing={face:0,shoulder:0,gaze:0,lean:0}
  trunk=new Frame()
  neck=new Frame()
  head=new Frame()
@@ -62,6 +89,8 @@ export class Player{
  private def:Float32Array
  private chest:number[]=[]
  private face:number[]=[]
+ private patch:number[]=[]
+ private pad:Int8Array
  constructor(readonly surf:Surface,readonly layout:Float32Array,material:Material){
    this.skin=new Mesh(surf,material)
    this.skin.frustumCulled=false
@@ -81,7 +110,7 @@ export class Player{
      if(y<670&&Math.abs(x)<222)this.chest.push(k,range(y,198,444)*range(y,685,543)*range(Math.abs(x),224,141))
      if(y>678&&y<819&&z>87){
        const g=Math.hypot(x,y-739.4)
-       const hole=range(z,139,152)*range(g,11,5.7)
+       const hole=range(z,139,152)*range(g,9.1,5.55)
        const cheek=range(g,20,42)*range(g,81,48)*range(z,99,128)
        this.face.push(k,hole,cheek,range(y,738.8,739.75),range(g,34,9)*range(z,127,152))
      }
@@ -89,7 +118,12 @@ export class Player{
    this.surf.refine(raw,this.surf.data)
    this.surf.refine(features,bands)
    this.surf.setAttribute('mask',new BufferAttribute(bands,3))
+   this.pad=vermilion(surf)
    this.def=raw.slice()
+   const rest=surf.data
+   for(let i=0;i<rest.length;i+=3){
+     if(rest[i+2]>131&&Math.hypot(rest[i],rest[i+1]-lip.y)<23)this.patch.push(i)
+   }
  }
  private write(i:number,q:Quaternion,t:Vector3){
    const j=this.joint,k=i*8
@@ -146,24 +180,48 @@ export class Player{
    const effort=st.effort
    const breath=v*9+st.inspiration*1.2
    const sway=.26*st.arm+.065*st.tendon+.162*st.muscle*.001+.41*st.inspiration
-   const torso=yaw(58-2*l+sway*.8).multiply(tilt(-7+4.8*l+effort*1.6-breath*.22))
+   const torso=yaw(58+(13.4+this.bearing.shoulder)*l+sway*.8).multiply(tilt(-7+(-1.25+this.bearing.lean)*l+effort*1.6-breath*.22))
    this.trunk.set(pivot1,pivot1.clone().add(V(0,breath*.63,0)),torso)
-   const facing=70+6.35*l+sway
-   const gaze=13-11.33*l-effort*.72+breath*.12
+   const facing=70+(14.05+this.bearing.face)*l+sway
+   const gaze=13+(-11.87+this.bearing.gaze)*l-effort*.72+breath*.12
    const neck=torso.clone().slerp(yaw(facing).multiply(tilt(gaze)),.47)
    this.neck.set(pivot2,this.trunk.at(pivot2),neck)
    this.head.set(pivot3,this.neck.at(pivot3),yaw(facing).multiply(tilt(gaze)))
    const contact=this.head.at(lip)
    const aim=this.head.q.clone().multiply(yaw(-90))
+   const aimHorn=aim.clone().multiply(yaw(cant(st)))
    const rest=yaw(-8).multiply(roll(-.4)).multiply(tilt(34))
    const arc=Math.sin(Math.PI*l)
-   this.horn.q.copy(rest).slerp(aim,l).multiply(roll(-17.35*arc))
+   this.horn.q.copy(rest).slerp(aimHorn,l).multiply(roll(-17.35*arc))
    this.horn.v.set(28,338,119).lerp(contact,l).add(V(53*arc,37*arc,17*arc))
    this.horn.v.addScaledVector(X.clone().applyQuaternion(aim),compression(st))
    this.write(0,this.trunk.q,this.trunk.v)
    this.write(1,this.neck.q,this.neck.v)
    this.write(2,this.head.q,this.head.v)
    this.arm(0,st);this.arm(1,st)
+ }
+ // Load the compliant pad against the annular rim. Limit deformation
+ // to the last part of the lift. The oral passage and the two corners
+ // vent on the inside and outside of this annulus respectively.
+ private seat(st:State,p:Float32Array){
+   const amount=range(st.lift,.944,1.)
+   if(!amount)return
+   const centre=oralFrame(this,st)
+   const q=centre.q.multiply(yaw(cant(st))),inv=q.clone().invert()
+   const n=X.clone().applyQuaternion(q),v=V()
+   for(const i of this.patch){
+      v.fromArray(p,i).sub(centre.v).applyQuaternion(inv)
+      const r=Math.sqrt(v.y*v.y+v.z*v.z)
+      if(r>=18.5||r<3.6)continue
+      const cheek=Math.abs(v.z)/r
+      const front=-1.8-2.36*cheek**4
+      const load=amount*range(v.x,front-2.7,front)*range(r,3.6,6.98)*range(r,18.5,12.8)
+      const base=.009+v.x*.00133-.00052*(r-10.15)**2
+      const roll=Math.max(0,8.7-r)
+      const face=base+.161*roll*roll
+      const dx=(face-v.x)*load
+      p[i]+=n.x*dx;p[i+1]+=n.y*dx;p[i+2]+=n.z*dx
+   }
  }
  update(st:State){
    this.posture(st)
@@ -180,20 +238,29 @@ export class Player{
      d[k+1]=y+w*(1.31*delta)
      d[k+2]=z+(z-18)*mix(back,sternum,range(z,-27,53))*w*range(Math.abs(x),219,133)
    }
+   const pinch=clamp(.044+.052*st.rim,.098,.178)
    const stress=clamp((st.tension-120)/460)
    const cheekDepth=clamp(.43*st.wall[49],-.38,2.33)
    const opening=Math.sqrt(Math.max(0,st.cornerArea)*.065)
-   const jaw=jawDrop(st),rim=compression(st)
+   const jaw=jawDrop(st),rim=compression(st),angle=cant(st)*Math.PI/180
    for(let i=0;i<m.length;i+=5){
      const k=m[i],hole=m[i+1],cheek=m[i+2]*st.effort,top=m[i+3],mouth=m[i+4]
      const y=raw[k+1]
-     const corner=range(Math.abs(raw[k]),9,16)*range(Math.abs(raw[k]),30,19)*mouth
+     const corner=range(Math.abs(raw[k]),11.4,16)*range(Math.abs(raw[k]),30,19)*mouth
      const low=range(y,741.5,723)*range(raw[k+2],92,139)*range(Math.abs(raw[k]),59,31)
      d[k]=raw[k]*(1+.042*stress*mouth)+Math.sign(raw[k])*m[i+2]*(cheekDepth+.41*st.effort)
-     d[k+1]=y+(top-.5)*(hole*(st.gap-.42)*1.13+corner*opening*1.88)-low*jaw
+     const brim=range(st.lift,.69,1)*range(Math.abs(raw[k]),4.97,7.52)*range(Math.abs(raw[k]),15.35,12.73)*range(raw[k+2],144.2,149)*range(Math.abs(y-739.4),4.52,1.65)
+     const movable=1-brim
+     // Lateral squeeze of the vermilion pads under the brass.
+     const crease=this.pad[k/3]
+     d[k+1]=y-pinch*brim*crease+movable*((top-.5)*(hole*(st.gap-.42)*1.13+corner*opening*1.88)-low*jaw)
      d[k+2]=raw[k+2]+cheek*1.67+hole*(top*st.topZ+(1-top)*st.bottomZ)+rim*mouth-low*jaw*.31
+     const theta=angle*mouth,si=Math.sin(theta),co=Math.cos(theta)
+     const a=d[k],b=d[k+2]-lip.z-rim
+     d[k]=co*a+si*b
+     d[k+2]+=b*(co-1)-a*si
    }
    skin(d,src,this.layout,this.joint)
-   this.surf.update()
+   this.surf.update(p=>this.seat(st,p))
  }
 }
