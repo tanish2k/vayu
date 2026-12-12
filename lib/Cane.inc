@@ -1,6 +1,23 @@
     // Included in Generator. Positive displacement closes the reed.
     double caneX{},caneV{},restOpening{};
+    void channelFlow(double height,const Embouchure &e,double delta,double impedance){
+        // Effective vena width. Very narrow channels also have viscous drag.
+        double width=e.width*.001;
+        double chan=e.thick*.001;
+        slit=width*height;
+        double eff=e.vena*slit;
+        if(height>.00000024){
+            double z=rho*chan*rate;
+            double drag=12*1.84e-5*chan/(sq(height)+1.e-12);
+            double lin=z+impedance*eff+drag;
+            double p=delta+noiseForce+z*speed;
+            speed=2*p/(lin+sqrt(lin*lin+2*rho*fabs(p)));
+        }else speed=0.;
+        jet=speed*eff;
+    }
+    #include "Bending.inc"
     double singleReed(const Embouchure &e,const Tract &tr,const Cup &cu){
+        if(e.flexion)return bend(e,tr,cu);
         // Mechanical force per effective area. Measured quantities enter as
         // areal mass, differential stiffness, moving surface and compliance.
         double load=e.jaw-.4;
@@ -32,19 +49,7 @@
         double feed=1./(1.+impedance*surface*gain);
         double delta=feed*(upstream-impedance*surface*bias);
         double height=fmax(0.,restOpening-predicted);
-        // Effective vena width. Very narrow channels also have viscous drag.
-        double width=e.width*.001;
-        double chan=e.thick*.001;
-        slit=width*height;
-        double eff=e.vena*slit;
-        if(height>.00000024){
-            double z=rho*chan*rate;
-            double drag=12*1.84e-5*chan/(sq(height)+1.e-12);
-            double lin=z+impedance*feed*eff+drag;
-            double p=delta+noiseForce+z*speed;
-            speed=2*p/(lin+sqrt(lin*lin+2*rho*fabs(p)));
-        }else speed=0.;
-        jet=speed*eff;
+        channelFlow(height,e,delta,impedance*feed);
         drop=delta-impedance*feed*jet;
         double v=bias+gain*drop;
         caneX=limit(caneX+dt*v,-.0025,.0026);

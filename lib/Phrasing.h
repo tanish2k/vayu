@@ -22,11 +22,13 @@ struct Phrasing {
         }
         elapsed=0;
     }
+    #include "Tonguing.inc"
     void move(Controls &dest){
         if(state==idle)return;
         auto d=dest.v;
         const double a=d[tonguing],r=d[shaping],t=elapsed+.5;
         if(elapsed<60000)elapsed++;
+        if(d[source]==1){reedGesture(d,t,a,r);return;}
         if(state==tail){
             if(d[inhale]>.001||d[pressure]>.01){state=idle;return;}
             const double dur=d[release]*(1.+.15*r*choice);

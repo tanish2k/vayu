@@ -181,3 +181,8 @@ PARAM(lift15, 0, 0, 1, 3.7)
 PARAM(lift16, 0, 0, 1, 3.7)
 PARAM(lift17, 0, 0, 1, 3.7)
 PARAM(lift18, 0, 0, 1, 3.7)
+// Three-mode tapered beam and contact with tongue and lay. Lengths in mm.
+PARAM(flexion, 1, 0, 1, 1)
+PARAM(freeSpan, 25, 16, 33, 14)
+PARAM(facing, 1.2558, .44, 2.1, 35)
+PARAM(adhesion, .57, 0, 1, 8)

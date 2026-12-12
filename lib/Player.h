@@ -40,6 +40,8 @@ struct Embouchure {
     double symmetry=.10,depth=4.;
     double arch=0,stretch=1,pivot=1,contact=1;
     int source=0;
+    double freeSpan=25.,facing=1.2558,adhesion=.57;
+    bool flexion=true;
     double caneK=11.5,caneArea=157.,vena=.76,jaw=.4,tip=0;
 };
 struct Lip {

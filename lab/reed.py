@@ -3,7 +3,7 @@ aperture at rest, harmonic competition and the pressure of the return wave."""
 from trumpet import *
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-cane=dict(source=1,length=519,radius=7.35,cup=5.18,throat=5.92,neck=13.2,mouth=46,
+cane=dict(source=1,flexion=0,length=519,radius=7.35,cup=5.18,throat=5.92,neck=13.2,mouth=46,
     caneK=11.5,caneHz=2250,caneArea=157,vena=.76,jaw=.4,tip=0,
     gap=.51,tongue=.58,quality=2.51,width=13.1,thick=.88,contact=.96,
     motion=.5,vibrato=.055,pressure=3480.,air=.78,room=.31,gain=1.)

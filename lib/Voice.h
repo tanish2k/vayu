@@ -79,6 +79,7 @@ struct Human : Chest {
         fDiff=(fTarget-emb.hz)/96.;gDiff=(gTarget-emb.relax)/96.;
         emb.source=int(v[source]+.5);
         emb.caneK=v[caneK];emb.caneArea=v[caneArea];emb.vena=v[vena];
+        emb.flexion=v[flexion]>=.5;emb.freeSpan=v[freeSpan];emb.facing=v[facing];emb.adhesion=v[adhesion];
         emb.tip=v[tip];emb.jaw=limit(v[jaw]+.059*wiggle*wave+.01*m*k,0.,1.);
         emb.lean=v[lean];emb.width=v[width];emb.thick=v[thick];
         emb.quality=v[quality];emb.weight=v[weight];emb.symmetry=v[asym];emb.depth=v[depth];
