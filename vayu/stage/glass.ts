@@ -20,7 +20,15 @@ varying vec3 P,N,bone,parts;
 uniform mat4 projectionMatrix;
 uniform sampler2D plate,depths,reverse;
 uniform float pressure,breath,clarity,grip,nearClip,farClip,hover,reveal;
-uniform vec3 target,baseTint;
+uniform vec3 target,baseTint,lungA,lungB;
+// Distance from the line of sight to the two expanding lung volumes.
+// The smooth edge keeps the elbow and wrist readable outside the chest.
+float sight(vec3 lung,vec3 view,float size){
+  vec3 scale=vec3(1./89.,1./125.,1./83.)/size;
+  vec3 ray=normalize(scale*view),point=(P-lung)*scale;
+  float near=dot(ray,point);
+  return smoothstep(-.24,.62,near)*(1.-smoothstep(.74,1.40,length(point-ray*near)));
+}
 uniform vec2 size;
 
 vec3 jitter(vec3 x){
@@ -176,6 +184,11 @@ void main(){
   light+=vec3(.285,.176,.112)*contour*(.18+iris+.45*back);
   light+=vec3(.98,.12,.022)*(.064+.042*pressure)*lip;
   vec3 color=spec+light*(1.-f.r*.75);
+  float expand=.896+.166*breath;
+  float show=max(sight(lungA,view,expand),sight(lungB,view,expand));
+  float crossing=sat(parts.x*1.41)*show*reveal;
+  float glass=mix(.954,.736,rim);
+  color=mix(color,direct*vec3(.88,.906,.941)+.09*spec+body,glass*crossing);
   color+=vec3(.012,.69,.76)*hover*exp(-dot(P-target,P-target)/19000.)*(rim*.55+.033);
   gl_FragColor=vec4(color,1.);
 }`
@@ -184,6 +197,6 @@ export function glass(lens:Lens){
    uniforms:{
     reverse:{value:lens.exit.texture},plate:{value:lens.base.texture},depths:{value:lens.base.depthTexture},size:{value:lens.size},
     pressure:{value:0},breath:{value:.66},clarity:{value:.8},grip:{value:0},nearClip:{value:5},farClip:{value:16000},
-    reveal:{value:0},hover:{value:0},target:{value:V()},baseTint:{value:V(.008,.005,.004)}
+    lungA:{value:V()},lungB:{value:V()},reveal:{value:0},hover:{value:0},target:{value:V()},baseTint:{value:V(.008,.005,.004)}
    }})
 }

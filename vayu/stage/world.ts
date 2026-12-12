@@ -97,7 +97,9 @@ export class World{
    horn.update(s,cut)
    this.column.update(s,cut)
    const u=this.coat.uniforms
-   u.reveal.value=.48*range(s.lift,.73,1.)
+   u.lungA.value.copy(player.trunk.at(V(-66,492,31)))
+   u.lungB.value.copy(player.trunk.at(V(67,492,31)))
+   u.reveal.value=.45+.54*range(s.lift,.64,1.)
    u.pressure.value=s.effort;u.breath.value=s.fill;u.grip.value=s.grip
  }
  aim(v:View){
