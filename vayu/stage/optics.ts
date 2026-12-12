@@ -1,4 +1,6 @@
-import {BufferGeometry,BufferAttribute,Mesh,ShaderMaterial,WebGLRenderTarget,WebGLRenderer,PerspectiveCamera,OrthographicCamera,Vector2,Scene,HalfFloatType,UnsignedIntType,DepthTexture,NearestFilter,LinearFilter,Texture,Color} from 'three'
+import {airlight} from './airlight'
+import focus from './focus.glsl'
+import {AlwaysDepth,BufferGeometry,BufferAttribute,Mesh,ShaderMaterial,WebGLRenderTarget,WebGLRenderer,PerspectiveCamera,OrthographicCamera,Vector2,Scene,HalfFloatType,UnsignedIntType,DepthTexture,NearestFilter,LinearFilter,Texture,Color} from 'three'
 
 // Keep light in linear HDR through the glass and the lens. Only the last
 // pass applies a display curve. The depth of the opaque room controls
@@ -77,7 +79,22 @@ function hdr(depthBuffer=false,samples=0){
  const r=new WebGLRenderTarget(8,8,{type:HalfFloatType,depthBuffer,samples,minFilter:LinearFilter,magFilter:LinearFilter,generateMipmaps:false})
  return r
 }
+function background(){
+ const env=hdr(true)
+ const depth=new DepthTexture(8,8,UnsignedIntType)
+ depth.minFilter=NearestFilter;depth.magFilter=NearestFilter
+ env.depthTexture=depth
+ return env
+}
 export class Lens{
+ room=new Scene()
+ backdrop=background()
+ gas=airlight(this.backdrop.depthTexture!)
+ scattered=hdr()
+ reduced=hdr()
+ pupil=19
+ focalDistance=1900
+ focus=sheet(focus,{targetZ:1,pupil:26,limits:new Vector2(5,16000),reduced:this.reduced.texture,scattered:this.scattered.texture,depths:this.backdrop.depthTexture})
  base=hdr(true,4)
  film=hdr(true,4)
  eye=new OrthographicCamera(-1,1,1,-1,0,1)
@@ -94,6 +111,9 @@ export class Lens{
  clear=new Color(0x1d1411)
  constructor(public renderer:WebGLRenderer){
    renderer.autoClear=false
+   this.room.add(this.gas.dust)
+   this.focus.depthWrite=true;this.focus.depthTest=true
+   this.focus.depthFunc=AlwaysDepth
    const g=new BufferGeometry()
    g.setAttribute('position',new BufferAttribute(new Float32Array([-1,-1,0,3,-1,0,-1,3,0]),3))
    this.quad=new Mesh(g,this.plate)
@@ -104,7 +124,12 @@ export class Lens{
    this.base.depthTexture=d
  }
  resize(width:number,height:number){
+   if(this.size.x===width&&this.size.y===height)return
    this.size.set(width,height)
+   this.gas.dust.material.uniforms.pixels.value=height
+   this.backdrop.setSize(width,height)
+   this.reduced.setSize(Math.ceil(width/2),Math.ceil(height/2))
+   this.scattered.setSize(Math.ceil(width/2),Math.ceil(height/2))
    this.renderer.setSize(width,height,false)
    this.base.setSize(width,height);this.film.setSize(width,height)
    for(let j=0;j<this.pyramid.length;j++){
@@ -122,9 +147,27 @@ export class Lens{
  }
  render(scene:Scene,view:PerspectiveCamera,t:number){
    const r=this.renderer
-   r.setRenderTarget(this.base)
+   const env=this.backdrop
+   const gas=this.gas.field
+   const u=gas.uniforms
+   view.updateMatrixWorld()
+   u.unproject.value.multiplyMatrices(view.matrixWorld,view.projectionMatrixInverse)
+   u.lens.value.copy(view.position);u.clock.value=t
+   u.limits.value.set(view.near,view.far)
+   r.setRenderTarget(env)
    r.setClearColor(this.clear)
    r.clear(true,true,true)
+   r.render(this.room,view)
+   this.quad.material=gas
+   r.setRenderTarget(this.scattered)
+   r.render(this.flat,this.eye)
+   this.low.uniforms.first.value=0
+   this.pass(this.low,env,this.reduced)
+   const f=this.focus.uniforms
+   f.limits.value.copy(u.limits.value)
+   f.pupil.value=this.pupil*.5*view.projectionMatrix.elements[5]*this.size.y/this.focalDistance
+   f.targetZ.value=this.focalDistance
+   this.pass(this.focus,env,this.base)
    r.render(scene,view)
    this.pass(this.plate,this.base,this.film)
    r.clearDepth()
