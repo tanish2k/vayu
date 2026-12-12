@@ -16,11 +16,12 @@ extern "C" void sweep(const double *p,int n,float *out){
     }
 }
 // 1 ms target values. Optional half-rate phase space capture.
-extern "C" void run(const double* presets,int n,float *out,float *diag,uint32_t seed){
+extern "C" void motion_run(const double* presets,int n,float *out,float *diag,uint32_t seed,const int *action){
     auto v=std::make_unique<Voice>();
     v->human.rng.seed=seed|1u;
     for(int i=0;i<n;i++){
         for(int k=0;k<count;k++)v->target.set(k,*presets++);
+        if(action&&action[i]!=-999)v->touch(action[i]);
         for(int j=0;j<48;j++){
             v->tick(out);out+=2;
             if(diag){
@@ -34,4 +35,7 @@ extern "C" void run(const double* presets,int n,float *out,float *diag,uint32_t 
             }
         }
     }
+}
+extern "C" void run(const double *p,int n,float *out,float *diag,uint32_t seed){
+    motion_run(p,n,out,diag,seed,nullptr);
 }

@@ -4,8 +4,8 @@ export type Pose=Record<string,number>
 export type Track=[number,number][] // milliseconds and target value
 export type Piece={id:string, title:string, subtitle:string, patch:string, duration:number, seed:number, base:Pose, tracks:Record<string,Track>}
 export type Event =
-  | {type:'reset', values:Pose, seed:number}
-  | {type:'pose', values:Pose, initial?:boolean}
+  | {type:'reset', values:Pose, seed:number, touch?:number}
+  | {type:'pose', values:Pose, initial?:boolean, touch?:number}
   | {type:'take', piece:Piece}
   | {type:'leave'}
   | {type:'volume', value:number}
@@ -24,6 +24,7 @@ export type WasmVoice={
   commit():void
   snapshot():number
   inspect(show:number):void
+  touch(note:number):void
 }
 export type Motor={k:number,i:number,track:Track}
 export class Performer {
@@ -77,6 +78,7 @@ export class Performer {
       this.scheduled=true
     } else if(m.type==='reset'){
       this.reset(m.seed,m.values)
+      if(m.touch!==undefined)this.e.touch(m.touch)
     } else if(m.type==='silence'){
       this.reset(this.currentSeed,{})
       this.stopped=true
@@ -99,12 +101,16 @@ export class Performer {
         if(this.holding?.type==='take')this.holding=null
         break
       case 'pose':
-        if(this.holding?.type==='reset')Object.assign(this.holding.values,m.values)
+        if(this.holding?.type==='reset'){
+          Object.assign(this.holding.values,m.values)
+          if(m.touch!==undefined)this.holding.touch=m.touch
+        }
         else {
           if(this.holding?.type==='silence'||this.holding?.type==='take')this.holding=null
           this.stopped=false
           this.set(m.values)
           if(m.initial)this.e.place()
+          if(m.touch!==undefined)this.e.touch(m.touch)
         }
         break
     }

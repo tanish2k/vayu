@@ -81,3 +81,4 @@ EXPORT(snapshot) float *snapshot(){
     return meter;
 }
 EXPORT(inspect) void inspect(int show){scope.showColumn=show!=0;}
+EXPORT(touch) void touch(int n){player.touch(n);}

@@ -96,6 +96,7 @@ export class AudioBus{
         const prev=this.queue.at(-1) as Extract<Event,{type:'pose'}>
         Object.assign(prev.values,m.values)
         prev.initial ||= m.initial
+        if(m.touch!==undefined)prev.touch=m.touch
       }else this.queue.push(m)
     }
   }

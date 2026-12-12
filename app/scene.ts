@@ -124,7 +124,9 @@ export class Sculpture{
   scale=1
   constructor(canvas:HTMLCanvasElement){
     this.canvas=canvas
-    const r=this.renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,preserveDrawingBuffer:true,powerPreference:'high-performance'})
+    const context=canvas.getContext('webgl2',{alpha:true,antialias:true,preserveDrawingBuffer:true,powerPreference:'high-performance'})
+    if(!context)throw new Error('WebGL 2 disabled')
+    const r=this.renderer=new T.WebGLRenderer({canvas,context,alpha:true,antialias:true,preserveDrawingBuffer:true,powerPreference:'high-performance'})
     r.setClearColor(0,0)
     r.setPixelRatio(Math.min(window.devicePixelRatio||1,2))
     r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=.88

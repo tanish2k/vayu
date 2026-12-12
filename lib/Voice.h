@@ -36,6 +36,7 @@ struct Controls {
         for(int i=0;i<count;i++) v[i]+=alpha[i]*(dest.v[i]-v[i]);
     }
 };
+#include "Phrasing.h"
 struct Human {
     RNG rng;
     Drift motor[10];
@@ -115,6 +116,8 @@ struct Voice {
     Solver s;
     Human human;
     Controls target,current;
+    Phrasing phrasing;
+    void touch(int n){phrasing.touch(n,current,human.motor[4].x);}
     Studio studio;
     HalfBand decimate;
     bool fresh=true;
@@ -129,7 +132,9 @@ struct Voice {
             s.lips.top.y=s.lips.bottom.y=current.v[gap]*.0005;
             fresh=false;
         }
-        current.follow(target);
+        Controls command=target;
+        phrasing.move(command);
+        current.follow(command);
         auto v=current.v;
         human.command(v);
         Body b={v[length]*.001,v[radius]*.001,v[cup]*1e-6,v[throat]*.001,v[neck]*.001,v[loss],v[warp],v[horn]>.5};
