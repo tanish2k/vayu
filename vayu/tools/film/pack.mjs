@@ -22,7 +22,7 @@ const read=f=>readFileSync(f,'utf8')
 const copy=(src,f)=>copyFileSync(src,path(f))
 const fmt=f=>(statSync(path(f)).size/1e6).toFixed(1)+' MB'
 const pad=i=>String(i).padStart(2,'0')
-const files=['Vayu-X.mp4','Vayu-Portrait.mp4',...(!social&&!proof?['Vayu-4K.mp4']:[]),...(!proof?['Vayu-Glass.mp4']:[])]
+const files=['Vayu-X.mp4','Vayu-Portrait.mp4',...(!social&&!proof?['Vayu-4K.mp4','Vayu-Portrait-HD.mp4']:[]),...(!proof?['Vayu-Glass.mp4']:[])]
 for(const child of ['support','stills'])mkdirSync(path(child),{recursive:true})
 for(const f of files){
    if(social)copy('build/Launch/'+f,f)
@@ -49,7 +49,7 @@ const editions=[
   details:proof?'Editing proof · 896 × 504':'1920 × 1080 · '+fmt(files[0])+(social?'':'   /   4K · '+fmt(files[2]))},
  {file:files[1],title:'The eight paths',poster:'support/portrait.jpg',captions:'Vayu-Portrait.en.srt',vtt:captions(true,true),
   lead:'Watch the fingers change the route through the horn. Seven camera angles follow a single passage, framed for a phone.',
-  details:proof?'Editing proof · 432 × 768':'1080 × 1920 · '+fmt(files[1])+' · 23.9 seconds'}
+  details:proof?'Editing proof · 432 × 768':'1062 × 1888 · '+fmt(files[1])+(social?' · 23.9 seconds':'   /   HD · '+fmt(files[3]))}
 ]
 const mark='vayu/public/mark.svg'
 const m='node_modules/@fontsource-variable/manrope/',p='node_modules/@fontsource/ibm-plex-mono/'
@@ -141,7 +141,7 @@ Open index.html to watch the films and copy draft text.
 This folder works offline. Keep support/ and stills/ beside index.html.
 
 FILMS
-${files.map((f,i)=>f+'   ·   '+fmt(f)+'   ·   '+(f==='Vayu-Glass.mp4'?'00:07.4   ·   1920 × 1080 comparison':['01:28   ·   1920 × 1080 for X','00:23.9   ·   1080 × 1920 portrait','01:28   ·   3840 × 2160 UHD'][i])).join('\n')}
+${files.map((f,i)=>f+'   ·   '+fmt(f)+'   ·   '+(f==='Vayu-Glass.mp4'?'00:07.4   ·   1920 × 1080 comparison':['01:28   ·   1920 × 1080 for X','00:23.9   ·   1062 × 1888 portrait for X','01:28   ·   3840 × 2160 UHD','00:23.9   ·   1080 × 1920 phone master'][i])).join('\n')}
 
 All versions use H.264 video at 30 fps and stereo AAC audio at 48 kHz.
 The portrait film covers seconds 30.4 to 54.3 of the same performance.
@@ -154,9 +154,10 @@ Use X-drafts.txt for the single post or the eight-post thread.
 Use Alt-text.txt for the ten frames and two comparison views.
 The last pair uses the same lens and the same performance data in two versions of the app.
 The earlier image uses dc43f8b. The revised image uses 4731343.
-${proof?'':'Vayu-Glass.mp4 shows the same breath in motion. Its captions are in Vayu-Glass.en.srt.'}
+${proof?'':'Vayu-Glass.mp4 shows the same breath in motion. Its captions are in Vayu-Glass.en.srt.\nIn the comparison, use the arrow keys to pause and step one frame at a time.'}
 Attach Vayu-X.mp4 to the opening post. Add the optional Vayu.en.srt in Media Studio.
-Use Vayu-Portrait.en.srt for the short film. Check the media preview before publishing.
+For X, choose Vayu-Portrait.mp4 for the portrait post. Use Vayu-Portrait.en.srt for captions.
+Check the media preview before publishing.
 Keep the credits link with the stills. This folder has no connection to an X account.
 
 AUDIO AND GESTURES

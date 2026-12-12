@@ -70,7 +70,7 @@ The control interpolation uses JavaScript trigonometric and exponential function
 ## Encode and deliver
 
 ```sh
-for edition in uhd x portrait depth
+for edition in uhd x portrait phone depth
 do
     node vayu/tools/film/finish.mjs "$edition" || exit 1
     node vayu/tools/film/inspect.mjs "$edition" || exit 1
@@ -81,9 +81,11 @@ node vayu/tools/film/pack.mjs --social
 node vayu/tools/film/page.mjs build/Social
 ```
 
-The encoder reads each image sequence directly. All four versions use progressive H.264, Rec. 709, stereo AAC-LC and a front-loaded MP4 header. The quality check decodes both audio channels and the video stream. It measures correlation, level and peak. Twice per second it compares a decoded frame to the original at the same size.
+The encoder reads each image sequence directly. All five versions use progressive H.264, Rec. 709, stereo AAC-LC and a front-loaded MP4 header. The quality check decodes both audio channels and the video stream. It measures correlation, level and peak. Twice per second it compares a decoded frame to the original at the same size.
 
-Use `build/Launch/index.html` to review the film and copy drafts. `build/Vayu-for-X.zip` contains the smaller transfer folder, including the three videos for social use. The 4K film stays separate. No tool posts to X. Choose **Through glass** to compare the two stills. Choose **Watch both** to compare the moving views. The release folder includes SRT captions, JPEGs, alt text, attribution, the score and an audio master.
+Use `build/Launch/index.html` to review the film and copy drafts. `build/Vayu-for-X.zip` contains the smaller transfer folder, including the three videos for social use. The 4K film and the 1080 × 1920 portrait master stay separate. No tool posts to X. Choose **Through glass** to compare the two stills. Choose **Watch both** to compare the moving views. The arrow keys step between frames. The volume readings stay visible when you pause. The release folder includes SRT captions, JPEGs, alt text, attribution, the score and an audio master.
+
+The portrait transfer uses 1062 × 1888. This keeps the 9:16 composition within [the portrait height limit for uploads on the web](https://help.x.com/en/using-x/x-videos). The three social copies use the target bitrate range in the [Media Studio guide](https://help.x.com/en/using-x/media-studio-faqs). The check measures average video bitrate after encoding.
 
 Set `WEBKIT=1` to repeat the page test in WebKit. In either folder, use `shasum -a 256 -c Checksums.sha256` to check every file. The browser test intercepts copy actions in its own context. It makes no network requests.
 

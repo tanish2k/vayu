@@ -8,12 +8,12 @@ import assert from 'node:assert/strict'
 import {fps,total,nameOf} from './edit.mjs'
 const kind=process.argv[2]||'x'
 const proof=process.argv.includes('--proof')
-const src=({uhd:'Vayu-4K',x:'Vayu-X',depth:'Vayu-Glass',portrait:'Vayu-Portrait'})[kind]
-assert.ok(src,'Choose uhd, x, depth or portrait')
-const tall=kind==='portrait',depth=kind==='depth'
+const src=({uhd:'Vayu-4K',x:'Vayu-X',depth:'Vayu-Glass',phone:'Vayu-Portrait-HD',portrait:'Vayu-Portrait'})[kind]
+assert.ok(src,'Choose uhd, x, portrait, phone or depth')
+const phone=kind==='phone',tall=kind==='portrait'||phone,depth=kind==='depth'
 const assets=proof?'build/film/trials/':'build/Launch/'
 const film='build/film/'
-const frames=tall||depth?kind:'master'
+const frames=tall?'portrait':depth?'depth':'master'
 const root=film+src+(proof?'-test':'')
 const movie=assets+src+'.mp4'
 const input=film+(tall?'Portrait':depth?'Depth':'Three-feet-away')+'.wav'
@@ -25,8 +25,8 @@ const size=statSync(movie).size
 const [v,a]=data.streams
 assert.equal(data.streams.length,2)
 assert.equal(v.codec_name,'h264');assert.equal(v.profile,'High')
-assert.equal(v.width,tall?1080:kind==='x'||depth?1920:3840)
-assert.equal(v.height,tall?1920:kind==='x'||depth?1080:2160)
+assert.equal(v.width,phone?1080:tall?1062:kind==='x'||depth?1920:3840)
+assert.equal(v.height,phone?1920:tall?1888:kind==='x'||depth?1080:2160)
 assert.equal(v.pix_fmt,'yuv420p')
 assert.equal(v.color_range,'tv')
 assert.equal(v.color_space,'bt709')
@@ -41,7 +41,11 @@ for(const s of [v,a]){
    assert.equal(+s.start_time,0)
    assert.ok(Math.abs(+s.duration-count/fps)<.001)
 }
-if(kind!=='uhd')assert.ok(size<512000000&&count/fps<140)
+if(kind!=='uhd'&&!phone){
+   assert.ok(size<512000000&&count/fps<140)
+   assert.ok(v.width<=(tall?1200:1920)&&v.height<=(tall?1900:1200))
+   assert.ok(fps<=40&&+v.bit_rate<=8000000)
+}
 const early=Buffer.alloc(1024*1024)
 const fd=openSync(movie,'r')
 readSync(fd,early)

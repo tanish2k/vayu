@@ -130,10 +130,38 @@ dialog::backdrop{background:#080503c9;backdrop-filter:blur(10px)}
 dialog img{display:block;margin:auto;object-fit:contain;border-radius:10px;max-width:100%;max-height:70vh}
 dialog .bar{margin:18px 5px 7px}
 dialog .bar .tools{margin:0}
-#duo{width:min(95vw,137vh);max-height:94dvh}
-#duo video{width:100%;display:block;aspect-ratio:16/9;background:#100a05;border-radius:10px}
-#duo .bar{gap:16px;flex-wrap:wrap}
+#duo{width:min(95vw,calc(158dvh - 192px));max-height:96dvh}
+#duo video{width:100%;display:block;aspect-ratio:16/9;background:#100a05;border-radius:10px;cursor:pointer}
+#duo .bar{gap:16px;flex-wrap:wrap;margin:5px 0 0;min-height:40px;border-top:1px solid var(--hair);padding-top:8px}
 #duo .file{margin:0;flex-wrap:wrap;gap:16px}
+#duo .transport{display:grid;grid-template-columns:44px 1fr auto 44px;align-items:center;gap:14px;margin:9px 0 0}
+#duo button{height:40px;min-width:34px;text-align:center;border-radius:30px}
+#duo .transport button{color:var(--light);width:44px;height:44px}
+#duo button:hover{background:#ffffff0d}
+#duo svg{display:block;width:20px;height:20px;margin:auto;fill:currentColor}
+#duo button[aria-pressed=true] .off,#duo button[aria-pressed=false] .on{display:none}
+#depthTime{font:400 13px var(--mono);letter-spacing:.02em;color:var(--quiet);white-space:nowrap}
+#depthTime b{font-weight:400;color:var(--light)}
+#scan{--at:0%;appearance:none;display:block;width:100%;min-width:0;height:44px;cursor:ew-resize;
+  background:linear-gradient(to right,var(--light) var(--at),#fff1de42 var(--at)) center/100% 3px no-repeat;margin:0}
+#scan::-webkit-slider-thumb{appearance:none;height:14px;width:14px;border-radius:50%;background:var(--light);box-shadow:0 0 8px #79e8eb4a}
+#scan::-moz-range-thumb{height:14px;width:14px;border:none;border-radius:50%;background:var(--light)}
+#scan:focus-visible{outline:2px solid var(--light);outline-offset:2px;border-radius:6px}
+#spoken{text-align:center;font-size:14px;color:var(--paper);line-height:1.3;min-height:1.3em}
+@media(max-width:800px),(max-height:500px){
+ #duo{padding:8px;width:min(96vw,calc(167dvh - 207px))}
+ #duo .bar{gap:1px;padding-top:2px;margin:3px 0 0}
+ #duo .file{width:100%;gap:10px;font-size:13px}
+ #duo .transport{gap:6px;margin:2px 0}
+ #spoken{font-size:12px}
+ #together,#depthTime span{display:none}
+ #depthTime{font-size:12px}
+}
+#pair{display:none}
+#duo.stacked{width:min(95vw,calc(42dvh - 42px))}
+#duo.stacked #compareScreen{position:relative}
+#duo.stacked video{position:absolute;inset:0;height:100%;opacity:0}
+#duo.stacked #pair{display:block;width:100%;border-radius:9px}
 #motion{margin:18px 0 6px}
 #dismiss,#stopDepth{font-size:17px;color:var(--light)}
 #notice{position:fixed;bottom:4vh;left:50%;transform:translateX(-50%);text-align:center;min-width:130px;border-radius:12px;padding:12px 22px;background:var(--paper);color:var(--night);box-shadow:0 8px 50px #000a;z-index:5}
@@ -323,8 +351,24 @@ footer .note:last-child{text-align:right}
   <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>. We fitted and simplified the surfaces and added synthetic airways.</p>
 </footer>
 <div id="notice" hidden role="status"></div>
-<dialog id="duo" aria-labelledby="together">
-  <div id="compareScreen"></div>
+<dialog id="duo" aria-label="Through glass · One breath">
+  <div id="compareScreen"><canvas aria-hidden="true" id="pair" width="768" height="1728"></canvas></div>
+  <div class="transport">
+    <button id="roll" aria-label="Play comparison" aria-pressed="false" aria-keyshortcuts="Space" title="Play or pause · Space">
+      <svg aria-hidden="true" viewBox="0 0 20 20"><path class="off" d="M4 2L18 10L4 18Z"/><path class="on" d="M4 2H8V18H4ZM12 2H16V18H12Z"/></svg>
+    </button>
+    <input id="scan" type="range" min="0" max="221" value="0" step="1" aria-label="Comparison frame" title="Drag or use the arrow keys to step through frames">
+    <span id="depthTime" aria-hidden="true"><b>0.00 s</b><span> / 7.40 s</span></span>
+    <button id="quiet" aria-label="Mute comparison" aria-pressed="false" title="Mute or restore sound">
+      <svg aria-hidden="true" viewBox="0 0 20 20">
+        <path d="M1 7H5L10 3V17L5 13H1Z"/>
+        <g stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none">
+          <path class="off" d="M13 7Q16 10 13 13M16 4Q21 10 16 16"/><path class="on" d="M13 8L18 13M13 13L18 8"/>
+        </g>
+      </svg>
+    </button>
+  </div>
+  <div id="spoken" role="status"></div>
   <div class="bar">
     <span class="meta" id="together">Through glass · One breath</span>
     <div class="file" id="depthTools"><button aria-label="Close comparison" id="stopDepth">×</button></div>
@@ -383,11 +427,15 @@ function choose(i){
  el('cinema').classList.toggle('tall',!!i)
  el('name').textContent=q.title
  el('synopsis').textContent=q.lead
- el('download').textContent=i?'Download portrait':'Download for X'
+ el('download').textContent='Download for X'
  el('download').href=q.file
  el('size').textContent=q.details
  el('captions').href=q.captions
- el('master').hidden=!!i||!kit.uhd
+ el('master').hidden=!kit.uhd
+ if(kit.uhd){
+    el('master').href=i?'Vayu-Portrait-HD.mp4':'Vayu-4K.mp4'
+    el('master').textContent=i?'Phone HD':'4K film'
+ }else el('master').removeAttribute('href')
  states('tall',!!i);states('wide',!i)
 }
 async function play(at){
@@ -523,28 +571,105 @@ if(kit.depth){
  const duel=el('duo')
  el('motion').hidden=false
  el('depthTools').prepend(saved('Vayu-Glass.mp4','Film'),saved('Vayu-Glass.en.srt','Captions'))
- let film
+ // Use the encoded frame rate for single-frame inspection. Seek to the
+ // middle of each frame so float rounding cannot land on its predecessor.
+ const scan=el('scan'),readout=el('depthTime').querySelector('b'),spoken=el('spoken')
+ const fps=30
+ let film,tick,muted=false
+ // Split a single decoded frame on tall screens. Both panes always
+ // show the same instant of this breath, including during a seek.
+ const tallView=matchMedia('(max-aspect-ratio:2/3) and (max-width:800px) and (min-height:630px)')
+ const pair=el('pair')
+ function stack(){
+    const vertical=tallView.matches
+    if(!film)return
+    if(vertical){
+       if(film.readyState<2||film.seeking)return
+       const g=pair.getContext('2d',{alpha:false})
+       if(!g)return
+       const col=film.videoWidth/2,row=pair.height/2
+       for(let i=0;i<2;i++)g.drawImage(film,i*col,0,col,film.videoHeight,0,i*row,pair.width,row)
+    }
+    if(duel.classList.contains('stacked')!==vertical){
+       duel.classList.toggle('stacked',vertical)
+       film.setAttribute('aria-label',vertical?'The same breath, earlier above and revised below':'The same breath, earlier on the left and revised on the right')
+    }
+ }
+ tallView.addEventListener('change',stack)
+ function update(){
+    cancelAnimationFrame(tick)
+    if(!film)return
+    stack()
+    const now=film.currentTime,playing=!film.paused&&!film.ended
+    states('roll',playing)
+    scan.value=Math.floor(now*fps)
+    scan.style.setProperty('--at',(scan.value/scan.max*100)+'%')
+    readout.textContent=now.toFixed(2)+' s'
+    scan.setAttribute('aria-valuetext','Frame '+(+scan.value+1)+' of '+(+scan.max+1)+', '+readout.textContent)
+    const cue=film.textTracks[0]?.activeCues?.[0]?.text||''
+    if(spoken.textContent!==cue)spoken.textContent=cue
+    if(playing)tick=requestAnimationFrame(update)
+ }
+ function toggle(){
+    if(film.paused||film.ended)film.play().catch(update)
+    else film.pause()
+ }
+ function seek(){
+    if(!film||film.readyState===0)return
+    film.pause()
+    film.currentTime=(+scan.value+.5)/fps
+    update()
+ }
+ on('roll',toggle)
+ on('quiet',()=>{
+    muted=!muted
+    film.muted=muted
+    states('quiet',muted)
+ })
+ scan.addEventListener('input',seek)
+ duel.addEventListener('keydown',e=>{
+    if(e.shiftKey||e.metaKey||e.altKey||e.ctrlKey)return
+    if(e.key===' '&&!e.target.closest('a,button')){
+       e.preventDefault()
+       if(!e.repeat)toggle()
+    }
+    if(e.target!==scan&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){
+       e.preventDefault()
+       scan.value=+scan.value+(e.key==='ArrowLeft'?-1:1)
+       seek()
+    }
+ })
  on('motion',()=>{
     listen.pause()
     video.pause()
     film=node('video')
     film.src='Vayu-Glass.mp4'
     film.playsInline=true
-    film.controls=true
+    film.muted=muted
     film.setAttribute('aria-label','The arm in two versions of the same breath, earlier on the left and revised on the right')
     const tr=node('track')
     tr.kind='captions';tr.label='English';tr.srclang='en'
     tr.src='data:text/vtt;charset=utf-8,'+encodeURIComponent(kit.depth)
     film.append(tr)
     el('compareScreen').append(film)
+    tr.track.mode='hidden'
+    tr.track.oncuechange=update
+    film.onclick=toggle
+    film.onloadeddata=stack
+    film.onpause=film.onplay=film.onseeked=film.onended=update
     duel.showModal()
-    film.play().catch(()=>{})
+    update()
+    toggle()
  })
  on('stopDepth',()=>duel.close())
  duel.addEventListener('click',e=>{if(e.target===duel)duel.close()})
  duel.addEventListener('close',()=>{
+    cancelAnimationFrame(tick)
     film.pause()
     film.remove()
+    film=null
+    duel.classList.remove('stacked')
+    spoken.textContent=''
  })
 }
 const divider=el('divider')

@@ -10,13 +10,15 @@ const film='build/film',editions={
    uhd:{out:'Vayu-4K',width:3840,height:2160,rate:'320k'},
    depth:{out:'Vayu-Glass',width:1920,height:1080,rate:'256k'},
    x:{out:'Vayu-X',width:1920,height:1080,rate:'256k'},
-   portrait:{out:'Vayu-Portrait',width:1080,height:1920,rate:'256k'}
+   portrait:{out:'Vayu-Portrait',width:1062,height:1888,rate:'256k'},
+   phone:{out:'Vayu-Portrait-HD',width:1080,height:1920,rate:'256k'}
 }
 const kind=process.argv[2]||'x'
 const spec=editions[kind]
-if(!spec)throw Error('Choose uhd, x, depth or portrait')
-const depth=kind==='depth',wide=!depth&&kind!=='portrait',uhd=kind==='uhd'
-const dir=join(film,wide?'master':kind)
+if(!spec)throw Error('Choose uhd, x, portrait, phone or depth')
+const depth=kind==='depth',tall=kind==='portrait'||kind==='phone'
+const wide=!depth&&!tall,uhd=kind==='uhd'
+const dir=join(film,wide?'master':tall?'portrait':'depth')
 const proof=process.argv.includes('--proof')
 const destination=proof?'build/film/trials':'build/Launch'
 mkdirSync(destination,{recursive:true})
@@ -34,8 +36,11 @@ const tmp=output+'.temp.mp4'
 const title=wide?'VĀYU · Three feet away':depth?'VĀYU · Through glass':'VĀYU · The eight paths'
 const byteLimit=512000000
 const scale='scale='+spec.width+':'+spec.height+':out_color_matrix=bt709:out_range=tv:flags=lanczos+accurate_rnd,format=yuv420p,setparams=range=limited:color_primaries=bt709:color_trc=bt709:colorspace=bt709'
+// Allow for the initial encoder buffer on short clips. The phone master
+// retains the complete 1080 × 1920 frame outside the transfer for X.
+const webClip=depth||kind==='portrait'
 const codec=uhd?['-crf','15','-level:v','5.1','-maxrate','85M','-bufsize','125M','-refs','4']:
-   ['-crf','14','-level:v','4.1','-maxrate','8M','-bufsize','12M','-refs','4']
+   ['-crf','14','-level:v','4.1','-maxrate',depth?'7.2M':webClip?'7.5M':'8M','-bufsize',webClip?'9M':'12M','-refs','4']
 const args=['-nostdin','-y','-hide_banner','-loglevel','warning','-xerror',
   '-filter_threads','3','-threads','3','-framerate',String(fps),'-start_number',String(first),'-i',input,
   '-i',pcm,'-map','0:v:0','-map','1:a:0','-t',duration,'-map_metadata','-1',
