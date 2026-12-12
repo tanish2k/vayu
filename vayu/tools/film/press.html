@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>VĀYU · Three feet away</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="support/mark.svg">
+<style>
+@font-face{font-family:Manrope;src:url('support/Manrope.woff2');font-weight:200 800;font-display:swap}
+@font-face{font-family:Manrope;src:url('support/Manrope-ext.woff2');font-weight:200 800;unicode-range:U+0100-024F;font-display:swap}
+@font-face{font-family:Plex;src:url('support/Plex.woff2');font-display:swap}
+:root{
+  --paper:#fff2df;--quiet:#ccbbab;--warm:#f2ba7e;--light:#79e8eb;--hair:#efd4b72c;
+  --night:#0e0b09;--low:#19120ecd;--mono:Plex,ui-monospace,monospace;
+  color-scheme:dark;background:var(--night);color:var(--paper);scroll-behavior:smooth
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;font:420 16px/1.55 Manrope,system-ui,sans-serif;letter-spacing:-.008em;
+  background:radial-gradient(ellipse 86% 650px at 22% -43px,#4e260f7a,transparent),radial-gradient(ellipse 59% 530px at 100% 650px,#2f1c0b50,transparent)}
+h1,h2,h3,p,figure,blockquote{margin:0}
+a{color:inherit;text-underline-offset:4px}
+a:hover{color:var(--light)}
+button{font:inherit;background:transparent;border:0;color:inherit;cursor:pointer;padding:0;text-align:inherit}
+button:disabled{cursor:default;opacity:.4}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--light);outline-offset:5px;border-radius:4px}
+a,button{touch-action:manipulation}
+a,button,summary{transition:background-color .2s,opacity .2s,color .2s,border-color .2s}
+header,main,footer{width:min(92vw,1580px);margin:auto}
+header,nav,.bar,.tools,.tabs,.paging,.copyline,.byline,footer,.deck,.file{display:flex;align-items:center;gap:1em}
+header,.bar,footer,.copyline,.byline,.file{justify-content:space-between}
+header{min-height:100px}
+header a{text-decoration:none}
+.brand{font:340 28px/1.36 Manrope,sans-serif;letter-spacing:.42em;white-space:nowrap}
+.brand small{letter-spacing:.16em;vertical-align:middle;font:400 10px var(--mono);color:var(--warm);margin-left:1.2em}
+.brand span{margin-right:1em;font:290 22px Manrope,sans-serif;color:#d0a57799}
+nav{gap:clamp(22px,3.2vw,49px);font-size:15px}
+nav>a:last-child{color:var(--light)}
+nav>a:last-child::after{content:' ↗';font-size:18px}
+.hero,.draft{display:grid;grid-template-columns:minmax(0,1.94fr) minmax(277px,1fr);gap:clamp(26px,4vw,68px);align-items:center}
+.hero{padding:26px 0 44px}
+.hero>div,.hero .cinema,.hero video{min-width:0;min-height:0}
+.hero .cinema{width:100%;max-width:100%}
+.cinema{overflow:hidden;position:relative;background:#090605;border-radius:15px;box-shadow:0 18px 78px -28px #000;aspect-ratio:16/9;isolation:isolate;display:flex;justify-content:center;align-items:center}
+.cinema:after,.tile:after,.still:after{position:absolute;content:"";inset:0;pointer-events:none;border-radius:inherit;box-shadow:inset 0 0 0 1px #f3c69221}
+.cinema video{width:100%;height:100%;display:block;object-fit:contain}
+.cinema.tall{background:radial-gradient(ellipse at 54% 50%,#542815,transparent 70%),#0b0806}
+.cinema.tall video{width:auto;max-width:100%;aspect-ratio:9/16}
+video::cue{font-family:Manrope,sans-serif;font-size:100%;color:#fff1dd;background:#130e0999}
+.play{color:#1c0e06;background:var(--paper);position:absolute;display:flex;align-items:center;justify-content:center;gap:.75em;border-radius:50px;
+  bottom:6%;left:4%;font-size:15px;padding:.86em 1.28em;font-weight:540;box-shadow:0 5px 43px #1209019c}
+.play svg{height:1em;fill:currentColor}
+.play:hover,.primary:hover{color:var(--night);background:var(--light)}
+.bar{font-size:14px;color:var(--quiet);margin-top:20px}
+.tabs{display:inline-flex;font-size:14px;gap:5px;background:#08060480;padding:4px;border:1px solid var(--hair);border-radius:13px}
+.tabs button{line-height:1.45;border-radius:9px;padding:9px 17px;color:var(--quiet);white-space:nowrap}
+.tabs button:hover,.paging button:hover:not(:disabled),button:hover strong{color:var(--paper)}
+.tabs button[aria-pressed=true]{background:#37271ffe;color:var(--paper);box-shadow:inset 0 0 0 1px #e5c4a115}
+.tabs span{font:400 12px var(--mono);margin-left:6px;opacity:.71}
+.hero-copy{padding:0 0 40px 0}
+.index,.meta{font:400 12px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.12em;color:var(--warm)}
+.index{display:flex;gap:14px;align-items:center}
+.index:before{width:38px;height:1px;content:"";background:var(--warm)}
+h1{font:400 italic clamp(41px,4.36vw,74px)/1.08 Georgia,serif;letter-spacing:-.055em;margin:.35em 0 .36em}
+.lead{font-size:clamp(16px,1.32vw,20px);line-height:1.56;font-weight:350;color:#e3d5c7;max-width:35em}
+.tools{flex-wrap:wrap;gap:10px;margin-top:25px}
+.pick,.primary{border-radius:10px;border:1px solid var(--hair);font-size:15px;display:inline-flex;
+  align-items:center;justify-content:center;gap:13px;min-height:44px;font-weight:480;text-decoration:none;padding:11px 19px}
+.pick{background:#251a1390}
+.pick:hover{background:#39291d;color:var(--paper);border-color:#ffdeb16b}
+.pick small{font:400 12px var(--mono);color:var(--quiet)}
+.dl:after{content:"↓";color:var(--warm)}
+.primary{background:var(--paper);color:#1e120b;letter-spacing:0;font-weight:590}
+.primary.dl:after{color:inherit}
+.hero-copy .tools{margin-bottom:20px}
+.note{font-size:14px;color:var(--quiet);line-height:1.66}
+.note a{color:var(--light);white-space:nowrap}
+details{border-top:1px solid var(--hair)}
+summary{font-weight:450;font-size:17px;cursor:pointer;padding:20px 0;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";float:right;color:var(--warm);font:300 26px/1 Manrope,sans-serif}
+details[open] summary::after{content:"−"}
+summary:hover{color:var(--warm)}
+.chapters{display:grid;grid-template-columns:repeat(2,1fr);column-gap:6vw;padding:0 0 25px}
+.chapters button{display:grid;grid-template-columns:4em 1fr;align-items:baseline;gap:.7em;padding:12px 0;font-size:15px}
+.chapters span{color:var(--quiet)}
+.chapters strong{display:block;color:var(--paper);margin-bottom:.26em}
+.chapters time{font:400 14px var(--mono);color:var(--light)}
+.chapters button:hover strong,.copyalt{color:var(--light)}
+.audio{display:grid;grid-template-columns:.83fr 1fr;gap:30px;padding:5px 0 34px}
+.audio .file{justify-content:flex-start;flex-wrap:wrap;gap:10px}
+.audio audio{max-width:580px;width:100%;height:46px}
+section{scroll-margin-top:24px}
+.chunk{border-top:1px solid var(--hair);padding:58px 0 75px}
+h2{font-size:clamp(33px,3.46vw,60px);letter-spacing:-.05em;line-height:1.18;font-weight:360;margin:14px 0 10px}
+.deck{justify-content:space-between;align-items:flex-end;margin-bottom:32px}
+.deck p{max-width:670px}
+.draft{border:1px solid var(--hair);border-radius:18px;background:linear-gradient(130deg,#211914a2,#15100dd6);padding:clamp(20px,3.1vw,52px);grid-template-columns:1fr 1.05fr;gap:clamp(32px,6vw,96px);align-items:center}
+.byline{padding-bottom:23px}
+.paging{font-size:14px;gap:10px;color:var(--quiet)}
+.paging button{height:34px;width:34px;text-align:center;font-size:19px;border:1px solid var(--hair);border-radius:100%}
+blockquote{font-weight:410;font-size:clamp(17px,1.52vw,24px);line-height:1.47;white-space:pre-line;letter-spacing:-.017em;user-select:text;overflow-wrap:anywhere}
+.copyline{margin-top:32px;flex-wrap:wrap}
+.copyline span{color:var(--quiet);font:400 12px var(--mono)}
+.draft figure{min-width:0}
+#attachments{display:grid;gap:14px}
+#attachments.pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+.figure,.still,.tile{display:block;position:relative;border-radius:12px;overflow:hidden;width:100%;background:#070503}
+.figure img,.still img,.tile img{width:100%;display:block;object-fit:cover;transition:transform .48s cubic-bezier(.2,.7,.25,1)}
+.figure{aspect-ratio:16/9}
+.tile,.still{aspect-ratio:16/9}
+.tile img,.still img{height:100%}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  body:not(:has(dialog[open])) :is(.tile,.still):hover img{transform:scale(1.026)}
+}
+figcaption,.file{margin-top:13px;font-size:14px;color:var(--quiet)}
+figcaption a,.file a{color:var(--paper)}
+.preview .tile{display:block;min-width:0}
+.preview a{word-break:break-word}
+.preview .copyalt{font-size:13px}
+.preview .meta{margin:9px 0 16px}
+#gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px 23px}
+.file span{color:var(--warm);font:400 12px var(--mono);margin-right:10px;letter-spacing:.05em}
+.file a{text-decoration:none}
+.file a:hover{color:var(--light)}
+.file a:after{content:' ↓';color:var(--warm)}
+dialog{position:fixed;background:#0f0b08;color:var(--paper);border:1px solid var(--hair);padding:16px;max-width:min(95vw,144vh);border-radius:17px}
+dialog::backdrop{background:#080503c9;backdrop-filter:blur(10px)}
+dialog img{display:block;margin:auto;object-fit:contain;border-radius:10px;max-width:100%;max-height:70vh}
+dialog .bar{margin:18px 5px 7px}
+dialog .bar .tools{margin:0}
+#dismiss{font-size:17px;color:var(--light)}
+#notice{position:fixed;bottom:4vh;left:50%;transform:translateX(-50%);text-align:center;min-width:130px;border-radius:12px;padding:12px 22px;background:var(--paper);color:var(--night);box-shadow:0 8px 50px #000a;z-index:5}
+footer{border-top:1px solid var(--hair);padding:34px 0 65px;gap:42px;align-items:flex-start}
+footer .note{max-width:650px}
+footer .note:last-child{text-align:right}
+.tile.square,.still.square{aspect-ratio:1}
+.compare{display:grid;grid-template-columns:1fr minmax(325px,1fr);align-items:center;gap:7vw}
+.compare .lead{margin:1.3em 0 1em}
+.compare .file{gap:20px;justify-content:flex-start;flex-wrap:wrap}
+.compare .note{max-width:32em}
+#glass{position:relative;aspect-ratio:1;border-radius:14px;overflow:hidden;isolation:isolate;background:#160d04;--pos:42%}
+#glass>img{position:absolute;inset:0;width:100%;user-select:none;pointer-events:none}
+#glass img+img{clip-path:inset(0 calc(100% - var(--pos)) 0 0)}
+#glass::before{content:"";position:absolute;inset:76% 0 0;z-index:2;background:linear-gradient(transparent,rgba(0,0,0,.6));pointer-events:none}
+#glass .ticks{position:absolute;top:0;left:var(--pos);bottom:0;width:2px;z-index:3;transform:translateX(-50%);background:#f6e1bfcc;box-shadow:0 0 15px #0004;pointer-events:none}
+.ticks:before{display:grid;position:absolute;top:46%;left:50%;transform:translate(-50%,-50%);place-items:center;content:"↔";width:47px;height:47px;background:#211207ca;backdrop-filter:blur(6px);font-size:28px;border-radius:50%;border:1px solid #ffdfae}
+#glass input{appearance:none;position:absolute;z-index:5;inset:0;margin:0;width:100%;height:100%;opacity:0;cursor:ew-resize;touch-action:pan-y}
+#glass input::-webkit-slider-thumb{appearance:none;width:1px;height:100%}
+#glass:focus-within{outline:2px solid var(--light);outline-offset:5px}
+#glass .meta{position:absolute;z-index:2;bottom:4%;color:#fff4e2;text-shadow:1px 1px 4px #130801}
+#glass .earlier{left:5%}#glass .current{right:5%}
+#readings{font:400 13px/1.6 var(--mono);letter-spacing:.02em;color:var(--light);margin:0 0 1.5em}
+@media(max-width:1130px){
+ .hero{grid-template-columns:minmax(0,1.65fr) minmax(266px,1fr);gap:24px}
+ .hero-copy .tools{margin:17px 0}
+ .hero-copy .pick,.hero-copy .primary{padding:10px 12px;gap:8px}
+ .deck .tabs span{display:none}
+ .draft{gap:32px}
+}
+@media(max-width:940px){
+ header{min-height:84px}
+ .hero{grid-template-columns:1fr;padding-top:10px}
+ .hero-copy{padding-bottom:0}
+ .hero h1{font-size:clamp(44px,7.4vw,73px)}
+ .lead{max-width:44em;font-size:18px}
+ .draft{grid-template-columns:1fr 1fr;gap:28px}
+ .byline,.bar,.deck{flex-wrap:wrap}
+ #attachments.pair{grid-template-columns:1fr}
+ .audio{grid-template-columns:1fr}
+ .compare{gap:4vw}
+ .chapters{grid-template-columns:1fr}
+ .brand small{display:none}
+}
+@media(max-width:707px){
+ header,main,footer{width:90vw}
+ header{min-height:78px}
+ .brand{font-size:22px;letter-spacing:.3em}
+ nav>a:not(:last-child){display:none}
+ .cinema{border-radius:10px}
+ .cinema.tall{aspect-ratio:9/16}
+ .bar{margin-top:13px;gap:10px}
+ .bar .tabs{width:100%;display:grid;grid-template-columns:1fr 1fr}
+ .bar .tabs button{padding:9px 3px;text-align:center}
+ .tabs span{font-size:11px;margin-left:4px}
+ .play{font-size:13px;padding:.72em 1.1em}
+ .tall .play{left:50%;transform:translateX(-50%);white-space:nowrap}
+ .hero{gap:24px;padding:4px 0 32px}
+ .hero .lead{font-size:16px}
+ .hero h1{font-size:clamp(38px,10.8vw,62px)}
+ .hero .index,.meta{font-size:11px}
+ .chunk{padding:38px 0}
+ .deck{flex-direction:column;align-items:flex-start;gap:16px;margin-bottom:20px}
+ .draft{grid-template-columns:1fr;gap:24px;padding:21px 18px}
+ .byline{padding-bottom:18px}
+ .copyline{margin-top:22px;gap:12px}
+ .copyline span{font-size:11px}
+ .paging{margin-left:auto}
+ .compare{grid-template-columns:minmax(0,1fr);gap:28px}
+ .compare>div{grid-row:1}
+ .chapters button{grid-template-columns:3.7em 1fr;font-size:14px}
+ #gallery{grid-template-columns:1fr;gap:25px}
+ footer{flex-direction:column;gap:16px}
+ footer .note:last-child{text-align:left}
+ dialog{padding:10px}
+ dialog .bar .tools{margin:4px 0}
+ .pick,.primary{min-height:42px;font-size:14px;padding:10px 12px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="#film" aria-label="VĀYU release">VĀYU<small>FILM &amp; STILLS</small></a>
+  <nav aria-label="On this page">
+    <a href="#film">Film</a><a href="#drafts">Drafts</a><a href="#depth">Glass</a><a href="#stills">Stills</a>
+    <a href="https://playtime.sh/vayu" target="_blank" rel="noreferrer">Play VĀYU</a>
+  </nav>
+</header>
+<main>
+<section id="film">
+  <div class="hero">
+    <div>
+      <div class="cinema" id="cinema">
+       <video id="screen" playsinline preload="none" aria-label="Three feet away, a film of the trumpet simulation"></video>
+       <button class="play" id="watch"><svg viewBox="0 0 15 16" aria-hidden="true"><path d="M2 1 14 8 2 15Z"/></svg><span>Watch film</span></button>
+      </div>
+      <div class="bar">
+        <div class="tabs" aria-label="Video version" role="group">
+           <button id="wide" aria-pressed="true">Film <span>01:28</span></button>
+           <button id="tall" aria-pressed="false">Portrait <span>00:24</span></button>
+        </div>
+        <a id="captions" href="Vayu.en.srt" download>English captions ↓</a>
+      </div>
+    </div>
+    <div class="hero-copy">
+      <div class="index" id="type">VĀYU · B♭ trumpet</div>
+      <h1 id="name">Three feet away</h1>
+      <p id="synopsis" class="lead"></p>
+      <div class="tools">
+        <a class="primary dl" id="download" href="Vayu-X.mp4" download>Download for X</a>
+        <a class="pick dl" id="master" href="Vayu-4K.mp4" download>4K film</a>
+      </div>
+      <div id="size" class="note"></div>
+    </div>
+  </div>
+  <details>
+     <summary>Explore the film by scene</summary><div id="chapters" class="chapters"></div>
+  </details>
+  <details>
+     <summary>Listen to the performance</summary>
+     <div class="audio">
+        <audio preload="none" controls src="Three-feet-away.wav" aria-label="Stereo performance"></audio>
+        <div>
+          <div class="note">The audio comes from the same 88 seconds of breath, tongue, lip and valve movements. In <a href="https://playtime.sh/vayu" target="_blank" rel="noreferrer">VĀYU</a>, select <strong>Replay</strong>, then <em>Three feet away</em>. Use the menu to open the gesture file.</div>
+          <div class="file"><a href="Three-feet-away.wav" download>Stereo WAV · 24 bit</a><a href="Three-feet-away.sotto.json" download>Gestures</a></div>
+        </div>
+     </div>
+  </details>
+</section>
+<section id="drafts" class="chunk">
+  <div class="deck">
+    <div><div class="index">For X</div><h2>Post drafts</h2>
+      <p class="note">Choose one version. Attach the suggested media to each post. <a href="X-drafts.txt" download>Save all text ↓</a></p>
+    </div>
+    <div class="tabs" role="group" aria-label="Choose a draft">
+       <button id="one" aria-pressed="true">Single post</button><button id="series" aria-pressed="false">Thread <span>8 posts</span></button>
+    </div>
+  </div>
+  <div class="draft">
+    <div>
+      <div class="byline">
+        <div class="meta" id="count">Single post</div>
+        <div class="paging" id="paging" hidden>
+          <button id="prev" aria-label="Previous post">←</button>
+          <button id="next" aria-label="Next post">→</button>
+        </div>
+      </div>
+      <blockquote id="post" aria-live="polite"></blockquote>
+      <div class="copyline"><button class="primary" id="copy">Copy post</button><span id="length"></span></div>
+    </div>
+    <div class="preview">
+      <div class="meta" id="suggestion"></div>
+      <div id="attachments"></div>
+    </div>
+  </div>
+</section>
+<section id="depth" class="chunk compare">
+  <figure id="glass" aria-label="Glass arm, earlier and revised">
+    <img src="stills/12-Depth.jpg" loading="lazy" alt="The glass arm catches the light in front of the lungs.">
+    <img src="stills/11-Earlier.jpg" loading="lazy" alt="The arm disappears in front of the lungs in the earlier version.">
+    <span class="ticks"></span><span class="meta earlier">Earlier</span><span class="meta current">Revised</span>
+    <input type="range" value="42" min="0" max="100" id="divider" aria-label="Share of the earlier view" aria-describedby="compareGuide">
+  </figure>
+  <div>
+    <div class="index">Two versions · One breath</div>
+    <h2>Through glass</h2>
+    <div id="readings"></div>
+    <p class="lead">When the arm disappeared, the lungs seemed to float in front of the player. Now the light dims as it passes through thicker glass. The reflection follows the arm.</p>
+    <p class="note" id="compareGuide">Drag the divider or use the arrow keys. Both images use the same lens and take. In VĀYU, hover over the chest to see through the arm. Double-click to explore the lungs.</p>
+    <div class="file"><a href="stills/11-Earlier.jpg" download>Earlier</a><a href="stills/12-Depth.jpg" download>Revised</a></div>
+  </div>
+</section>
+<section id="stills" class="chunk">
+  <div class="deck"><div><div class="index">4K frame selections</div><h2>Inside the instrument</h2>
+  <p class="note">Open a still to read or copy its description. <a href="Alt-text.txt" download>Save all descriptions ↓</a></p></div></div>
+  <div id="gallery"></div>
+</section>
+</main>
+<footer>
+  <div class="note">VĀYU by Saurabh Arora · Built with OpenAI Codex<br>
+   <a href="https://playtime.sh/vayu#research" target="_blank" rel="noreferrer">Research</a> &nbsp; · &nbsp;
+   <a href="https://playtime.sh/vayu#credits" target="_blank" rel="noreferrer">Credits</a> &nbsp; · &nbsp;
+   <a href="Readme.txt">File guide</a></div>
+  <p class="note">Lung surfaces adapted from <a href="https://doi.org/10.5281/zenodo.22688904" target="_blank" rel="noreferrer">TotalSegmentator v3</a> by Jakob Wasserthal, University Hospital Basel, under
+  <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>. We fitted and simplified the surfaces and added synthetic airways.</p>
+</footer>
+<div id="notice" hidden role="status"></div>
+<dialog id="lightbox" aria-labelledby="detail">
+  <img id="large" alt="">
+  <div class="bar">
+     <span class="meta" id="detail"></span>
+     <div class="paging"><button aria-label="Previous still" id="back">←</button>
+       <button aria-label="Next still" id="forward">→</button>
+       <button aria-label="Close" id="dismiss">×</button>
+     </div>
+  </div>
+  <div class="bar">
+    <span id="description"></span>
+    <div class="tools"><button id="copyAlt" class="pick">Copy alt text</button>
+       <a id="saveImage" class="primary dl" download>Save JPG</a></div>
+  </div>
+</dialog>
+<script>
+const kit=/*release*/
+const el=id=>document.getElementById(id)
+const node=(tag,kind,txt)=>{
+ const v=document.createElement(tag)
+ if(kind)v.className=kind
+ if(txt)v.textContent=txt
+ return v
+}
+const video=el('screen'),listen=document.querySelector('audio'),modal=el('lightbox')
+const states=(id,q)=>el(id).setAttribute('aria-pressed',String(q))
+const on=(id,fn)=>el(id).addEventListener('click',fn)
+const browse=file=>'stills/'+file
+function saved(file,title){
+ const a=node('a','',title)
+ a.href=file;a.download=''
+ return a
+}
+let version=-1,pick=-1,shown=0
+function choose(i){
+ if(i===version)return
+ version=i
+ const q=kit.editions[i]
+ video.pause()
+ video.controls=false
+ video.src=q.file;video.poster=q.poster
+ video.replaceChildren()
+ const tr=node('track')
+ tr.kind='captions';tr.label='English';tr.srclang='en'
+ tr.src='data:text/vtt;charset=utf-8,'+encodeURIComponent(q.vtt)
+ video.appendChild(tr)
+ video.setAttribute('aria-label',q.title)
+ video.load()
+ el('watch').hidden=false
+ el('watch').querySelector('span').textContent=i?'Watch portrait':'Watch film'
+ el('cinema').classList.toggle('tall',!!i)
+ el('name').textContent=q.title
+ el('synopsis').textContent=q.lead
+ el('download').textContent=i?'Download portrait':'Download for X'
+ el('download').href=q.file
+ el('size').textContent=q.details
+ el('captions').href=q.captions
+ el('master').hidden=!!i||!kit.uhd
+ states('tall',!!i);states('wide',!i)
+}
+async function play(at){
+ listen.pause()
+ el('watch').hidden=true
+ video.controls=true
+ if(Number.isFinite(at))video.currentTime=at
+ try{await video.play()}catch(e){
+   if(e.name!=='AbortError')alertMessage('Use the download link to open the MP4.')
+ }
+}
+on('watch',()=>play())
+on('wide',()=>choose(0));on('tall',()=>choose(1))
+listen.addEventListener('play',()=>video.pause())
+video.addEventListener('play',()=>listen.pause())
+for(const [time,title,detail] of kit.chapters){
+ const btn=node('button')
+ const clock=node('time','',new Date(time*1000).toISOString().slice(14,19))
+ const body=node('span')
+ body.append(node('strong','',title),document.createTextNode(detail))
+ btn.append(clock,body)
+ btn.onclick=()=>{
+   choose(0)
+   el('film').scrollIntoView({block:'start'})
+   play(time)
+ }
+ el('chapters').append(btn)
+}
+let timer
+function alertMessage(text){
+ const toast=el('notice')
+ clearTimeout(timer)
+ toast.textContent=text;toast.hidden=false
+ timer=setTimeout(()=>toast.hidden=true,2250)
+}
+const feedback=new WeakMap()
+function clearFeedback(target){
+ const current=feedback.get(target)
+ if(current){clearTimeout(current.timer);target.textContent=current.old;feedback.delete(target)}
+}
+async function copy(text,target){
+ clearFeedback(target)
+ const old=target.textContent
+ let ok=false
+ try{await navigator.clipboard.writeText(text);ok=true}catch{
+   const v=document.createElement('textarea')
+   v.value=text
+   v.style.cssText='position:fixed;top:0;left:0;opacity:0'
+   ;(modal.open?modal:document.body).append(v)
+   v.select()
+   try{ok=document.execCommand('copy')}catch{}
+   v.remove()
+   target.focus({preventScroll:true})
+ }
+ if(ok){
+   target.textContent='Copied'
+   feedback.set(target,{old,timer:setTimeout(()=>clearFeedback(target),1400)})
+ }else window.prompt('Copy this text',text)
+}
+function show(i){
+ clearFeedback(el('copyAlt'))
+ shown=(i+kit.pictures.length)%kit.pictures.length
+ const item=kit.pictures[shown]
+ el('large').src=browse(item.file)
+ el('large').alt=item.alt
+ el('description').textContent=item.alt
+ el('detail').textContent=String(shown+1).padStart(2,'0')+' / '+item.title
+ el('saveImage').href=browse(item.file)
+ if(!modal.open)modal.showModal()
+}
+on('back',()=>show(shown-1));on('forward',()=>show(shown+1));on('dismiss',()=>modal.close())
+modal.addEventListener('click',e=>{if(e.target===modal)modal.close()})
+modal.addEventListener('keydown',e=>{
+   if(e.key==='ArrowLeft')show(shown-1)
+   if(e.key==='ArrowRight')show(shown+1)
+})
+on('copyAlt',e=>copy(kit.pictures[shown].alt,e.currentTarget))
+const image=(item,kind='tile')=>{
+ const tile=node('button',kind+(item.match?' square':''))
+ const img=node('img')
+ img.src='support/'+item.file
+ img.alt=item.alt
+ img.loading='lazy'
+ tile.setAttribute('aria-label','View '+item.title)
+ tile.append(img)
+ tile.onclick=()=>show(kit.pictures.findIndex(p=>p.name===item.name))
+ return tile
+}
+function draft(i){
+ clearFeedback(el('copy'))
+ pick=i
+ const thread=i>=0,q=thread?kit.thread[i]:kit.short
+ states('one',!thread);states('series',thread)
+ el('paging').hidden=!thread
+ el('prev').disabled=i<=0;el('next').disabled=i===kit.thread.length-1
+ el('post').textContent=q.text
+ el('count').textContent=thread?'Post '+(i+1)+' of '+kit.thread.length:'Single post'
+ el('length').textContent=q.length+' / 280'
+ const box=el('attachments')
+ box.replaceChildren()
+ box.classList.toggle('pair',q.images.length>1)
+ if(i<=0){
+    el('suggestion').textContent='Attach the film'
+    const preview=node('figure')
+    const tile=image(kit.pictures[0])
+    tile.onclick=()=>{choose(0);el('film').scrollIntoView();play()}
+    tile.setAttribute('aria-label','Watch the film')
+    const caption=node('figcaption','file')
+    caption.append(saved(kit.editions[0].file,'Vayu-X.mp4'),saved('Vayu.en.srt','Captions'))
+    preview.append(tile,caption)
+    box.append(preview)
+ }else if(q.images.length){
+    el('suggestion').textContent=q.images.length>1?'Attach both stills':'Attach this still'
+    for(const img of q.images){
+       const card=node('figure')
+       const caption=node('figcaption','file')
+       caption.append(saved(browse(img.file),img.file))
+       const alt=node('button','copyalt','Copy alt text')
+       alt.onclick=()=>copy(img.alt,alt)
+       card.append(image(img),caption,alt)
+       box.append(card)
+    }
+ }else{
+    el('suggestion').textContent='Close the thread'
+    box.append(node('div','note','The link opens the instrument. The score lives in Replay. You can also attach the portrait cut.'),
+       saved('Vayu-Portrait.mp4','Vayu-Portrait.mp4 ↓'))
+ }
+}
+on('one',()=>draft(-1));on('series',()=>draft(0))
+on('prev',()=>draft(pick-1));on('next',()=>draft(pick+1))
+on('copy',e=>copy(el('post').textContent,e.currentTarget))
+const divider=el('divider')
+function slide(){
+ el('glass').style.setProperty('--pos',divider.value+'%')
+ divider.setAttribute('aria-valuetext',divider.value+'% earlier, '+(100-divider.value)+'% revised')
+}
+divider.addEventListener('input',slide)
+slide()
+el('readings').textContent=kit.glass.time.toFixed(2)+' s  ·  '+kit.glass.gas.toFixed(2)+' L  ·  '+(kit.glass.pressure/1000).toFixed(2)+' kPa'
+kit.pictures.filter(item=>!item.match).forEach((item,i)=>{
+ const box=node('figure')
+ const cap=node('figcaption','file'),head=node('div')
+ head.append(node('span','',String(i+1).padStart(2,'0')),document.createTextNode(item.title))
+ cap.append(head,saved(browse(item.file),'JPG'))
+ box.append(image(item,'still'),cap)
+ el('gallery').append(box)
+})
+choose(0)
+draft(-1)
+</script>
+</body>
+</html>

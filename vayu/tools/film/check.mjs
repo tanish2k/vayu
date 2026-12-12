@@ -2,7 +2,7 @@
 // times and signal continuity separately from camera and image changes.
 import {spawn} from 'node:child_process'
 import {createHash} from 'node:crypto'
-import {readFileSync,writeFileSync,statSync,existsSync} from 'node:fs'
+import {readFileSync,writeFileSync,statSync,existsSync,openSync,readSync,closeSync} from 'node:fs'
 import {join} from 'node:path'
 import assert from 'node:assert/strict'
 import {fps,cutOf,cuts,nameOf,total,phaseAt} from './edit.mjs'
@@ -18,6 +18,28 @@ assert.equal(hash('engine/native/observer.wasm'),meta.engine)
 assert.equal(meta.fps,fps)
 assert.equal(meta.total,total)
 assert.equal(meta.rateStep*fps,meta.rate)
+const stamp=join(dir,'take.json')
+if(existsSync(stamp)){
+   const identity=JSON.parse(readFileSync(stamp,'utf8'))
+   assert.equal(identity.width,width)
+   assert.equal(identity.height,height)
+   assert.equal(identity.fps,fps)
+   assert.equal(identity.frames,total)
+   assert.equal(identity.capture,meta.path)
+   assert.equal(identity.score,meta.score)
+   assert.equal(identity.engine,meta.engine)
+   if(identity.exposure&&!process.argv.includes('--partial')){
+      const stream=createHash('sha256')
+      const fd=openSync('build/film/exposure.f32','r'),block=Buffer.allocUnsafe(2**22)
+      for(;;){
+         const k=readSync(fd,block,0,block.length,null)
+         if(!k)break
+         stream.update(block.subarray(0,k))
+      }
+      closeSync(fd)
+      assert.equal(stream.digest('hex'),identity.exposure)
+   }
+}
 const records=new Map()
 for(const line of readFileSync(join(dir,'frames.jsonl'),'utf8').trim().split('\n')){
     const m=JSON.parse(line)
@@ -28,7 +50,8 @@ if(!early)assert.equal(records.size,total)
 const count=records.size
 const path=i=>join(dir,nameOf(i)+'.png')
 const clips=cuts.filter(c=>c.begin<count).map(c=>({...c,p95:0,peak:0,at:-1,deltas:[],lo:255,hi:0}))
-const audit={width,height,count,voiced:0,polarity:[0,0],combinations:[],trace:0,contacts:0,pulses:0,clipped:0,frames:[]}
+const audit={width,height,count,exposures:0,voiced:0,jetSign:[0,0],combinations:[],trace:0,contacts:0,pulses:0,frames:[]}
+const header=Buffer.allocUnsafe(24)
 const combos=new Set()
 const delta=(a,b)=>Math.abs(a-b)
 let wasOpen=false
@@ -41,6 +64,12 @@ for(let i=0;i<count;i++){
     if(records.get(0).samples)assert.equal(row.samples,times(c.name).length)
     assert.equal(statSync(path(i)).size,row.size)
     assert.ok(row.size>4600)
+    const fd=openSync(path(i),'r')
+    assert.equal(readSync(fd,header,0,24,0),24)
+    closeSync(fd)
+    assert.equal(header.readUInt32BE(16),width)
+    assert.equal(header.readUInt32BE(20),height)
+    audit.exposures+=row.samples||1
     assert.ok(row.press.length===3&&row.press.every(v=>v>=-.01&&v<=1.01))
     for(const x of ['pressure','gap','opening','speed','hz','gas','lift','amp','lag'])
        assert.ok(Number.isFinite(row[x]),'Invalid '+x+' on '+i)
@@ -55,7 +84,7 @@ for(let i=0;i<count;i++){
        if(open&&!wasOpen)audit.pulses++
        if(!open)audit.contacts++
        wasOpen=open
-       audit.polarity[+(row.speed>=0)]++
+       audit.jetSign[+(row.speed>=0)]++
     }
     if((c.name==='paths'||c.name==='mechanism')&&row.press.every(x=>x<.08||x>.92))
        combos.add(row.press.map(v=>Math.round(v)).join(''))

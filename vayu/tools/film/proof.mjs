@@ -11,6 +11,30 @@ const browser=await chromium.launch({headless:true,executablePath:process.env.CH
    (existsSync(chrome)?chrome:undefined),args:['--mute-audio','--enable-unsafe-swiftshader']})
 const dir='build/film/proof-ui/'
 const target='Three-feet-away.sotto.json'
+// Compare every saved command without asking the assertion formatter
+// to print two multi-megabyte scores if one scalar is different.
+function compareScore(actual,source){
+    const saved=JSON.parse(readFileSync(actual)),control=JSON.parse(readFileSync(source))
+    let maximum=0,changes=0
+    function compare(a,b,path){
+        if(a===b)return
+        if(a&&b&&typeof a==='object'&&typeof b==='object'){
+           const keys=Object.keys(b)
+           assert.equal(Object.keys(a).length,keys.length,path)
+           for(const k of keys)compare(a[k],b[k],path+'.'+k)
+           return
+        }
+        // Platforms can round exp, log, pow or sin differently in the
+        // controller. No timing differences or missed commands allowed.
+        assert.ok(path.includes('.values.')&&Number.isFinite(a)&&Number.isFinite(b),path)
+        const difference=Math.abs(a-b)
+        assert.ok(difference<1e-14*Math.max(1,Math.abs(b)),path+' differs by '+difference)
+        maximum=Math.max(maximum,difference)
+        changes++
+    }
+    compare(saved,control,'take')
+    console.log('Score has',control.moves.length,'events. Floating differences',changes,'maximum',maximum)
+}
 const digest=f=>createHash('sha256').update(readFileSync(f)).digest('hex')
 mkdirSync(dir,{recursive:true})
 try{
@@ -35,7 +59,7 @@ try{
     assert.ok(name.startsWith('Three feet away')&&name.includes('1:28'),name)
     await click('#more')
     await download('#saveScore','from-player.sotto.json')
-    assert.deepEqual(JSON.parse(readFileSync(dir+'from-player.sotto.json')),JSON.parse(readFileSync('build/film/'+target)))
+    compareScore(dir+'from-player.sotto.json','build/film/'+target)
     // Import into this test profile, then start playback from the new take.
     await click('#more')
     const picker=page.waitForEvent('filechooser')
