@@ -230,3 +230,42 @@ test('The airway sensors preserve the audio and the pressure and flow directions
  const without=render(0),withSensors=render(2)
  assert.ok(without.every((x,i)=>x===withSensors[i]))
 })
+
+test('Compression at the rim changes the moving patch. Grip can also be isolated.',()=>{
+ const run=(rimForce,grip=1,rimWidth=3.15)=>{
+   const v=instrument()
+   live(v,'line',{pressure:0,rimForce,grip,rimWidth,motion:0,vibrato:0})
+   stream(v,4800)
+   v.event({type:'pose',values:{pressure:2190},initial:true,touch:-1})
+   const force=[],x=[],gap=[],hz=[]
+   const y=stream(v,34400,128,(m,j)=>{
+     if(j<26800)return
+     const b=170+keys.length
+     force.push(m[b]);x.push(m[b+1]);gap.push(m[b+6]);hz.push(m[b+9])
+     assert.equal(m[22],0)
+   })
+   return {y,x:median(x),f:median(force),hz:median(hz),gap:median(gap)}
+ }
+ const low=run(5),high=run(18),broad=run(18,1,5.2)
+ assert.ok(Math.abs(low.f-5)<.15&&Math.abs(high.f-18)<.15)
+ assert.ok(high.x>low.x+.7&&broad.x<high.x)
+ assert.ok(high.hz>low.hz+5&&low.gap>high.gap+.03)
+ const a=run(5,0),b=run(18,0)
+ assert.ok(a.y.every((x,i)=>x===b.y[i]))
+})
+test('A short physical tap has a different result with a slow breath',()=>{
+ const tap=props=>{
+   const v=instrument()
+   live(v,'line',{pressure:0,...props})
+   v.event({type:'pose',values:{pressure:2190},initial:true,touch:-1})
+   stream(v,3900)
+   v.event({type:'pose',values:{pressure:0},touch:0})
+   const y=stream(v,69700)
+   assert.ok(v.read()[13]<2)
+   assert.equal(v.read()[22],0)
+   return stats(y).peak
+ }
+ const air=tap({leadIn:288,attack:465,release:1220,shaping:.978,tonguing:.114,voiceOn:.92,letGo:.62,taper:.67})
+ const direct=tap({leadIn:0,attack:32,release:143,shaping:.376,tonguing:.72,voiceOn:.27,letGo:.41,taper:.32})
+ assert.ok(direct>.04&&air<direct*.19)
+})

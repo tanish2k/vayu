@@ -38,7 +38,9 @@ struct Controls {
     }
 };
 #include "Phrasing.h"
+#include "Rim.h"
 struct Human : Chest {
+    Rim rim;
     RNG rng,convection,nares;
     JetNoise lipJet,backbore;
     double shearStrength{},eddyStrength{};
@@ -85,6 +87,13 @@ struct Human : Chest {
         double breathPulse=sin(2*pi*pulsePhase)+.3*sin(4*pi*pulsePhase);
         double muscle=m*(.018*a+.009*b+.004*c0+.005*breathPulse);
         double tremor=m*(.0062*d+.0035*e+.0017*j+.0015*breathPulse);
+        bool brass=v[source]<.5&&v[tissue]>.5;
+        double coordination=brass?v[coordinate]:0.;
+        if(brass)rim.tick(v,rng.seed,breathPulse);
+        if(coordination){
+            muscle=mix(muscle,m*(.0117*a+.0048*rim.tendon+.0015*c0+.0065*breathPulse),coordination);
+            tremor=mix(tremor,rim.bend,coordination);
+        }
         breathe(v[capacity],v[glottis],v[sotto::recoil],v[pressure],v[inhale],v[balance],
                 1+muscle+.102*wave*wiggle,m*(.48*e+.32*j+.36*breathPulse));
         // A separate, open oral tract during inspiration.
@@ -97,7 +106,12 @@ struct Human : Chest {
         shearStrength=.0175*v[shear];
         eddyStrength=.026*v[eddy];
         fTarget=(v[source]==1?v[caneHz]:v[hz])*(1+tremor+.044*wiggle*sin(2*pi*phase-.72));
-        gTarget=v[gap]+m*(.015*k+.009*l+.003*j)+.049*wiggle*wave;
+        gTarget=v[gap]+mix(m*(.015*k+.009*l+.003*j),rim.pull,coordination)+.049*wiggle*wave;
+        const double indent=brass?rim.coupling:0.;
+        if(indent){
+            gTarget=limit(gTarget-.059*indent,-.46,1.61);
+            fTarget*=1.+.041*indent;
+        }
         pDiff=(pTarget-drive)/96.;
         fDiff=(fTarget-emb.hz)/96.;gDiff=(gTarget-emb.relax)/96.;
         emb.source=int(v[source]+.5);
@@ -110,6 +124,11 @@ struct Human : Chest {
         emb.lean=v[lean];emb.width=v[width];emb.thick=v[thick];
         emb.quality=v[quality];emb.weight=v[weight];emb.symmetry=v[asym];emb.depth=v[depth];
         emb.arch=v[arch];emb.stretch=v[stretch];emb.pivot=v[pivot];emb.contact=v[contact];
+        if(indent){
+            emb.weight*=1.-.054*indent;
+            emb.quality*=1.-.048*indent;
+            emb.lean*=1.-.035*indent;
+        }
         // Inhalation passes outside the cup. A corner leak vents a small
         // fraction of the flow into the room as a weak, broad jet source.
         leak=v[air]*1.9e-7*sqrt(2*fmax(0.,pTarget)/rho);
@@ -151,6 +170,7 @@ struct Human : Chest {
             s.lips.noiseForce=turb*jetForce;
         }
         double out=s.tick(drive,emb);
+        if(emb.source==0&&emb.tissue)rim.press+=s.cup.pc;
         if(s.tract.distributed){
             volume-=1000.*dt*s.tract.inlet;
             inspiration+=.00048*(-1000.*s.tract.inlet-inspiration);
@@ -183,7 +203,10 @@ struct Voice {
     Human human;
     Controls target,current;
     Phrasing phrasing;
-    void touch(int n){phrasing.touch(n,current,human.motor[4].x);}
+    void touch(int n){
+        if(n&&n!=-2)phrasing.hand.init(human.rng.seed);
+        phrasing.touch(n,current,human.motor[4].x);
+    }
     void place(double cupPeak){
         // With no remaining acoustic energy an idle player can prepare the
         // next aperture before the pressure rise. Preserve the state if live.
@@ -246,7 +269,10 @@ struct Voice {
             human.jawShape+=.035*(human.motor[6].x-human.jawShape);
             double shift=v[motion]*human.jawShape;
             double shape=limit(1.+.056*shift-.24*delta,.64,1.31);
-            a.aspiration(v[intake]*shape,h,v[corner],v[air],v[nasal],v[palate]);
+            double leak=v[corner];
+            if(human.emb.tissue&&human.emb.source==0&&v[grip]>0.)
+                leak*=exp(-.524*human.rim.coupling);
+            a.aspiration(v[intake]*shape,h,leak,v[air],v[nasal],v[palate]);
             double relax=smooth(h/.49);
             double dorsum=mix(v[tongue],.526-.141*delta+.033*shift,relax*.89);
             double place=mix(v[tonguePlace],.947-.15*fabs(delta)-.026*shift,relax*.938);

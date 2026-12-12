@@ -24,6 +24,14 @@ struct Scope {
                 for(int j=0;j<10;j++)blade[j]=l.reed.gapAt(j)*1000.;
                 blade[10]=l.reed.force;blade[11]=l.reed.load;
                 blade[12]=l.reed.touch;blade[13]=l.reed.attached?1:0;
+            }else{
+                const auto &r=v.human.rim;
+                blade[0]=r.actual;blade[1]=r.x*1000.;blade[2]=r.load;
+                blade[3]=r.areaMM;blade[4]=r.coupling;blade[5]=r.creep*1000.;
+                blade[6]=v.human.emb.relax;blade[7]=v.human.emb.quality;
+                blade[8]=r.velocity*1000.;blade[9]=v.human.emb.hz;
+                blade[10]=l.touchForce*1000.;blade[11]=l.openFraction;
+                blade[12]=l.jetPower;blade[13]=l.tissuePower;
             }
         }
         void player(const Voice &v){
@@ -174,9 +182,7 @@ struct Scope {
         extra[4]=v.human.recoil;extra[5]=v.human.exertion;
         extra[6]=v.human.alveolar;extra[7]=v.s.tract.distributed?fmax(0.,v.human.inspiration):v.human.intakeRate;
         extra[8]=v.human.overload;extra[9]=v.human.demand;
-        if(v.human.emb.source==1){
-            for(int j=0;j<14;j++)extra[10+j]=mix(a.blade[j],b.blade[j],w);
-        }
+        for(int j=0;j<14;j++)extra[10+j]=mix(a.blade[j],b.blade[j],w);
         if(v.s.pipe.ported){
             for(int j=0;j<holesCount;j++){
                 auto &p=v.s.pipe.board.ports[j];

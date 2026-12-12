@@ -199,6 +199,7 @@ click('help',()=>open('Playing Sotto',`
 <h3>Play by hand</h3>
 <p>Hold <strong>Space</strong> to blow. Hold <strong>Shift</strong> to inhale. Use <strong>Latch</strong> to keep blowing while you adjust a control. Press <strong>Esc</strong> to stop.</p>
 <p>Drag any knob vertically. Double-click to restore its default. On a pipe, move across the pad to change lip tension. Move up to add air. Some settings give only breath.</p>
+<p>On a straight tube, choose <strong>Air</strong> for an extended breath, <strong>Bloom</strong> for a softer attack or <strong>Direct</strong> for short taps. Hold the key long enough to let the lips speak. These choices adjust the movement of the player. You can fine tune the gesture in Build → Player.</p>
 <h3>Willow</h3>
 <p>Play D3 to B♭5 at concert pitch. Choose <strong>Pads</strong> for direct fingering. Tap to lift a pad, drag to uncover part of a hole and hold Space to blow. The first pad is the small register vent. Use Build → Instrument to move a hole, change its size or vary the height of its chimney. In the Holes view, drag a point sideways to move it along the bore or up to widen it.</p>
 <p>Jaw pressure closes the reed. A longer free span softens it. The Reed view slows the motion of a measured cycle. Contact shows the reed settling against the curved mouthpiece. Some breath and finger combinations squeak or remain silent.</p>
@@ -208,6 +209,8 @@ click('help',()=>open('Playing Sotto',`
 <p>Use Build → Player for attack and release times. Breath lead lets air through the lips before a note. First motion sets how far the player moves toward a separate starting posture. Tonguing shapes the initial consonant. Lip support helps keep pitch steady as the air fades. Slur effort changes how far the lips move to leave a resonance.</p>
 <h3>See inside</h3>
 <p>Drag the model to orbit. Use + or − to zoom. Double-click to restore the view. Pause freezes the display alone. In Section, warmer colors indicate compression. Blue indicates rarefaction. Profile edits the bore.</p>
+<p>Airway shows the path to the mouthpiece. Hover over a passage to read its pressure, flow and area. Blue air is below room pressure. To explore the nasal passages, choose Distributed under Build → Player and raise Nasal intake. Hold Shift.</p>
+<p>Choose Coupled for an independently moving upper and lower lip. Increase Rim coupling to hear the effect of Hand force. Try changing the contact width and inner radius in Build → Instrument.</p>
 <p>Lengths and radii use different display scales. The lips are a schematic. When the pitch is steady, Section and Lips track one cycle in slow motion. Between tones they show the latest sample.</p>
 <h3>Position the player</h3>
 <p>Open Build → Room. Drag the orange dot to place the instrument, then turn the bell with Aim. The mouth and aperture have separate paths to each ear. Room controls the amount of reflected sound.</p>
@@ -261,6 +264,7 @@ file.onchange=async()=>{
 
 // Physical controls
 const labels:Record<string,string>={
+ grip:'Rim coupling',rimRadius:'Inner radius',rimWidth:'Contact width',padDepth:'Lip pad depth',rimForce:'Hand force',coordinate:'Coordination',
  tractLength:'Path length',tonguePlace:'Tongue position',wallMass:'Wall mass',corner:'Lip corner leak',intake:'Mouth intake',drawArea:'Inlet glottis',
  nasal:'Nasal intake',palate:'Palate leak',shear:'Jet noise',eddy:'Edge noise',bodySound:'Wall sound',
  axialMass:'Forward mass',roll:'Lip rotation',wet:'Film damping',recruit:'Strain stiffening',channelArea:'Channel volume',contraction:'Jet contraction',
@@ -288,13 +292,13 @@ function configureControls(){
  el('graph').setAttribute('aria-label',v.holes?'Hole positions and radii. Drag a point right to move it down the tube or up to widen it.':'Bore radius at each section. Drag a point up to widen the bore.')
  makeDials()
 }
-const shapeSet=new Set([...portKeys,'facing',...shapeKeys,'length','cup','throat','neck','horn','station','loop1','loop2','loop3'])
-const percent=['tonguePlace','shear','eddy','bodySound','contraction','nasal',...holes.map(i=>'lift'+i),'tip','jaw','adhesion','vena','actionTime','hardware','station','letGo','voiceOn','balance','sway','tonguing','slurring','shaping','support','taper','tongue','seal','motion','air','vibrato','room','valve1','valve2','valve3']
-const mm=['tractLength',...portKeys,'freeSpan','facing','gap','lean','thick','depth','width','arch','length','radius','throat','neck','loop1','loop2','loop3',...shapeKeys]
-const units=(k:string)=>k==='caneHz'?'Hz':k==='caneK'?'kPa/mm':['caneArea','glottis','drawArea','corner','intake','palate'].includes(k)?'mm²':k==='aim'||k==='azimuth'?'°':k==='decay'?'s':k==='space'?'m':k==='attack'||k==='release'||k==='leadIn'?'ms':k==='pressure'?'kPa':k==='hz'||k==='pulse'?'Hz':k==='mouth'||k==='cup'?'cm³':k==='capacity'?'L':k==='distance'?'m':percent.includes(k)?'%':mm.includes(k)?'mm':''
+const shapeSet=new Set([...portKeys,'facing','rimRadius','rimWidth',...shapeKeys,'length','cup','throat','neck','horn','station','loop1','loop2','loop3'])
+const percent=['grip','tonguePlace','shear','eddy','bodySound','contraction','nasal',...holes.map(i=>'lift'+i),'tip','jaw','adhesion','vena','actionTime','hardware','station','letGo','voiceOn','balance','sway','tonguing','slurring','shaping','support','taper','tongue','seal','motion','air','vibrato','room','valve1','valve2','valve3']
+const mm=['rimRadius','rimWidth','padDepth','tractLength',...portKeys,'freeSpan','facing','gap','lean','thick','depth','width','arch','length','radius','throat','neck','loop1','loop2','loop3',...shapeKeys]
+const units=(k:string)=>k==='rimForce'?'N':k==='caneHz'?'Hz':k==='caneK'?'kPa/mm':['caneArea','glottis','drawArea','corner','intake','palate'].includes(k)?'mm²':k==='aim'||k==='azimuth'?'°':k==='decay'?'s':k==='space'?'m':k==='attack'||k==='release'||k==='leadIn'?'ms':k==='pressure'?'kPa':k==='hz'||k==='pulse'?'Hz':k==='mouth'||k==='cup'?'cm³':k==='capacity'?'L':k==='distance'?'m':percent.includes(k)?'%':mm.includes(k)?'mm':''
 const factor=(k:string)=>/^at\d+$/.test(k)?v.length*.01:k==='pressure'?.001:percent.includes(k)?100:1
 const decimals=(k:string)=>['aim','azimuth'].includes(k)||percent.includes(k)||['length','mouth','leadIn','attack','release','loop1','loop2','loop3'].includes(k)?0:k==='gap'?3:k==='hz'?1:2
-const fmt=(k:string,x:number)=> (x*factor(k)).toFixed(decimals(k))+(units(k)?(units(k)==='%'?'':' ')+units(k):'')
+const fmt=(k:string,x:number)=> (Math.abs(x*factor(k))<.5*10**(-decimals(k))?0:x*factor(k)).toFixed(decimals(k))+(units(k)?(units(k)==='%'?'':' ')+units(k):'')
 function limits(k:string){
  let {min:lo,max:hi}=panel[idx[k]]
  if(k==='length'&&v.horn)lo=920
@@ -396,7 +400,10 @@ function buildEditor(){
     '<p>Jaw pressure closes the reed. Free span sets how much of the reed can bend. Move Tongue tip toward the reed to touch it, then draw it back to feel adhesion.</p>'+
     group('Live phrasing',['leadIn','attack','release','tonguing','shaping','slurring','support','taper']):
     selector('tissue','Lip motion','Hinged','Coupled')+group('Embouchure',['hz','gap','width','thick','lean','depth','weight','quality','asym','arch','stretch','contact','pivot'])+
-    (v.tissue>.5?group('Tissue and jet',['axialMass','roll','wet','recruit','channelArea','contraction']):'')+
+    (v.tissue>.5?group('Grip',['rimForce','padDepth','grip'])+
+    '<p>Hand force presses the rim into the lips. Rim coupling sets how much compression changes tension, opening and leakage.</p>'+
+    (!v.horn?selector('coordinate','Gesture','Classic','Breath arc'):'')+
+    group('Tissue and jet',['axialMass','roll','wet','recruit','channelArea','contraction']):'')+
     group('Live phrasing',['leadIn','attack','release','voiceOn','tonguing','shaping','slurring','support','letGo','taper']))+group('Expression',['motion','vibrato','pulse'])
  const ports=v.holes?'<section class="holes"><div class="portSelect"><label for="holeNumber">Tone hole</label><select id="holeNumber">'+
    holes.map(i=>'<option value="'+i+'" '+(i===chosenPort?'selected':'')+'>'+(i===0?'Register vent':'Hole '+i)+'</option>').join('')+'</select></div>'+
@@ -406,12 +413,13 @@ function buildEditor(){
     '<p>First mode and stiffness refer to a 25 mm free span. Facing height is the opening before the lower lip loads the reed.</p>':''
  area.innerHTML=tab==='player'?tract:tab==='body'?
  group('Tube',['length','radius','loss','warp'])+ports+group('Mouthpiece',['cup','throat','neck'])+sourcePanel+
+ (v.source===0&&v.tissue>.5?group('Rim',['rimRadius','rimWidth'])+'<p>Inner radius and contact width set the surface pressing against the lips. Set the hand force under Player.</p>':'')+
  (v.horn?group('Valves',['valve1','valve2','valve3','loop1','loop2','loop3','station','portSpan','actionTime','hardware'])+
  '<p>Location moves the three valves along the straight section. Stroke is measured in bore diameters. Travel time controls piston speed. Mechanism sets the level of the moving parts.</p>'+group('Bore profile',shapeKeys.filter(k=>k!=='radius')):v.holes?'':'<p>Choose a flared instrument to edit the full bore and valve loops.</p>'):
  '<canvas id="listener" aria-label="Overhead listening position. Drag the orange dot to move the sound source."></canvas><p>Drag the orange dot to place the instrument. The two white marks are your ears. Aim turns the bell away from you.</p>'+
  group('Placement',['distance','azimuth','aim','sway'])+group('Acoustics',['space','decay','room','gain'])+
  '<p>Distance is measured from the opening. Width sets the room size. Decay is the low-frequency reverberation time. Gain affects the microphone alone.</p>'
- for(const key of ['airway','tissue']){
+ for(const key of ['airway','tissue','coordinate']){
     const select=el<HTMLSelectElement>(key)
     if(select)select.onchange=()=>{
       const offset=area.scrollTop
@@ -509,8 +517,21 @@ function renderPlay(){
  button('byHand').setAttribute('aria-pressed',String(handMode));button('byKey').setAttribute('aria-pressed',String(!handMode))
  show('how',!handMode||!!v.holes);show('handTools',handMode&&trumpet);followMark();register.value=String(note)
  text('how',handMode&&v.holes?'Tap a pad · drag up to open':playable?'Concert pitch · Z / X octave':'Drag up for more air · right for more tension')
- el('modeRow').innerHTML=playable?['Soft','Open','Bright'].map((s,i)=>'<button class="'+(style===i?'on':'')+'">'+s+'</button>').join(''):''
- $('#modeRow button').forEach((b,i)=>b.onclick=()=>{style=i;renderPlay();playRecipe(note,1.)})
+ const names=playable?['Soft','Open','Bright']:['Air','Bloom','Direct']
+ el('modeRow').innerHTML=names.map((s,i)=>'<button aria-pressed="'+(style===i)+'" class="'+(style===i?'on':'')+'">'+s+'</button>').join('')
+ $('#modeRow button').forEach((b,i)=>b.onclick=()=>{
+   style=i
+   if(playable){renderPlay();playRecipe(note,1.);return}
+   const arc=['attack','release','leadIn','voiceOn','shaping','tonguing','letGo','taper']
+   const opt:Pose=i===0?{leadIn:288,attack:465,release:1220,shaping:.978,tonguing:.114,voiceOn:.92,letGo:.62,taper:.67}:
+     i===2?{leadIn:0,attack:32,release:143,shaping:.376,tonguing:.72,voiceOn:.27,letGo:.41,taper:.32}:{}
+   if(playing)stopTake()
+   for(const k of arc){
+      v[k]=baseline[k]=opt[k]??patch.body[k]??defaults[k];delete overrides[k]
+   }
+   refresh();sync()
+   $('#modeRow button').forEach((n,j)=>{n.classList.toggle('on',i===j);n.setAttribute('aria-pressed',String(i===j))})
+ })
  const area=el('playing')
  if(v.holes&&handMode)return drawPads(area)
  if(playable&&!handMode){
@@ -913,7 +934,9 @@ function paint(){
    const reed=p.source===1
    const opening=Math.max(0,data?.[5]??p.gap)
    const contact=(data?.[181+panel.length]??0)
-   text('legend', (reed?'Tip ':'Opening ')+opening.toFixed(2)+' mm  ·  '+(reed?'Contact '+contact.toFixed(2)+' N  ·  ':'')+(data?.[161+panel.length]?'slow phase':'sampled'))
+   const force=data?.[170+panel.length]??p.rimForce
+   const grip= !reed&&p.tissue>.5&&p.grip>0?'Rim '+force.toFixed(1)+' N  ·  ':''
+   text('legend', (reed?'Tip ':'Opening ')+opening.toFixed(2)+' mm  ·  '+(reed?'Contact '+contact.toFixed(2)+' N  ·  ':grip)+(data?.[161+panel.length]?'slow phase':'sampled'))
  }
 }
 function sceneDirty(home=false){

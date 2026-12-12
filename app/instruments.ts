@@ -64,11 +64,12 @@ export function fitBoard(p:Pose){
 export type Patch={keyboard?:[number,number],id:string,name:string,type:string,phrase:string,body:Pose,color:string}
 export const patches:Patch[]=[
   {id:'line',name:'Straight tube',type:'LIP · CYLINDER',phrase:'threshold',color:'#d9984f',body:{
-    ...players[0],pressure:2190,room:.33,distance:.914,decay:.49,gain:2.72,air:.96,motion:1.,vibrato:.134,
-    attack:144,release:655,voiceOn:.67,tonguing:.26,beginGap:.183,beginHz:-.044,beginQ:-.12,
-    endHzA:.007,endHzB:-.041,endQ:.02,endStretch:.015,endLean:.034,endGapA:.041,endGapB:.127,taper:.72}},
+    ...players[0],pressure:2190,room:.33,distance:.914,decay:.49,gain:2.72,air:1.043,motion:1.,vibrato:.134,
+    grip:1,coordinate:1,rimForce:7.35,attack:356,release:697,leadIn:83,voiceOn:.87,shaping:.894,tonguing:.176,
+    beginP:.885607,beginSag:-.136926,beginGap:-.006501,beginHz:.099103,beginQ:.246939,beginStretch:-.0925,beginLean:.05015,
+    endHzA:-.003,endHzB:-.046,endQ:.073,endStretch:.015,endLean:.114,endGapA:.091,endGapB:.046,taper:.72}},
   {id:'copper',name:'Wide bore',type:'LIP · CYLINDER',phrase:'air',color:'#c87653',body:{
-    ...faces[11],pressure:2110,room:.32,distance:.91,decay:.52,gain:2.31,air:.87,motion:.94,vibrato:.11,
+    ...faces[11],pressure:2110,grip:.83,coordinate:1,room:.32,distance:.91,decay:.52,gain:2.31,air:.87,motion:.94,vibrato:.11,
     attack:116,release:578,tonguing:.29,beginGap:.134,beginHz:-.026,
     endHzA:.01,endHzB:-.032,endQ:.013,endStretch:.011,endLean:.034,endGapA:.067,endGapB:.126,taper:.63}},
   {id:'bb',keyboard:[52,82],name:'B♭ trumpet',type:'LIP · THREE VALVES',phrase:'blue',color:'#e3b558',body:{...bb,...normal[6].settings,room:.36,motion:.59,air:.9,vibrato:.077}},

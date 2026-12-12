@@ -23,12 +23,30 @@ struct Phrasing {
         elapsed=0;
     }
     #include "Tonguing.inc"
+    #include "Close.inc"
     void move(Controls &dest){
         if(state==idle)return;
         auto d=dest.v;
         const double a=d[tonguing],r=d[shaping],t=elapsed+.5;
         if(elapsed<60000)elapsed++;
         if(d[source]==1){reedGesture(d,t,a,r);return;}
+        if(d[coordinate]>.5&&d[tissue]>.5&&d[horn]<.5&&d[holes]<.5){
+            intimate(d,t,a,r);
+            for(int k=0;k<count;k++)dest.set(k,d[k]);
+            return;
+        }
+        // The load on the rim tends to lead the acoustic attack. At the
+        // end the grip follows the pressure down and prepares to reset.
+        if(d[sotto::tissue]>.5&&d[grip]>0.){
+            if(state==strike){
+                double rise=d[leadIn]+.786*d[attack]+22.;
+                double x=1.-smooth(t/rise);
+                d[rimForce]*=1.-r*(.253+.051*choice)*x*(1.-latent);
+            }else if(state==tail){
+                double x=t/fmax(12.,d[release]);
+                d[rimForce]*=1.-r*.228*smooth((x-.277)/.638)*(1.-smooth((x-1.)/.21));
+            }
+        }
         if(state==tail){
             if(d[inhale]>.001||d[pressure]>.01){state=idle;return;}
             const double dur=d[release]*(1.+.15*r*choice);

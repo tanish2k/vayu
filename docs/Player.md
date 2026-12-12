@@ -8,6 +8,8 @@ The glass model unfolds the airway to fit the display. The lengths of different 
 
 ## The opening note
 
+For live playing, try **Air**, **Bloom** or **Direct**. I used the [DigiMouth measurements](DigiMouth.md) to improve the attack and the small changes in a hold. **Hand force** controls the pressure of the rim against the lip tissue. **Rim coupling** changes how much of the motion transfers to the vibrating patch.
+
 The full 13.117 seconds come from one simulation. The score contains movement and effort. It has no target audio envelope, waveform or pitch correction. A listener sits 0.914 m from the open end. The player's face is farther away.
 
 | Event or measure | First release of Threshold |
@@ -83,7 +85,7 @@ The solver reduces the two pressure equations to a 2 × 2 system. Substituting t
 | Upper lip forward | 44 | 62 | 42 |
 | Lower lip forward | 5 | 13 | 25 |
 | Opening | −25 | −10 | −6 |
-| Swept flow | 116 | 124 | 126 |
+| Swept flow | 116 | 124 | 127 |
 | Total flow | 46 | 30 | 40 |
 
 These are checks of ordering and magnitude. They are different players, lip sizes, instruments, dynamics and pitches. In the experiment the horizontal displacement comes from projected lip area divided by the height at the rim. The model reports the *tip*. For a triangular projection, halving tip travel gives a first estimate of mean travel. Even with this adjustment the sustained crest has too much axial movement relative to the opening. At other instants, particularly near onset and release, the total flow can lag cup pressure. The changing impedance near a resonance matters.

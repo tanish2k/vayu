@@ -1,4 +1,5 @@
 import * as T from 'three'
+import panel from './generated/controls.json'
 import {airwayView} from './airway'
 import {willowBody,reedDetail} from './reed'
 import {clamp,positions,shapeKeys,portKeys,idx} from './instruments'
@@ -115,6 +116,7 @@ export class Sculpture{
   airProbe?:(x:number,y:number,w:number,h:number,m?:Float32Array)=>string
   dynamics:((m?:Float32Array)=>void)[]=[]
   lipUpdates:(()=>void)[]=[]
+  compression=0
   lipData=[0,0,0,0]
   oral=[.5,0]
   cloud?:T.Points
@@ -202,12 +204,20 @@ export class Sculpture{
     const g=new T.Group();g.position.set(x,y,z);g.scale.setScalar(scale);this.root.add(g)
     const c=slice?2.82:0
     const outer=[[.014,.225],[0,.244],[.001,.272],[.016,.291],[.042,.297],[.103,.295],[.134,.283],[.144,.258],[.169,.255],[.202,.243],[.223,.239],[.266,.22],[.32,.202],[.377,.151],[.44,.113],[.489,.101],[.53,.111],[.562,.114],[.587,.105],[.601,.101],[1.012,.084],[1.012,.066],[.6,.054],[.44,.042],[.395,.044],[.354,.06],[.306,.108],[.265,.155],[.2,.194],[.153,.207],[.063,.214],[.014,.225]]
-    const profile=outer.map(([a,b])=>[a*(.98+.076*(this.body.cup-1.6)),b])
+    const active=this.body.tissue>.5
+    const inner=active?.225*(this.body.rimRadius/8.35):.225
+    const width=active?this.body.rimWidth/3.15:1.
+    const profile=outer.map(([a,b])=>{
+      const amt=clamp((.421-a)/.294)
+      const rad=inner+Math.min(b-.225,0)*inner/.225+Math.max(0,b-.225)*width
+      return [a*(.98+.076*(this.body.cup-1.6)),b+(rad-b)*amt]
+    })
     turned(g,profile,this.steel,0,0,c)
     if(!slice){
       for(const a of [.153,.164])ring(g,[a,0,0],.257,.004,this.dark)
       for(const a of [.517,.536,.554])ring(g,[a,0,0],.111,.005,this.steel)
     }
+    return g
   }
   trumpet(){
     const g=this.root,m=this.brass,t=this.steel,h=this.highlight,d=this.dark
@@ -354,7 +364,9 @@ export class Sculpture{
         const x=clamp(this.lipData[j]*.14-.195,-.44,.64)+offset*.44
         const dc=Math.max(0,-this.lipData[1]-this.lipData[3])*.5
         const y=clamp((this.lipData[j+1]+dc)*.217,-.22,.456)
-        contour[6]=[-.081+.13*x,sign*(.55+.26*y)]
+        contour[4]=[-.245+offset-this.compression,sign*.751]
+        contour[5]=[-.198+offset-.91*this.compression,sign*.62]
+        contour[6]=[-.081+.13*x-.66*this.compression,sign*(.55+.26*y)]
         contour[7]=[.046+.51*x,sign*(.395+.52*y)]
         contour[8]=[.139+.86*x,sign*(.188+.787*y)]
         contour[9]=[x+.119,sign*(y+.05)]
@@ -383,7 +395,8 @@ export class Sculpture{
       arch[7][0]=-1.277+.218*s
       dorsum()
     })
-    this.mouthpiece(-.226,0,0,3.24,true)
+    const cup=this.mouthpiece(-.226,0,0,3.24,true)
+    this.lipUpdates.push(()=>cup.position.x=-.226-this.compression)
     const inner=.23
     turned(g,[[2.48,inner],[2.48,.34],[2.91,.36],[3.17,.308],[3.4,.3],[3.4,inner],[2.48,inner]],this.brass,0,0,2.82)
     for(let j=0;j<128;j++)this.wave.push([-.038+j*.0262,0,.033])
@@ -397,6 +410,7 @@ export class Sculpture{
     if(this.lipUpdates.length){
       const open=values?values[5]:Math.max(0,this.body.gap)
       for(let i=0;i<4;i++)this.lipData[i]=values?values[6+i]:(i%2?open/2:this.body.lean)
+      this.compression=values&&this.body.tissue>.5?clamp(values[174+panel.length]*.082,-.11,.144):0
       if(values)this.oral=[values[160+idx.tongue],values[31]]
       for(const fn of this.lipUpdates)fn()
     }

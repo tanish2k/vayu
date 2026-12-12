@@ -245,3 +245,4 @@ button.solid{padding:0 16px}
  .status{font-size:0;gap:0}.tabs button{padding:0 clamp(2px,1.25vw,6px)}.tabs{gap:0}
 }
 @media (max-width:408px){.status{display:none}.tabs button{font-size:8px}}
+@media(max-width:1020px){#how{display:none}}
