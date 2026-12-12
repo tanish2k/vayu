@@ -1,5 +1,7 @@
 import {BufferGeometry,BufferAttribute,DynamicDrawUsage} from 'three'
 
+import {enclose} from './moving'
+
 // One Catmull-Clark step after posing. Keep face and edge adjacency constant.
 // A single continuous surface preserves the contour at the wrists and elbows.
 export class Surface extends BufferGeometry {
@@ -93,7 +95,7 @@ export class Surface extends BufferGeometry {
     }
     this.attributes.position.needsUpdate=true
     this.attributes.normal.needsUpdate=true
-    this.boundingSphere=null;this.boundingBox=null
+    enclose(this)
   }
 }
 

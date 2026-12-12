@@ -15,6 +15,7 @@ async function start(){
  let scale=test?1:Math.min(devicePixelRatio,Math.sqrt(2360000/(innerWidth*innerHeight)))
  const size=()=>world.size(innerWidth,innerHeight,scale)
  size()
+ world.prime()
  addEventListener('resize',size)
  document.addEventListener('visibilitychange',()=>{void engine.visibility()})
  addEventListener('pagehide',e=>{if(!e.persisted)engine.dispose()})
@@ -32,7 +33,7 @@ async function start(){
  }
  const frame=(time:number)=>{
     const dt=now?Math.min(.06,Math.max(0,(time-now)/1000)):0
-    if(now)times.push(time-now)
+    if(test&&now)times.push(time-now)
     now=time
     clock+=dt
     render(clock,dt)
@@ -51,7 +52,8 @@ async function start(){
  }
  if(live){
    void engine.standby()
-   play()
+   if(test&&options.has('cue'))render(0,0)
+   else play()
  }else world.test()
  if(test)Object.assign(window,{vayu:{ui,d,test:world.test.bind(world),engine,world,entry,render,times,play,pause,hit,skip,
       lens,renderer,view,player,room,bench,scene,horn,lungs,throat,air,state}})

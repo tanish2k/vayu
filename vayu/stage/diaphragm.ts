@@ -1,4 +1,5 @@
 import {BufferGeometry,BufferAttribute,Group,Mesh,ShaderMaterial,DynamicDrawUsage,AdditiveBlending,DoubleSide,Vector3} from 'three'
+import {normals} from './moving'
 import {V,clamp,mix,soft} from './space'
 import {excursion,type Motion} from '../../engine/pulmonary'
 import type {State} from './state'
@@ -137,6 +138,6 @@ export class Diaphragm{
          a.setXYZ(i,b.getX(i)*v.x,b.getY(i)-v.delta*this.axial[i],29+(b.getZ(i)-29)*v.z)
      }
      a.needsUpdate=true
-     g.computeVertexNormals();g.boundingBox=null;g.boundingSphere=null
+     normals(g)
   }
 }

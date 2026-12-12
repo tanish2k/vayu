@@ -1,4 +1,5 @@
 import {Mesh,Group,Vector3,ShaderMaterial,AdditiveBlending,DoubleSide,FrontSide,BufferGeometry,BufferAttribute,DynamicDrawUsage,CustomBlending,OneFactor,ZeroFactor,ConstantAlphaFactor} from 'three'
+import {enclose} from './moving'
 import stress from './stress.glsl'
 import {V,X,Y,Z,diff,mix,range,clamp,plane} from './space'
 import {Forms,full,curve,contents} from './forms'
@@ -313,6 +314,6 @@ export class Lungs{
       a.setXYZ(i,p.x,p.y,p.z)
    }
    a.needsUpdate=true
-   g.boundingSphere=null;g.boundingBox=null
+   enclose(g)
  }
 }

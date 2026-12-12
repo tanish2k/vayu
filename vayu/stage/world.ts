@@ -86,6 +86,25 @@ export class World{
    this.scene.add(this.bench,this.horn.root,this.lungs.root,this.throat.root,this.oral.root)
    this.lens.glass.add(this.player.skin)
  }
+ prime(){
+   // The GPU driver can defer pipeline creation until the first
+   // draw. Warm every inspection material on an offscreen pixel.
+   // Keep geometry that needs acoustic data unconnected until live.
+   const {renderer:r}=this
+   this.pose(0,1,true,1,1,1)
+   this.aim(entry(introLength,16/9).view)
+   this.oral.jet.mesh.visible=true
+   this.column.root.visible=true
+   for(const v of this.throat.sinuses){
+      v.root.visible=true
+      v.sac.frustumCulled=false
+   }
+   r.setRenderTarget(this.lens.base)
+   r.setScissor(0,0,1,1);r.setScissorTest(true)
+   r.render(this.scene,this.view)
+   r.setScissorTest(false);r.setRenderTarget(null)
+   for(const v of this.throat.sinuses)v.sac.frustumCulled=true
+ }
  size(width:number,height:number,scale=1){
    this.width=width;this.height=height;this.scale=scale
    this.view.aspect=width/height

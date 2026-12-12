@@ -1,5 +1,6 @@
 import {Vector3,BufferGeometry,BufferAttribute,DynamicDrawUsage,Mesh,Material,CatmullRomCurve3} from 'three'
 import {V,Q,X,Y,Z,range,clamp,diff,plane} from './space'
+import {enclose} from './moving'
 import {full} from './forms'
 
 // Parallel-transport frame along an articulated centreline. 'x' is the
@@ -10,6 +11,8 @@ export class Duct extends Mesh<BufferGeometry>{
  depth:Float32Array
  indexOf:Float32Array
  flow:Float32Array
+ private sn:Float64Array
+ private cs:Float64Array
  constructor(readonly steps:number,readonly sides:number,material:Material,name:string){
    const g=new BufferGeometry(),idx:number[]=[]
    const count=(steps+1)*sides
@@ -31,6 +34,8 @@ export class Duct extends Mesh<BufferGeometry>{
    this.depth=new Float32Array(steps+1)
    this.flow=new Float32Array(steps+1)
    this.indexOf=new Float32Array(steps+1)
+   this.sn=Float64Array.from({length:sides},(_,j)=>Math.sin(full*j/sides))
+   this.cs=Float64Array.from({length:sides},(_,j)=>Math.cos(full*j/sides))
  }
  populate(path:Vector3[]){
    const track=new CatmullRomCurve3(path,false)
@@ -41,7 +46,8 @@ export class Duct extends Mesh<BufferGeometry>{
    let a=diff(p[1],p[0]).normalize()
    const u=(Math.abs(a.dot(normal))<.99?normal:Math.abs(a.x)<.9?X:Y).clone()
    u.addScaledVector(a,-u.dot(a)).normalize()
-   const v=V(),r=Q(),c=V(),n=V(),d=V()
+   const v=V(),r=Q(),d=V()
+   const {sn,cs}=this
    const pos=g.getAttribute('position'),norm=g.getAttribute('normal'),site=g.getAttribute('site')
    for(let i=0,k=0;i<=steps;i++){
      d.copy(p[Math.min(i+1,steps)]).sub(p[Math.max(0,i-1)]).normalize()
@@ -51,31 +57,35 @@ export class Duct extends Mesh<BufferGeometry>{
      v.crossVectors(d,u)
      const x=this.width[i],y=this.depth[i]
      for(let j=0;j<sides;j++,k++){
-       const angle=full*j/sides
-       const h=Math.cos(angle),w=Math.sin(angle)
-       c.copy(p[i]).addScaledVector(u,x*h).addScaledVector(v,y*w)
-       n.copy(u).multiplyScalar((y||.00001)*h).addScaledVector(v,(x||.00001)*w).normalize()
-       pos.setXYZ(k,c.x,c.y,c.z);norm.setXYZ(k,n.x,n.y,n.z)
+       const ax=x*cs[j],by=y*sn[j]
+       const f=(y||.00001)*cs[j],e=(x||.00001)*sn[j]
+       const r=1/Math.sqrt(f*f+e*e)
+       pos.setXYZ(k,p[i].x+u.x*ax+v.x*by,p[i].y+u.y*ax+v.y*by,p[i].z+u.z*ax+v.z*by)
+       norm.setXYZ(k,(u.x*f+v.x*e)*r,(u.y*f+v.y*e)*r,(u.z*f+v.z*e)*r)
        site.setXYZ(k,indexOf[i],i/steps,flow[i])
      }
    }
    // Include the axial slope where a duct tapers, especially at the
    // vocal folds. Keep the radial limiting normal on a closed ring.
-   const delta=V(),tangent=V()
-   for(let k=0;k<pos.count;k++){
-      const i=Math.floor(k/sides),row=i*sides
-      const j=k-row
-      const p=row+(j+1)%sides,q=row+(j-1+sides)%sides
-      const l=i===0?k:k-sides,h=i===steps?k:k+sides
-      delta.fromBufferAttribute(pos,h).sub(d.fromBufferAttribute(pos,l))
-      tangent.fromBufferAttribute(pos,p).sub(d.fromBufferAttribute(pos,q))
-      n.crossVectors(tangent,delta)
-      if(n.lengthSq()<1e-11)continue
-      n.normalize()
-      if(n.dot(d.fromBufferAttribute(norm,k))<0)n.negate()
-      norm.setXYZ(k,n.x,n.y,n.z)
+   const buf=pos.array,out=norm.array
+   const step=sides*3
+   for(let i=0;i<=steps;i++){
+      const row=i*step
+      for(let j=0;j<step;j+=3){
+         const k=row+j
+         const p=j+3===step?row:k+3,q=j===0?k+step-3:k-3
+         const l=i===0?k:k-step,h=i===steps?k:k+step
+         const x=buf[p]-buf[q],y=buf[p+1]-buf[q+1],z=buf[p+2]-buf[q+2]
+         const a=buf[h]-buf[l],b=buf[h+1]-buf[l+1],c=buf[h+2]-buf[l+2]
+         const u=y*c-z*b,v=z*a-x*c,w=x*b-y*a
+         const square=u*u+v*v+w*w
+         if(square<1e-11)continue
+         const sign=u*out[k]+v*out[k+1]+w*out[k+2]<0?-1:1
+         const r=sign/Math.sqrt(square)
+         out[k]=u*r;out[k+1]=v*r;out[k+2]=w*r
+      }
    }
    pos.needsUpdate=norm.needsUpdate=site.needsUpdate=true
-   g.boundingSphere=null;g.boundingBox=null
+   enclose(g)
  }
 }

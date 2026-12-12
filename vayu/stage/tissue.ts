@@ -1,3 +1,4 @@
+import {normals} from './moving'
 import stress from './stress.glsl'
 import {
  BufferAttribute,BufferGeometry,DoubleSide,DynamicDrawUsage,Group,Mesh,ShaderMaterial,ShapeUtils,Vector2,Vector3
@@ -141,7 +142,7 @@ export class Tissue{
          q.copy(v)
          if(k<=2){
             const a=ring[(i+n-1)%n],b=ring[u]
-            const d=V().subVectors(a,v).normalize().add(V().subVectors(b,v).normalize())
+            const d=V()
             // Offset along the inwards normal. Limit the bevel at the
             // free edge where the measured lip gap can be micrometres.
             const sign=this.kind===1?-1:1
@@ -161,8 +162,7 @@ export class Tissue{
    for(const [a,b,c] of ShapeUtils.triangulateShape(polygon,[]))add(a,b,c)
    idx.array.fill(0,offset)
    this.geometry.setDrawRange(0,offset)
-   this.geometry.computeVertexNormals()
-   this.geometry.boundingSphere=null
+   normals(this.geometry)
    p.needsUpdate=g.needsUpdate=idx.needsUpdate=true
  }
 }
