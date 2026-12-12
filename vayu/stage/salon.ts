@@ -76,7 +76,10 @@ void main(){
     vec3 yarn=blend(wool,local/322.,w);
     color=yarn*vec3(.146,.118,.104)*mix(1.,.62,step(5.5,id));
     rough=.72;spec=.19;
-    ao*=mix(.052,1.,smoothstep(252.,269.,local.y)+step(local.y,213.));
+    // Cast the belt shadow only over the waist, not the raised thigh.
+    float waist=1.-smoothstep(133.,207.,local.z);
+    float strap=smoothstep(193.,223.,local.y)*(1.-smoothstep(249.,270.,local.y));
+    ao*=1.-.83*waist*strap;
     ao*=1.-.55*exp(-sq((local.y-89.)/125.)-sq(local.z/185.));
     ao*=.4+.6*smoothstep(75.,140.,local.y+max(0.,local.z-256.));
     ao*=.3+.7*smoothstep(12.,72.,abs(local.x));

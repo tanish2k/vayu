@@ -48,7 +48,10 @@ function prepare(side:Side){
    const on=moving?pose(human.hands.R.down[i-1][j]):off
    return {off,on,k:moving?i-1:-1}
  }))
- return {s,e,w,right,direction,a:a.length(),b:b.length(),restA,restB,palm,fingers}
+ const md=fingers.slice(1).map(row=>row[0].off.o)
+ const pivot=md.reduce((a,b)=>a.add(b),V()).multiplyScalar(.25)
+ const orientation=basis(diff(md[3],md[0]),diff(pivot,w)).invert()
+ return {s,e,w,orientation,right,direction,a:a.length(),b:b.length(),restA,restB,palm,fingers}
 }
 
 // Infer the two lips from mesh connectivity inside the contact band.
@@ -76,7 +79,7 @@ function vermilion(s:Surface){
 }
 export class Player{
  skin:Mesh<Surface>
- bearing={face:0,shoulder:0,gaze:0,lean:0}
+ bearing={face:0,shoulder:0,gaze:0,lean:0,reach:[.915,.235],fan:[0,0],lap:[169,249.45,256],rest:[-.27,.2,.27],curve:[12,15,132]}
  trunk=new Frame()
  neck=new Frame()
  head=new Frame()
@@ -140,6 +143,18 @@ export class Player{
    s.add(V(18+l*(right?36:2),-32*l+st.effort*1.5,-side*3*l))
    const w=this.wrists[i].copy(h.at(palm.p))
    const wr=Q().multiplyQuaternions(h.q,palm.q)
+   const landing=right?range(l,.032,.72):1
+   const approach=right?range(l,.041,.52):1
+   const relax=right?range(l,.102,.577):1
+   if(landing<1){
+      const {lap,rest,curve}=this.bearing
+      const [a,b,c]=rest
+      const palmDown=basis(V(a,0,1),V(1,b,c)).multiply(ar.orientation)
+      const raise=range(l,0,.58)
+      w.lerp(vec(lap),1-raise)
+      w.addScaledVector(vec(curve),Math.sin(Math.PI*landing))
+      wr.slerp(palmDown,1-approach)
+   }
    const d=diff(w,s),r=d.length()
    d.normalize()
    const x=(ar.a*ar.a-ar.b*ar.b+r*r)/(2*r)
@@ -148,6 +163,11 @@ export class Player{
    const pole=V(-.07-.24*l,-1,side*(right?.63-(.332-.064*st.fill-.045*st.effort)*l*l:.56-.22*l))
    if(!right)pole.addScaledVector(V(.57,0,-.45),1-l*l)
    const u=pole.addScaledVector(d,-d.dot(pole)).normalize()
+   const wanted=diff(ar.w,ar.e).applyQuaternion(wr).normalize().negate()
+   wanted.addScaledVector(d,-d.dot(wanted))
+   const swivel=Math.atan2(V().crossVectors(u,wanted).dot(d),wanted.dot(u))
+   const axisAngle=swivel*this.bearing.reach[i]+this.bearing.fan[i]
+   u.applyAxisAngle(d,axisAngle*range(l,.01,1))
    const e=this.elbows[i].copy(s).addScaledVector(d,x).addScaledVector(u,y)
    const a=diff(e,s),b=diff(w,e)
    const ua=basis(a,b).multiply(ar.restA)
@@ -168,11 +188,22 @@ export class Player{
    this.write(k+4,far,pivot(ar.w,w,far))
    this.write(k+5,wr,pivot(ar.w,w,wr))
    let n=k+6
-   for(const finger of fingers)for(const {off,on,k:index} of finger){
+   const unpose=palm.q.clone().invert()
+   for(const finger of fingers){
+    let last=w,native=ar.w,turn=wr
+    for(const {off,on,k:index} of finger){
      const v=index<0?0:st.press[index]
      const q=off.q.clone().slerp(on.q,v).premultiply(h.q)
      const p=off.p.clone().lerp(on.p,v)
-     this.write(n++,q,pivot(off.o,h.at(p),q))
+     if(landing===1)this.write(n++,q,pivot(off.o,h.at(p),q))
+     else{
+        last=diff(off.o,native).applyQuaternion(turn).add(last)
+        const rel=unpose.clone().multiply(off.q.clone().slerp(on.q,v))
+        turn=wr.clone().multiply(Q().slerp(rel,relax))
+        native=off.o
+        this.write(n++,turn,pivot(off.o,last,turn))
+     }
+    }
    }
  }
  private posture(st:State){

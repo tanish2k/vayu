@@ -157,11 +157,12 @@ def reach(p,b,w):
                 if 'lowerarm01' in k:r[0]+=d
     return p
 
-def make(verbose=False):
-    import hand
+def make():
+    from grip import Hand
     p,f,b,w=frame()
     p=reach(p,b,w)
-    hands=hand.export(p,b,w,verbose)
+    fit=json.loads(Path(__file__).with_name('grasp.json').read_text())
+    hands={s:Hand(s,q['posture']).pose(np.asarray(q['fit'])) for s,q in fit.items()}
     body=sculpt(p,w)
     data,idx=skin(body,f,b,w)
     pose=dict(hands=hands,arms={s:[b[name+'.'+s][0].round(6).tolist() for name in ['upperarm01','lowerarm01','wrist']] for s in 'RL'})
