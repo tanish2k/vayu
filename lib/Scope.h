@@ -12,6 +12,9 @@ struct Scope {
     static constexpr int header=24,airValues=header+3*sites;
     struct Frame {
         float pipe[bins];
+#ifdef SOTTO_OBSERVER
+        SOTTO_OBSERVER observer;
+#endif
         float blade[14],air[airValues];
         float x,y,x2,y2,gap,jet,speed,sweep,area,pc,pm;
         void sample(const Voice &v){
@@ -66,6 +69,9 @@ struct Scope {
         }
         void column(const Pipe &p){
             auto &h=p.horn;
+#ifdef SOTTO_OBSERVER
+            observer.sample(p);
+#endif
             // For the mesh, use the section states. In the long straight
             // section both delay lines are sampled at the same location,
             // before the lumped end losses. The valves occupy nine positions.
@@ -82,7 +88,7 @@ struct Scope {
                     }else if(axial<p.delay+21.){
                         double v=(axial-p.delay)/7.;
                         int k=int(v);
-                        auto &a=h.valves[k];
+                        auto &a=h.valves[Horn::portIndex(k)];
                         val=mix(a.left.pressure,a.right.pressure,v-k);
                     }else{
                         double d=axial-p.delay-21.;
@@ -169,6 +175,9 @@ struct Scope {
         }else{
             for(int j=0;j<bins;j++)out[32+j]=mix(a.pipe[j],b.pipe[j],w);
         }
+#ifdef SOTTO_OBSERVER
+        a.observer.write(out+222+count+airValues,b.observer,showColumn&&filmLength>1?w:0.f);
+#endif
         // The instantaneous sensor readings stay available at 1 and 2.
         // These additional fields correspond to the frame shown in the viewer.
         float *extra=out+160+count;

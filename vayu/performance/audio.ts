@@ -1,0 +1,200 @@
+import {PlayerControls} from './hands'
+import type {Message,Reprise} from './session'
+import type {Note} from './audio-thread'
+import {Telemetry,type FrameData} from './sensors'
+import image from '../art/observer.wasm'
+
+declare const VAYU_WORKLET:string
+declare const VAYU_STANDBY:string
+const script=(src:string)=>URL.createObjectURL(new Blob([src],{type:'text/javascript'}))
+const seed=()=>crypto.getRandomValues(new Uint32Array(1))[0]|1
+export class Engine{
+  controls=new PlayerControls(e=>this.send(e as Message))
+  telemetry=new Telemetry()
+  context?:AudioContext
+  node?:AudioWorkletNode
+  private loading?:Promise<void>
+  private silent?:Worker
+  private queue:(Message|Note)[]=[]
+  private wasm:Promise<WebAssembly.Module>
+  private source=seed()
+  private onHold=false
+  ready=false
+  failed=false
+  trying=false
+  recording=false
+  volume=.86
+  replay?:Reprise
+  last?:Reprise
+  automatic=true
+  motion=false
+  onUpdate=()=>{}
+  onStop=()=>{}
+  onError=(reason:string)=>{}
+  onSave=(score:Reprise)=>{}
+  timing:{underrun:number,at:number,expected:number,frame:number}[]=[]
+  onSamples?:(data:Float32Array)=>void
+  constructor(){
+    const bytes=Uint8Array.from(atob(image),c=>c.charCodeAt(0))
+    this.wasm=WebAssembly.compile(bytes)
+  }
+  get hands(){return this.controls.h}
+  get paused(){return this.onHold}
+  get state(){return this.telemetry.state}
+  get elapsed(){return this.telemetry.data?.frames??0}
+  private stopWorker(){
+    this.silent?.terminate()
+    this.silent=undefined
+  }
+  async standby(){
+    if(this.silent||this.trying||this.node||document.hidden)return
+    const module=await this.wasm
+    if(this.silent||this.trying||this.node||document.hidden)return
+    const path=script(VAYU_STANDBY)
+    try{
+      const worker=this.silent=new Worker(path,{name:'VĀYU · Seated breath'})
+      worker.onmessage=({data})=>{
+        if(!this.node)this.telemetry.accept(data)
+      }
+      worker.postMessage({module,seed:this.source,values:this.controls.base()})
+    }finally{URL.revokeObjectURL(path)}
+  }
+  async visibility(){
+    if(document.hidden){
+       this.stopWorker()
+       if(this.onHold||(!this.replay&&!this.recording))await this.context?.suspend()
+    }else if(!this.context)await this.standby()
+    else if(this.ready)await this.context.resume().catch(()=>{})
+  }
+  private error(reason:string){
+    this.node?.disconnect()
+    this.context?.close().catch(()=>{})
+    this.node=undefined;this.context=undefined
+    this.failed=true;this.ready=false;this.trying=false;this.loading=undefined
+    this.recording=false;this.replay=undefined;this.onHold=false;this.queue=[]
+    this.onError(reason)
+    void this.standby()
+  }
+  private async open(){
+    let c:AudioContext
+    try{c=new AudioContext({sampleRate:48000,latencyHint:.008})}
+    catch{c=new AudioContext({latencyHint:.008})}
+    this.context=c
+    if(!c.audioWorklet)throw Error('Web Audio needs a secure page. Open VĀYU on localhost in Chrome.')
+    const file=location.protocol==='file:'
+    const path=file?'data:text/javascript;charset=utf-8,'+encodeURIComponent(VAYU_WORKLET):script(VAYU_WORKLET)
+    try{
+       const [module]=await Promise.all([this.wasm,c.audioWorklet.addModule(path),c.resume()])
+       if(c!==this.context)return
+       this.stopWorker()
+       const node=this.node=new AudioWorkletNode(c,'vayu-bb',{
+          numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2],
+          processorOptions:{module,seed:this.source,values:this.controls.base()}
+       })
+       node.onprocessorerror=()=>this.error('Audio stopped. Press the instrument to reconnect.')
+       node.port.onmessage=({data})=>{
+         if(node!==this.node)return
+         if(data.sensors)this.observe(data)
+         else if(data.score){
+           this.recording=false;this.last=data.score;this.onSave(data.score)
+         }
+         else if(data.pcm)this.onSamples?.(data.pcm)
+         else if(data.underrun&&this.timing.length<32)this.timing.push(data)
+       }
+       node.port.postMessage({type:'volume',value:this.volume})
+       node.port.postMessage({type:'breathe',value:this.automatic})
+       node.port.postMessage({type:'view',value:this.motion})
+       for(const e of this.queue)node.port.postMessage(e)
+       this.queue=[]
+       this.ready=true;this.trying=false
+       node.connect(c.destination)
+       this.onUpdate()
+    }finally{if(!file)URL.revokeObjectURL(path)}
+  }
+  private observe(packet:FrameData){
+    this.telemetry.accept(packet)
+    if(packet.sensors[22]>0){
+       this.error('The pressure safety limit stopped the instrument. Press to start again.')
+       return
+    }
+    if(packet.end&&this.replay){
+       this.live()
+       this.onStop()
+    }
+  }
+  unlock(){
+    if(!this.loading){
+      this.trying=true;this.failed=false
+      this.loading=this.open().catch(e=>this.error(e.message))
+    }else if(this.context?.state!=='running')void this.context?.resume().catch(()=>{})
+    return this.loading
+  }
+  send(m:Message|Note){
+    if(this.node){this.node.port.postMessage(m);return}
+    // Collect motor moves only during startup. Never retain a wheel
+    // gesture indefinitely if autoplay is blocked.
+    if(this.queue.length>480)this.queue=this.queue.slice(-60)
+    this.queue.push(structuredClone(m))
+  }
+  slow(value:boolean){
+    this.state.slow=this.motion=value
+    if(this.node)this.send({type:'view',value})
+    this.onUpdate()
+  }
+  level(value:number){
+    this.volume=value
+    if(this.node)this.send({type:'volume',value})
+  }
+  breathe(value:boolean){
+    this.automatic=value
+    if(this.node)this.send({type:'breathe',value})
+  }
+  record(){
+    void this.unlock()
+    if(this.recording){
+       this.controls.clear()
+       this.send({type:'done'})
+    }else{
+       this.live()
+       this.controls.clear()
+       this.send({type:'arm',seed:seed(),values:this.controls.base()})
+       this.recording=true
+    }
+    this.onUpdate()
+  }
+  play(score:Reprise){
+    void this.unlock()
+    if(this.recording)this.record()
+    this.replay=score
+    this.onHold=false
+    this.send({type:'play',score})
+    this.onUpdate()
+  }
+  pause(){
+    if(!this.replay)return
+    void this.unlock()
+    this.onHold=!this.onHold
+    this.send({type:'pause',value:this.onHold})
+    this.onUpdate()
+  }
+  live(){
+    if(!this.replay)return
+    this.replay=undefined
+    this.onHold=false
+    this.controls.reset(seed())
+    this.onUpdate()
+  }
+  start(){
+    void this.unlock()
+    this.live()
+  }
+  stop(){
+    this.live()
+    if(this.recording)this.record()
+    if(this.ready||this.trying)this.controls.clear()
+  }
+  dispose(){
+    this.stopWorker()
+    this.node?.disconnect();void this.context?.close().catch(()=>{})
+  }
+}

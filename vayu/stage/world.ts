@@ -1,0 +1,125 @@
+import {WebGLRenderer,PerspectiveCamera,Scene,Group,ShaderMaterial,Vector3,Vector2,Mesh,Raycaster,Vector4} from 'three'
+import {glass} from './glass'
+import {Lens} from './optics'
+import {maps} from './pattern'
+import {salon} from './salon'
+import {Room} from './room'
+import {Throat} from './throat'
+import {Lungs} from './lung'
+import {AirField} from './airfield'
+import {figure,Player} from './player'
+import {Trumpet} from './trumpet'
+import {steel} from './pistons'
+import {V,deg,clamp,range,mix} from './space'
+import type {State} from './state'
+
+export type View={target:Vector3,height:number,yaw:number,angle:number,fov:number}
+export const framing=(target:Vector3,height:number,yaw:number,angle:number,fov:number)=>({target,height,yaw,angle,fov})
+export const copyView=(v:View)=>({...v,target:v.target.clone()})
+export function between(a:View,b:View,t:number){
+ return framing(a.target.clone().lerp(b.target,t),a.height*(b.height/a.height)**t,
+          mix(a.yaw,b.yaw,t),mix(a.angle,b.angle,t),mix(a.fov,b.fov,t))
+}
+export const introLength=6.9
+export function entry(time:number,aspect=16/9){
+ const w=Math.max(1,1.76/aspect)
+ // Frame to width on tall displays. Preserve space above the head for
+ // navigation, and below the bell for the parameter rail.
+ const narrow=range(aspect,1.33,.68)
+ const wide=framing(V(818.71,322,-174),2930*Math.pow(w,.31),12,3,18.5)
+ const ready=framing(V(220,539,63),830*Math.pow(w,.67),13.5,4,24)
+ const singing=framing(V(270,661-narrow*46,43),562*w,15,1.25,28.2)
+ const r=clamp(time/introLength)
+ const t=range(r,0,1)
+ const mid=.744
+ const v=between(wide,singing,t)
+ const midLog=Math.log(ready.height)-mix(Math.log(wide.height),Math.log(singing.height),mid)
+ const s=Math.sin(t*Math.PI)/Math.sin(mid*Math.PI)
+ v.height*=Math.exp(s*midLog)
+ // Rounded transition between room, lap and embouchure.
+ v.target.x+=s*(ready.target.x-mix(wide.target.x,singing.target.x,mid))
+ v.target.z+=s*(ready.target.z-mix(wide.target.z,singing.target.z,mid))
+ v.target.y+=s*(ready.target.y-mix(wide.target.y,singing.target.y,mid))
+ v.yaw+=s*(ready.yaw-mix(wide.yaw,singing.yaw,mid))
+ v.angle+=s*(ready.angle-mix(wide.angle,singing.angle,mid))
+ v.fov+=s*(ready.fov-mix(wide.fov,singing.fov,mid))
+ return {view:v,lift:range(r,.281,.866),fade:range(r,-.069,.105),hud:range(r,.72,.998)}
+}
+export class World{
+ lens:Lens
+ renderer:WebGLRenderer
+ view=new PerspectiveCamera(15,1,5,32000)
+ scene=new Scene()
+ air=new AirField()
+ lungs=new Lungs(this.air)
+ throat=new Throat(this.air)
+ bench!:Group
+ room!:Room
+ horn!:Trumpet
+ player!:Player
+ coat:ShaderMaterial
+ width=1
+ height=1
+ scale=1
+ constructor(canvas:HTMLCanvasElement,readonly state:State,test:boolean){
+   this.renderer=new WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:test})
+   this.lens=new Lens(this.renderer)
+   this.coat=glass(this.lens)
+ }
+ async setup(){
+   const [model,stock,machined]=await Promise.all([figure(this.coat),maps(),steel()])
+   this.player=model
+   this.horn=new Trumpet(machined)
+   this.bench=salon(stock)
+   this.room=new Room(stock)
+   this.lens.room.add(this.room.root)
+   this.scene.add(this.bench,this.horn.root,this.lungs.root,this.throat.root)
+   this.lens.glass.add(this.player.skin)
+ }
+ size(width:number,height:number,scale=1){
+   this.width=width;this.height=height;this.scale=scale
+   this.view.aspect=width/height
+   this.lens.resize(Math.round(width*scale),Math.round(height*scale))
+ }
+ pose(dt:number,cut=0,shown=true){
+   const {state:s,player,horn,air,lungs,throat}=this
+   air.update(s,dt)
+   player.update(s)
+   player.skin.visible=shown
+   player.trunk.place(lungs.root)
+   lungs.root.visible=shown
+   throat.update(s,player)
+   throat.root.visible=shown
+   player.horn.place(horn.root)
+   horn.update(s,cut)
+   const u=this.coat.uniforms
+   u.pressure.value=s.effort;u.breath.value=s.fill;u.grip.value=s.grip
+ }
+ aim(v:View){
+   const {view,lens,coat}=this
+   const h=v.height
+   const r=h*.5/Math.tan(v.fov*deg*.5)
+   view.near=clamp(r*.033,.61,153)
+   view.fov=v.fov
+   view.position.setFromSphericalCoords(r,Math.PI*.5-v.angle*deg,v.yaw*deg).add(v.target)
+   view.lookAt(v.target)
+   view.updateProjectionMatrix();view.updateMatrixWorld()
+   lens.focalDistance=r
+   lens.pupil=clamp(18.75*Math.min(1,h/435)**.88+range(h,976,2900)*16.5,1.4,42)
+   coat.uniforms.nearClip.value=view.near;coat.uniforms.farClip.value=view.far
+ }
+ draw(){this.lens.render(this.scene,this.view,this.state.time)}
+ pixels(point:Vector3){
+   const p=point.clone().project(this.view)
+   p.x=(p.x+1)*this.width*.5;p.y=(1-p.y)*this.height*.5
+   return p
+ }
+ test(lift=1,angles=[0,0],eye=[245,694,50],h=525,press=[0,0,0],cut=0,shown=true,fov=15){
+   const {state,player}=this
+   state.lift=lift;state.press=press
+   this.pose(.02,cut,shown)
+   this.aim(framing(V(...eye),h,angles[0],angles[1],fov))
+   this.draw()
+   return [player.horn.v,...player.shoulders,...player.elbows,...player.wrists].map(v=>v.toArray().map(Math.round))
+ }
+}

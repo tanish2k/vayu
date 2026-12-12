@@ -11,14 +11,16 @@ const parameters=Array.from(text('lib/Controls.def').matchAll(/PARAM\((\w+), ([^
 write('app/generated/controls.json',JSON.stringify(parameters))
 const bundle=async(entry,define={})=>(await build({
   entryPoints:[entry],bundle:true,define,write:false,minify:true,charset:'utf8',format:'iife',platform:'browser',
-  target:['chrome113','safari17'],loader:{'.gz':'base64','.glsl':'text','.webp':'dataurl','.jpg':'dataurl'},legalComments:'none'
+  target:['chrome113','safari17'],loader:{'.gz':'base64','.wasm':'base64','.glsl':'text','.webp':'dataurl','.jpg':'dataurl'},legalComments:'none'
 })).outputFiles[0].text
 const worklet=await bundle('app/worklet.ts')
 const solver=await bundle('app/calculate.ts',{FIELD64:JSON.stringify(b64('data/exterior.wasm'))})
 const meter=await bundle('app/meter.ts')
 write('app/generated/assets.ts','export const module64="'+b64('data/voice.wasm')+'"\nexport const worklet='+JSON.stringify(worklet)+'\nexport const solver='+JSON.stringify(solver)+'\nexport const meter='+JSON.stringify(meter)+'\n')
 const fonts='@font-face{font-family:Manrope;src:url(data:font/woff2;base64,'+b64('node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2')+') format("woff2");font-weight:200 800;font-display:swap}'
-const js=await bundle('vayu/main.ts')
+const audio=await bundle('vayu/performance/audio-thread.ts')
+const idle=await bundle('vayu/performance/quiet.ts')
+const js=await bundle('vayu/main.ts',{VAYU_WORKLET:JSON.stringify(audio),VAYU_STANDBY:JSON.stringify(idle)})
 const html=text('vayu/index.html').replace('/*STYLES*/',()=>fonts+text('vayu/style.css')).replace('/*APP*/',()=>js.replaceAll('</script','<\\/script'))
 write('Vayu.html',html)
 console.log('Built Vayu.html',Math.round(Buffer.byteLength(html)/1024),'KiB')

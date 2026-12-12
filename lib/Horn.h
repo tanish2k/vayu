@@ -57,6 +57,15 @@ struct Horn {
     }
     Loss leadF,leadB,flareF,flareB;
     Valve valves[3];
+    // Public indexing always follows the player's hand. The tuning
+    // slide can feed either end of the valve block.
+    static constexpr int portIndex(int i){
+#ifdef SOTTO_RETURN_LEAD
+        return 2-i;
+#else
+        return i;
+#endif
+    }
     Delay<1024> afterF,afterB;
     Loss postF,postB;
     double post{},postTarget{};
@@ -118,7 +127,7 @@ struct Horn {
     }
     double prepare(double fwd,Radiation &rad,double &exitFlow){
         for(auto &v:valves)v.read();
-        auto &a=valves[0],&b=valves[1],&c2=valves[2];
+        auto &a=valves[portIndex(0)],&b=valves[portIndex(1)],&c2=valves[portIndex(2)];
         double t=lined?branch.toLeft():flareB.process(exterior?branch.toLeft():flare.toLeft());
         // Move the pistons along the central bore without changing its total
         // length. Below one sample solve feed-through with the last port.
@@ -156,7 +165,7 @@ struct Horn {
         a.tick(fwd,ab);
         leadEnd=lined?entranceMesh.toRight():leadF.process(lead.toRight());
         returning=lined?entranceMesh.toLeft():leadB.process(lead.toLeft());
-        return valves[0].toLeft;
+        return a.toLeft;
     }
     double send(double fromCup,double backward){
         double d=rl*(leadEnd-backward);

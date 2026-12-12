@@ -1,0 +1,24 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/../.."
+if [ -x .venv/bin/python ]; then PY=.venv/bin/python; else PY=python3; fi
+build(){
+   out="$1"
+   shift
+   "$PY" -m ziglang cc -target wasm32-wasi -std=c++20 -msimd128 -ffp-contract=off -O3 -fno-exceptions -fno-rtti -mexec-model=reactor -Wl,--strip-all -Wl,-z,stack-size=3145728 "$@" -o "$out"
+}
+# The checkpoint contains a pending experiment. Freeze the two old
+# motor tables alongside the observer so a source tarball is sufficient.
+mkdir -p build/vayu/lib
+cp lib/*.h lib/*.inc lib/*.def lib/Bridge.cpp build/vayu/lib/
+cp vayu/acoustics/frozen/*.inc build/vayu/lib/
+build build/vayu/observer.wasm -Ibuild/vayu/lib vayu/acoustics/observer.cpp
+if [ "${1:-}" = compare ]; then
+    build build/vayu/straight.wasm -DCOMPARE_STRAIGHT -Ibuild/vayu/lib vayu/acoustics/observer.cpp
+    build build/vayu/control.wasm build/vayu/lib/Bridge.cpp
+    cmp build/vayu/control.wasm data/voice.wasm
+    echo 'Original Sotto binary unchanged.'
+fi
+if [ "${1:-}" = freeze ]; then
+    cp build/vayu/observer.wasm vayu/art/observer.wasm
+fi
