@@ -5,6 +5,7 @@ import {hands,defaults,PlayerControls,trumpet,type Hands,type Strategy} from './
 import {Session,type Reprise,type Message,rate} from './session'
 import {Telemetry,type FrameData} from './sensors'
 import {clamp} from './math'
+import {pull} from './brass/trumpet'
 import ranges from './controls.json'
 import players from '../data/players.json'
 import image from './native/observer.wasm'
@@ -24,6 +25,7 @@ export {BoreTrace} from './brass/trace'
 export type {Segment,Selector,Station} from './brass/trace'
 export {bypass,loopStation,valveWindows,lensPoint,uncovered} from './brass/windows'
 export type {WindowReading,WindowId,Face} from './brass/windows'
+export {pull,brass} from './brass/trumpet'
 export {foldedTrumpet,openingsAt} from './brass/layout'
 export {probe,passages,regionLengths,travelling,sectionRadius} from './brass/field'
 export type {Leg,Location,Layout,Reading} from './brass/field'
@@ -75,7 +77,7 @@ export function pair(b:Biology,i:Instrument,studio:Pose={}):Strategy{
        hz:lo*(hi/lo)**h.tension*2**(h.intonation/1200),
        gap:basic.gap+(h.aperture-.5)*.92,tongue:clamp(basic.tongue+h.tongue),
        rimForce:basic.rimForce*h.grip,vibrato:h.vibrato,capacity:h.capacity,support:h.support,
-       distance:h.distance,room:h.room,length:basic.length+2*h.slide,reflex:0}
+       distance:h.distance,room:h.room,...pull(basic,h.slide),reflex:0}
     return {values:{...v,...i.excite?.(h,basic)},note:-1}
   }
   return {name:i.name,initial:init,base:basic,drive}
@@ -96,6 +98,7 @@ export class Simulation{
   static async create(options:SnapshotOptions={}){return new Simulation(await compile(),options)}
   constructor(module:WebAssembly.Module,{seed=713477,automatic=true,slow=false,strategy=trumpet}:SnapshotOptions={}){
     this.session=new Session(module)
+    this.telemetry.referenceLength=strategy.base.length
     this.controls=new PlayerControls(e=>this.session.send(e as Message),strategy)
     this.controls.reset(seed)
     this.session.send({type:'breathe',value:automatic})

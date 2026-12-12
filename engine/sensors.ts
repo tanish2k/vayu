@@ -1,6 +1,7 @@
 import {initial,type State} from './state'
 import {clamp,range,mix} from './math'
 import {keys,rate} from './session'
+import {brass} from './brass/trumpet'
 
 export interface FrameData{
  sensors:Float32Array
@@ -30,6 +31,7 @@ export function reading(f:number){
 // and mean flow for slow posture, with a phase-resolved group for the
 // mouth, air path and bore. The pitch estimate is from cup pressure.
 export class Telemetry{
+  constructor(public referenceLength=brass.length){}
   live=initial()
   state=initial()
   data?:FrameData
@@ -66,7 +68,7 @@ export class Telemetry{
     s.bellPressure=m[gauges.aperture];s.cupPhase=m[e+2];s.mouthPhase=m[e+3]
     s.collision=m[e+20];s.power=m[e+22]
     s.delay=m[taps+240];s.post=m[taps+241]
-    s.slide=m[idx.horn]>.5?(m[idx.length]-1351)*.5:0
+    s.slide=m[idx.horn]>.5?(m[idx.length]-this.referenceLength)*.5:0
     s.instrument=m[idx.horn]>.5?1:m[idx.holes]>.5?2:0
     s.arch=m[b+11];s.lean=m[b+12];s.tipArea=m[b+13];s.boreFluxSites=m[b+14]
     s.tractLength=m[idx.tractLength];s.thickness=m[idx.thick]

@@ -3,7 +3,7 @@ import {sectionRadius} from '../../engine/brass/field'
 import {dx} from '../../engine/geometry'
 import {V,vec} from './space'
 import {braid,type Profile} from './forms'
-import {body} from '../../engine/concert'
+import {brass as body} from '../../engine/brass/trumpet'
 import {foldedTrumpet} from '../../engine/brass/layout'
 import panel from '../../engine/controls.json'
 

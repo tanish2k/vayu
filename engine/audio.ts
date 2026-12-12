@@ -39,6 +39,7 @@ export class Engine{
   timing:{underrun:number,at:number,expected:number,frame:number}[]=[]
   onSamples?:(data:Float32Array)=>void
   constructor(strategy:Strategy=trumpet){
+    this.telemetry.referenceLength=strategy.base.length
     this.controls=new PlayerControls(e=>this.send(e as Message),strategy)
     const bytes=Uint8Array.from(atob(image),c=>c.charCodeAt(0))
     this.wasm=WebAssembly.compile(bytes)

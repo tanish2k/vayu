@@ -29,7 +29,7 @@ test('folded path, all eight routes and all three slides',()=>{
        assert.ok(d>0)
        len+=d
     }
-    const l=g.depth+1351+177*valves[0]+90*valves[1]+286*valves[2]
+    const l=g.depth+1351.6+175.8*valves[0]+88.5*valves[1]+285.55*valves[2]
     assert.ok(Math.abs(l-len)<1e-6)
     assert.equal(q[0][0],0)
     assert.equal(q.at(-1)[0],546)
@@ -214,7 +214,7 @@ test('integrated measurements and point probes agree with the sample stream',asy
  const v=s.state
  assert.equal(v.meters.length,5*points.count)
  path.follow(v)
- assert.ok(Math.abs(path.extent-g.total-463)<1.e-4)
+ assert.ok(Math.abs(path.extent-g.total-461.35)<1.e-4)
  assert.ok(path.segments.map(b=>b.leg).join(' ')==='cup lead loop link direct link loop rear')
  const p=path.at(path.extent)
  assert.equal(p.leg,'rear')

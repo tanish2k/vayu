@@ -3,7 +3,7 @@ import {trial} from './attack.mjs'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {availableParallelism} from 'node:os'
 import {Worker,isMainThread,workerData,parentPort} from 'node:worker_threads'
-import {Performer,gesture,body,defaults,names} from '../../build/vayu/sound.mjs'
+import {Performer,brass,body,defaults,names} from '../../build/vayu/sound.mjs'
 const file=n=>'build/vayu/'+n
 const models={base:'data/voice.wasm',straight:file('straight.wasm'),return:file('observer.wasm')}
 const median=x=>x.slice().sort((a,b)=>a-b)[x.length>>1]
@@ -43,7 +43,7 @@ if(isMainThread){
  const rows=[]
  for(const [note,v,seed] of workerData){
     const entry={note,v,seed}
-    for(const k of Object.keys(p))entry[k]=trial(p[k],note,v,seed)
+    for(const k of Object.keys(p))entry[k]=trial(p[k],note,v,seed,k==='return'?brass:body)
     rows.push(entry)
  }
  parentPort.postMessage(rows)
