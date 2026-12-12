@@ -39,7 +39,9 @@ struct Controls {
 };
 #include "Phrasing.h"
 struct Human : Chest {
-    RNG rng;
+    RNG rng,convection;
+    bool seeded=false;
+    double inspiration{},mouthWave{},origin{},inPose{},lagIn{},jawShape{},draw{};
     Drift motor[10];
     double phase{},pulsePhase{},pTarget{},fTarget{},gTarget{};
     double drive{},leak{},turb{},tubeAir{},jetForce{},lipLevel{},flowMean{};
@@ -49,6 +51,7 @@ struct Human : Chest {
     Embouchure emb;
     void init(const Controls &ct){
         emb.hz=ct.v[source]==1?ct.v[caneHz]:ct.v[hz];emb.relax=ct.v[gap];
+        if(!seeded){convection.seed=(rng.seed*1406758973u+2147483648u)|1u;seeded=true;}
         low.set(547,2.3);mid.set(1500,4.25);
         upper.set(2740,4.4);breeze.set(4170,3.2);edge.set(3850,1.);
     }
@@ -72,7 +75,8 @@ struct Human : Chest {
         low.set(395+230*mouthShift+48*(1-v[tongue]),2.7);
         mid.set(1270+280*mouthShift+215*v[tongue]+24*m*k,4.95);
         upper.set(2480+540*v[tongue]+110*mouthShift,4.1);
-        pTarget=target;
+        draw+=.135*(target-alveolar-draw);
+        pTarget=v[airway]>.5?target-draw:target;
         fTarget=(v[source]==1?v[caneHz]:v[hz])*(1+tremor+.044*wiggle*sin(2*pi*phase-.72));
         gTarget=v[gap]+m*(.015*k+.009*l+.003*j)+.049*wiggle*wave;
         pDiff=(pTarget-drive)/96.;
@@ -86,7 +90,7 @@ struct Human : Chest {
         emb.arch=v[arch];emb.stretch=v[stretch];emb.pivot=v[pivot];emb.contact=v[contact];
         // Inhalation passes outside the cup. A corner leak vents a small
         // fraction of the flow into the room as a weak, broad jet source.
-        leak=v[air]*1.9e-7*sqrt(2*pTarget/rho);
+        leak=v[air]*1.9e-7*sqrt(2*fmax(0.,pTarget)/rho);
         volume=limit(volume,0.,v[capacity]);
     }
     double push(Solver &s,double amount){
@@ -99,14 +103,26 @@ struct Human : Chest {
         turb+=.30*(rng.white()-turb);
         jetForce+=.18*(force-jetForce);
         s.lips.noiseForce=turb*jetForce;
+        if(s.tract.distributed){
+            double a=convection.white(),b=convection.white(),c0=convection.white();
+            s.tract.air.excite(a,b,c0,convection.white());
+        }
         double out=s.tick(drive,emb);
-        exchange(s.tract.inlet,leak);
+        if(s.tract.distributed){
+            volume-=1000.*dt*s.tract.inlet;
+            inspiration+=.0011*(fmax(0.,-1000.*s.tract.inlet)-inspiration);
+            mouthWave+=.384*(s.tract.air.vent.emission-mouthWave);
+        }else exchange(s.tract.inlet,leak);
         flowMean+=.001*(fabs(s.lips.jet)*1000.-flowMean);
         return out;
     }
     double radiate(const Solver &s,double amount){
         // Turbulent aspiration source with a finite spectral corner.
         double noise=rng.white();
+        if(s.tract.distributed){
+            origin+=.007*(mouthWave-origin);
+            return mouthWave-origin;
+        }
         intake1+=.312*(noise-intake1);
         intake2+=.312*(intake1-intake2);
         intake3+=.312*(intake2-intake3);
@@ -172,8 +188,24 @@ struct Voice {
         studio.pose(v[distance],endRadius,axial,v[azimuth],v[aim],v[sway],
                     human.motor[3].x,human.motor[0].x,v[space],v[decay]);
         s.tract.distributed=v[airway]>.5;
-        if(s.tract.distributed)s.tract.air.set(v[mouth],v[tongue],sq(1-v[seal]),v[glottis],
-                                 v[tractLength],v[tonguePlace],v[wallMass]);
+        if(s.tract.distributed){
+            auto &a=s.tract.air;
+            // Anticipate the next embouchure on the way out of a breath.
+            double h=v[inhale];
+            human.inPose+=.047*(h-human.inPose);
+            human.lagIn+=.009*(h-human.lagIn);
+            double delta=human.inPose-human.lagIn;
+            human.jawShape+=.035*(human.motor[6].x-human.jawShape);
+            double shift=v[motion]*human.jawShape;
+            double shape=limit(1.+.056*shift-.24*delta,.64,1.31);
+            a.aspiration(v[intake]*shape,h,v[corner],v[air]);
+            double relax=smooth(h/.49);
+            double dorsum=mix(v[tongue],.526-.141*delta+.033*shift,relax*.89);
+            double place=mix(v[tonguePlace],.947-.15*fabs(delta)-.026*shift,relax*.938);
+            double cc=mix(v[mouth],53.+5.*human.inPose-.88*shift,relax*.72);
+            a.set(cc,limit(dorsum,0.,1.),sq(1.-v[seal]*(1.-a.lift)),
+                  mix(v[glottis],125.+102.*h,a.lift),v[tractLength],place,v[wallMass]);
+        }
         else s.tract.set(v[mouth],v[tongue],sq(1-v[seal]),v[glottis]);
     }
     void tick(float *pair){

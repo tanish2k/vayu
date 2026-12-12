@@ -1,6 +1,7 @@
 #pragma once
 #include "Pipe.h"
 namespace sotto {
+#include "MouthPort.h"
 // Distributed acoustic load upstream of the lip or reed. SI throughout.
 // Follow the air from the smaller bronchi to the player's teeth.
 // Each finite volume stores gas compression and radial motion of soft tissue.
@@ -15,7 +16,7 @@ struct Airway {
         double mass{},conduct{},loss{},quadratic{};
         double spring{},body{},surface{},yield{};
         double p0{},res{},q0{},admit{},w0{},p{},q{},areaMM{};
-        double kinetic{},drive{};
+        double fraction{},drive{};
         void set(double areaMM2,double dx,double multiplicity,double massBefore,
                  double wall,double damping,double branch,double linear,double extra){
             const double S=areaMM2*1.e-6;
@@ -32,7 +33,7 @@ struct Airway {
             // Tube friction and a mean viscothermal resistance near 1 kHz.
             const double drag=8*pi*1.854e-5*dx*multiplicity/sq(S);
             loss=drag+.66*rho*c*dx/S*sqrt(multiplicity*1.e-4/S)+linear;
-            quadratic=0.;
+            quadratic=0.;drive=0.;
         }
         // Thevenin reduction, advancing one branch towards the lips.
         void reduce(double head,double z){
@@ -57,6 +58,10 @@ struct Airway {
     double p0{},res{},mouth{},inlet{},pastTongue{},rearP{};
     double terminal{},glottisArea{},oralVolume{},tissue{},outArea{};
     int dorsum=0,tip=0;
+    double dorsalArea{};
+    MouthPort vent;
+    JetNoise glottal,tongual,incisors;
+    double noise{},noiseG{},noiseT{},lift{},relax{};
     double trachealR=115000.;
     // The first ten generations of Weibel A with identical daughters in
     // parallel. Split long sections to keep axial dispersion small.
@@ -83,7 +88,7 @@ struct Airway {
         constexpr double high[]={111,164,131,94,46,31,59,115,254,356,473,581,545,330,164};
         double section[oral]{};
         double dx=.001*lengthMM/oral;
-        double sum=0.,small=1.e9;
+        double sum=0.,small=1.e9,total=0.;
         tissue=wallScale;
         for(int i=0;i<oral;i++){
             const double r=(i+.5)/oral;
@@ -93,16 +98,24 @@ struct Airway {
             double v=tongue<.5?mix(sample(low),sample(mid),2.*tongue)
                                 :mix(sample(mid),sample(high),2.*tongue-1.);
             if(x>2.4&&x<7.35&&v<small){dorsum=N-1-i;small=v;}
-            section[i]=v;sum+=v;
+            // Distribute constriction loss over the palate. Assigning it
+            // to just the narrowest cell made the sound click when the
+            // point of minimum area crossed an interface.
+            double weight=smooth((x-1.)*.465)*smooth((9.-x)*.636)/sq(sq(v));
+            node[N-1-i].fraction=weight;
+            total+=weight;
+            section[i]=v;sum+=v*(i==0||i==oral-1?.52:1.036923076923);
         }
         tip=N-1-2;
-        oralVolume=0.;
+        oralVolume=0.;dorsalArea=0.;
         for(int i=oral-1;i>=0;i--){
             const int k=N-1-i;
-            double S=section[i]*cc*1000./(sum*dx*1000.);
+            double S=section[i]*cc/(sum*dx);
+            node[k].fraction/=total;
+            dorsalArea+=S*node[k].fraction;
             if(k==tip||k==tip-1)S=fmax(.92,S*seal);
             else if(k==tip+1||k==tip-2)S*=.5+.5*seal;
-            double h=dx*(i==0||i==oral-1?.52:1.037);
+            double h=dx*(i==0||i==oral-1?.52:1.036923076923);
             oralVolume+=S*h;
             double extra=0.,linear=0.;
             if(k==lower){
@@ -115,10 +128,34 @@ struct Airway {
             previous=.5*rho*h/(S*1.e-6);
         }
         node[lower].quadratic=.59*rho/sq(glottisArea);
-        node[dorsum].quadratic=.44*rho/sq(node[dorsum].areaMM*1.e-6);
-        node[tip].quadratic=.47*rho/sq(node[tip].areaMM*1.e-6)*(1.-seal);
+        const double drop=.44*rho/sq(dorsalArea*1.e-6);
+        for(int i=lower+1;i<N;i++)node[i].quadratic=drop*node[i].fraction;
+        node[tip].quadratic+=.47*rho/sq(node[tip].areaMM*1.e-6)*(1.-seal);
         outArea=node[N-1].areaMM;
     }
+    void aspiration(double opening,double inhale,double leak,double amount){
+        // Separately controlled opening, normalized by the motor command.
+        lift=smooth(inhale/.39);
+        relax=smooth(inhale/.19);
+        vent.set(leak*(1.-lift),opening*(.51*lift+.49*inhale),1.-relax,amount);
+        noise=amount;
+    }
+    void excite(double lip,double glottis,double tongue,double teeth){
+        double a=glottisArea;
+        double b=dorsalArea*1.e-6;
+        noiseG=glottal.tick(node[lower].q/a,sqrt(a)*.754,glottis,noise*.083,.39);
+        double u=0.;
+        for(int i=lower+1;i<N;i++)u+=node[i].fraction*node[i].q;
+        noiseT=tongual.tick(u/b,sqrt(b)*.619,tongue,noise*.093,.56);
+        node[lower].drive=noiseG;
+        for(int i=lower+1;i<N;i++)node[i].drive=noiseT*node[i].fraction;
+        // A downstream dipole at the teeth as the inflowing streams hit
+        // the inner surface of the incisors. Distinct from the rim source.
+        double diam=.000227+.852*sqrt(vent.a/pi);
+        node[N-2].drive=incisors.tick(fmin(0.,vent.v),diam,teeth,noise*.048*lift,.361);
+        cornerInput=lip;
+    }
+    double cornerInput{};
     // Terminal reservoir has a small acoustic compliance in parallel with
     // the DC resistance. Muscular pressure acts behind it.
     static constexpr double capacity=.00050/bulk;
@@ -130,8 +167,10 @@ struct Airway {
             cell.reduce(p0,res);
             p0=cell.p0;res=cell.res;
         }
+        vent.reduce(p0,res,cornerInput);
     }
     void tick(double flow){
+        flow=vent.deliver(flow);
         for(int i=N-1;i>=0;i--)flow=node[i].solve(flow);
         double p=(capacity/d*terminal-flow)/(capacity/d+1./trachealR);
         terminal+=inv*(p-terminal);
