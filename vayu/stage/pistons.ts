@@ -73,6 +73,7 @@ export class Piston{
    const tube=new Forms()
    tube.turn(axis,Y,[[-89.4,9.88],[-89.4,10.46],[-89.18,10.8],[-25.34,10.86],[-24.9,10.78],[-24.61,10.44],[-24.4,10.1],[-24.16,10.16],[13.62,10.16],[13.78,10.05],[13.85,9.89]],0,68)
    this.casing=tube.mesh(this.sleeve,label,this.root)
+   this.sleeve.depthWrite=true
    this.casing.renderOrder=2
    const trim=new Forms()
    for(const y of [-87.45,-26.32,11.82])trim.ring(V(0,y,0),Y,y<0?10.74:10.14,.38,1,64,10)
@@ -90,6 +91,7 @@ export class Piston{
    const d=clamp(press)*stroke
    this.moving.position.y=-d
    this.spring.scale.y=(21.35-d)/21.35
+   this.sleeve.depthWrite=reveal<.03
    this.sleeve.uniforms.openShell.value=reveal
    this.casing.visible=separation<.002
    this.cap.position.y=separation*37

@@ -21,6 +21,7 @@
     "@types/three": "0.187.0",
     "esbuild": "0.28.2",
     "playwright": "1.66.0",
+    "three-mesh-bvh": "0.10.1",
     "typescript": "7.0.2"
   }
 }

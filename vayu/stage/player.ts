@@ -92,7 +92,7 @@ export class Player{
    const {right,direction:side,palm,fingers}=ar
    const h=this.horn,l=st.lift
    const s=this.shoulders[i].copy(this.trunk.at(ar.s))
-   s.add(V(18+l*(right?45:-8),-14*l+st.effort*1.5,-side*3*l))
+   s.add(V(18+l*(right?14:2),-23*l+st.effort*1.5,-side*3*l))
    const w=this.wrists[i].copy(h.at(palm.p))
    const wr=Q().multiplyQuaternions(h.q,palm.q)
    const d=diff(w,s),r=d.length()
@@ -100,7 +100,7 @@ export class Player{
    const x=(ar.a*ar.a-ar.b*ar.b+r*r)/(2*r)
    const y=Math.sqrt(Math.max(0,ar.a*ar.a-x*x))
    // Project the pole into the plane normal to the line of reach.
-   const pole=V(-.07-.24*l,-1,side*(right?.63-.28*l:.56-.22*l))
+   const pole=V(-.07-.24*l,-1,side*(right?.63-(.332-.064*st.fill-.045*st.effort)*l*l:.56-.22*l))
    if(!right)pole.addScaledVector(V(.57,0,-.45),1-l*l)
    const u=pole.addScaledVector(d,-d.dot(pole)).normalize()
    const e=this.elbows[i].copy(s).addScaledVector(d,x).addScaledVector(u,y)
@@ -135,19 +135,19 @@ export class Player{
    const effort=st.effort
    const breath=v*9+st.inspiration*1.2
    const sway=(.28+.85*effort)*Math.sin(.79*t)
-   const torso=yaw(58-3*l+sway*.8).multiply(tilt(-7+4.8*l+effort*1.6-breath*.22))
+   const torso=yaw(58-5*l+sway*.8).multiply(tilt(-7+4.8*l+effort*1.6-breath*.22))
    this.trunk.set(pivot1,pivot1.clone().add(V(0,breath*.63,0)),torso)
-   const facing=70+18*l+sway
-   const gaze=13-14*l-effort*.72+breath*.12
+   const facing=70+10.4*l+sway
+   const gaze=13-10.45*l-effort*.72+breath*.12
    const neck=torso.clone().slerp(yaw(facing).multiply(tilt(gaze)),.47)
    this.neck.set(pivot2,this.trunk.at(pivot2),neck)
    this.head.set(pivot3,this.neck.at(pivot3),yaw(facing).multiply(tilt(gaze)))
    const contact=this.head.at(lip)
    const aim=this.head.q.clone().multiply(yaw(-90))
-   const rest=yaw(4).multiply(roll(-.4)).multiply(tilt(34))
+   const rest=yaw(-8).multiply(roll(-.4)).multiply(tilt(34))
    const arc=Math.sin(Math.PI*l)
-   this.horn.q.copy(rest).slerp(aim,l).multiply(roll(-21*arc))
-   this.horn.v.set(28,338,119).lerp(contact,l).add(V(48*arc,51*arc,21*arc))
+   this.horn.q.copy(rest).slerp(aim,l).multiply(roll(-17.35*arc))
+   this.horn.v.set(28,338,119).lerp(contact,l).add(V(53*arc,37*arc,17*arc))
    this.horn.v.addScaledVector(X,-.06*st.grip*l)
    this.write(0,this.trunk.q,this.trunk.v)
    this.write(1,this.neck.q,this.neck.v)
