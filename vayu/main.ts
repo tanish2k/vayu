@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {maps} from './stage/pattern'
+import {salon} from './stage/salon'
 import {Throat} from './stage/throat'
 import {Lungs} from './stage/lung'
 import {AirField} from './stage/airfield'
@@ -24,6 +26,9 @@ const state=initial()
 const lens=new Lens(renderer)
 async function start(){
  const player=await figure(glass(lens))
+ const stock=await maps()
+ const bench=salon(stock)
+ scene.add(bench)
  const horn=new Trumpet(await steel())
  lens.glass.add(player.skin)
  const air=new AirField()
@@ -42,6 +47,6 @@ async function start(){
     return [player.horn.v,...player.shoulders,...player.elbows,...player.wrists].map(v=>v.toArray().map(Math.round))
  }
  const info=test()
- Object.assign(window,{vayu:{test,lens,player,horn,air,lungs,throat,view,renderer,scene,state,info}})
+ Object.assign(window,{vayu:{test,lens,bench,player,horn,air,lungs,throat,view,renderer,scene,state,info}})
 }
 void start()

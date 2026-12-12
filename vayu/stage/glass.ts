@@ -103,6 +103,12 @@ void main(){
   float thin=smoothstep(0.,1.,roll);
   float matter=smoothstep(.025,.87,nv);
   depth*=1.-arm*mix(.42,.67,matter)*(.88-hand*.55);
+  // The lung is behind two walls of the arm and the front of the
+  // ribcage. Attenuate the internal light over that longer path.
+  float behind=smoothstep(75.,161.,dz);
+  float crossed=(1.-hand)*arm*behind;
+  depth*=1.-crossed*.86;
+  under/=vec3(1.)+.92*under*arm*(1.-.74*hand);
   vec3 transmitted=under*depth*(.35+.65*thin);
   // Warm reflections seen through the rear surface.
   vec3 body=baseTint*(.62+.82*iris+.34*glancing);
