@@ -116,3 +116,42 @@ test('Generated stereo WAV uses interleaved 24-bit PCM',async()=>{
  assert.equal(v.getUint8(46),127)
  assert.equal(v.getUint8(49),128)
 })
+
+test('Elastic recoil, active effort and glottal resistance are independent',()=>{
+ const k=160+keys.length
+ const probe=(p={})=>{
+   const v=instrument()
+   live(v,'line',{pressure:0,inhale:.78,capacity:5,air:0,motion:0,vibrato:0,...p})
+   const out=sustain(v,.65).m
+   assert.ok(Math.abs(out[k+4]+out[k+5]-out[k+6])<.001)
+   return out
+ }
+ const open=probe(),narrow=probe({glottis:18})
+ assert.ok(open[k+7]>narrow[k+7]&&open[k+6]<-300&&open[3]>narrow[3])
+ for(const [m,area] of [[open,85],[narrow,18]]){
+   // At steady intake, suction should equal the two resistive drops.
+   const q=m[k+7],drop=248*q+(286+.588*(1000/(area+22))**2)*q*q
+   assert.ok(Math.abs(drop+m[k+6])<1)
+ }
+ assert.ok(open[k+4]>500&&open[k+5]<-900)
+ const opposed=probe({pressure:1800,inhale:0})
+ const relaxed=probe({pressure:1800,inhale:0,balance:0})
+ assert.ok(Math.abs(opposed[k+6]-1800)<10)
+ assert.ok(relaxed[k+6]-opposed[k+6]>500&&relaxed[k+5]>opposed[k+5])
+ assert.ok(probe({inhale:0,pressure:0,capacity:2})[3]<=2)
+})
+test('Air is finite even if a key stays held. Inhaling can restart the note.',()=>{
+ const v=instrument()
+ live(v,'line',{pressure:3400,motion:0,vibrato:0,capacity:1.5})
+ const a=sustain(v,1.2)
+ assert.ok(a.m[3]<1.45&&a.hz>210)
+ stream(v,48000*15)
+ const b=sustain(v,.085)
+ assert.ok(b.m[3]<.13&&b.m[0]<360&&b.rms<.002)
+ v.event({type:'pose',values:{inhale:1,pressure:0},touch:-2})
+ const c=sustain(v,1.22)
+ assert.ok(c.m[3]>1.1&&c.m[3]<=1.5)
+ v.event({type:'pose',values:{inhale:0,pressure:2350},initial:true,touch:-1})
+ const d=sustain(v,.58)
+ assert.ok(d.hz>210&&d.rms>.035&&d.m[3]<c.m[3]+.015)
+})

@@ -1,6 +1,7 @@
 #pragma once
 #include "Player.h"
 #include "Studio.h"
+#include "Respiration.h"
 namespace sotto {
 enum Index {
 #define PARAM(name, v, lo, hi, ms) name,
@@ -37,11 +38,11 @@ struct Controls {
     }
 };
 #include "Phrasing.h"
-struct Human {
+struct Human : Chest {
     RNG rng;
     Drift motor[10];
     double phase{},pulsePhase{},pTarget{},fTarget{},gTarget{};
-    double drive{},volume=3.25,fill{},leak{},turb{},tubeAir{},jetForce{},lipLevel{},flowMean{};
+    double drive{},leak{},turb{},tubeAir{},jetForce{},lipLevel{},flowMean{};
     double pDiff{},fDiff{},gDiff{};
     double intake1{},intake2{},intake3{},mouthShift{};
     Tone low,mid,upper,breeze,edge;
@@ -64,14 +65,14 @@ struct Human {
         double breathPulse=sin(2*pi*pulsePhase)+.3*sin(4*pi*pulsePhase);
         double muscle=m*(.018*a+.009*b+.004*c0+.005*breathPulse);
         double tremor=m*(.0062*d+.0035*e+.0017*j+.0015*breathPulse);
-        fill=v[inhale]*limit(1.45*(v[capacity]-volume),0.,1.);
+        breathe(v[capacity],v[glottis],v[sotto::recoil],v[pressure],v[inhale],v[balance],
+                1+muscle+.102*wave*wiggle,m*(.48*e+.32*j+.36*breathPulse));
         // A separate, open oral tract during inspiration.
         mouthShift+=.026*(fill-mouthShift);
         low.set(395+230*mouthShift+48*(1-v[tongue]),2.7);
         mid.set(1270+280*mouthShift+215*v[tongue]+24*m*k,4.95);
         upper.set(2480+540*v[tongue]+110*mouthShift,4.1);
-        double available=smooth(volume/.42);
-        pTarget=v[pressure]*(1+muscle+.102*wave*wiggle)*available*(1-fill);
+        pTarget=target;
         fTarget=v[hz]*(1+tremor+.044*wiggle*sin(2*pi*phase-.72));
         gTarget=v[gap]+m*(.015*k+.009*l+.003*j)+.049*wiggle*wave;
         pDiff=(pTarget-drive)/96.;
@@ -95,7 +96,7 @@ struct Human {
         jetForce+=.18*(force-jetForce);
         s.lips.noiseForce=turb*jetForce;
         double out=s.tick(drive,emb);
-        volume+=dt*(1.16*fill-1000.*(s.tract.inlet+leak));
+        exchange(s.tract.inlet,leak);
         flowMean+=.001*(fabs(s.lips.jet)*1000.-flowMean);
         return out;
     }
@@ -147,7 +148,7 @@ struct Voice {
         const double axial=b.horn?.48+.08*(b.length-1.355):b.length+.064;
         studio.pose(v[distance],endRadius,axial,v[azimuth],v[aim],v[sway],
                     human.motor[3].x,human.motor[0].x,v[space],v[decay]);
-        s.tract.set(v[mouth],v[tongue],sq(1-v[seal]));
+        s.tract.set(v[mouth],v[tongue],sq(1-v[seal]),v[glottis]);
     }
     void tick(float *pair){
         if(clock==0)control();

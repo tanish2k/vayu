@@ -6,10 +6,10 @@ struct Tract {
     double rear{},front{},ug{},ut{},inlet{},pastTongue{},rearP{},mouth{};
     double p0{},res{},g{},g0{},r{},r0{},t{},t0{};
     double h1{},h2{},mg{},mt{},rg{},rt{},kg{},kt{};
-    void set(double cc,double tongue,double valve){
+    void set(double cc,double tongue,double valve,double area=85){
         h1=dt*bulk/(2*50e-6);
         h2=dt*bulk/(2*cc*1e-6);
-        double throat=85e-6;
+        double throat=area*1.e-6;
         double constriction=(220-184*tongue)*1e-6*valve+.5e-6;
         mg=2*rate*rho*.055/throat;
         mt=2*rate*rho*.048/constriction;

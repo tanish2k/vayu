@@ -73,3 +73,7 @@ PARAM(aim, 14, -98, 98, 76)
 PARAM(sway, .61, 0, 1.7, 65)
 PARAM(space, 5.3, 3.2, 11, 160)
 PARAM(decay, .51, .12, 3.8, 80)
+// Respiratory mechanics. Effective glottal area in square millimetres.
+PARAM(glottis, 85, 13, 190, 23)
+PARAM(recoil, 1, .4, 1.65, 85)
+PARAM(balance, 1, 0, 1, 38)

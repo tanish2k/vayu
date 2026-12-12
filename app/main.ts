@@ -215,15 +215,15 @@ const labels:Record<string,string>={
  attack:'Attack',release:'Release',tonguing:'Tonguing',shaping:'Phrasing',slurring:'Slur effort',support:'Lip support',taper:'Breath taper',
  pressure:'Breath',hz:'Lip tension',gap:'Opening',tongue:'Tongue',air:'Air noise',motion:'Motion',vibrato:'Vibrato',room:'Room',
  lean:'Lip offset',thick:'Lip thickness',quality:'Lip Q',weight:'Moving mass',asym:'Asymmetry',depth:'Lip depth',width:'Lip width',
- seal:'Tongue seal',capacity:'Lung capacity',mouth:'Oral volume',pulse:'Vibrato rate',length:'Length',radius:'Bore radius',cup:'Cup volume',
+ glottis:'Glottal area',balance:'Compensation',recoil:'Chest elasticity',seal:'Tongue seal',capacity:'Lung capacity',mouth:'Oral volume',pulse:'Vibrato rate',length:'Length',radius:'Bore radius',cup:'Cup volume',
  throat:'Throat radius',neck:'Throat length',loss:'Wall losses',distance:'Distance',gain:'Mic gain',warp:'Wave steepening',arch:'Lip curvature',
  stretch:'Vertical stiffness',pivot:'Swept volume',contact:'Contact stiffness',loop1:'Loop 1',loop2:'Loop 2',loop3:'Loop 3',valve1:'Valve 1',valve2:'Valve 2',valve3:'Valve 3'
 }
 const front=['pressure','hz','gap','tongue','air','motion','vibrato','room']
 const shapeSet=new Set([...shapeKeys,'length','cup','throat','neck','horn','loop1','loop2','loop3'])
-const percent=['sway','tonguing','slurring','shaping','support','taper','tongue','seal','motion','air','vibrato','room','valve1','valve2','valve3']
+const percent=['balance','sway','tonguing','slurring','shaping','support','taper','tongue','seal','motion','air','vibrato','room','valve1','valve2','valve3']
 const mm=['gap','lean','thick','depth','width','arch','length','radius','throat','neck','loop1','loop2','loop3',...shapeKeys]
-const units=(k:string)=>k==='aim'||k==='azimuth'?'°':k==='decay'?'s':k==='space'?'m':k==='attack'||k==='release'?'ms':k==='pressure'?'kPa':k==='hz'||k==='pulse'?'Hz':k==='mouth'||k==='cup'?'cm³':k==='capacity'?'L':k==='distance'?'m':percent.includes(k)?'%':mm.includes(k)?'mm':''
+const units=(k:string)=>k==='glottis'?'mm²':k==='aim'||k==='azimuth'?'°':k==='decay'?'s':k==='space'?'m':k==='attack'||k==='release'?'ms':k==='pressure'?'kPa':k==='hz'||k==='pulse'?'Hz':k==='mouth'||k==='cup'?'cm³':k==='capacity'?'L':k==='distance'?'m':percent.includes(k)?'%':mm.includes(k)?'mm':''
 const factor=(k:string)=>k==='pressure'?.001:percent.includes(k)?100:1
 const decimals=(k:string)=>['aim','azimuth'].includes(k)||percent.includes(k)||['length','mouth','attack','release','loop1','loop2','loop3'].includes(k)?0:k==='gap'?3:k==='hz'?1:2
 const fmt=(k:string,x:number)=> (x*factor(k)).toFixed(decimals(k))+(units(k)?(units(k)==='%'?'':' ')+units(k):'')
@@ -247,7 +247,7 @@ function control(k:string,x:number){
  v[k]=clamp(x,lo,hi)
  overrides[k]=v[k]
  if(shapeSet.has(k)||k==='tongue'&&mode==='lips')sceneDirty()
- sync();refreshKnob(k);editorValue(k);footer();if(tab==='space')drawListener()
+ sync();refreshKnob(k);editorValue(k);footer();if(tab==='space')drawListener();if(tab==='player')drawChest(bus.info?.meters)
 }
 const dialTicks=Array.from({length:31},(_,j)=>{
  const b=j%5===0
@@ -296,7 +296,10 @@ function editorValue(k:string){
 function buildEditor(){
  const area=el('controls')
  const group=(name:string,ks:string[])=>'<h3>'+name+'</h3>'+ks.map(k=>'<div class="row"><label for="r-'+k+'">'+(labels[k]||('Radius '+k.substring(1)))+'</label><input id="r-'+k+'" type="range" min="0" max="1" step="any"><input type="text" inputmode="decimal" class="value" aria-label="'+(labels[k]||k)+' value" id="in-'+k+'"></div>').join('')
- const tract=group('Breathing',['pressure','capacity','mouth','tongue','seal','air'])+
+ const tract='<canvas id="breathing" aria-label="Lung volume, pressure from passive chest recoil, active effort and total pressure"></canvas>'+
+   group('Breathing',['pressure','capacity','recoil','balance','glottis'])+
+   '<p>Lower compensation to feel the pressure fall as the lungs empty. Hold Shift to take a breath.</p>'+
+   group('Mouth',['mouth','tongue','seal','air'])+
    group('Embouchure',['hz','gap','width','thick','lean','depth','weight','quality','asym','arch','stretch','contact','pivot'])+
    group('Live phrasing',['attack','release','tonguing','shaping','slurring','support','taper'])+group('Expression',['motion','vibrato','pulse'])
  area.innerHTML=tab==='player'?tract:tab==='body'?
@@ -306,6 +309,7 @@ function buildEditor(){
  group('Placement',['distance','azimuth','aim','sway'])+group('Acoustics',['space','decay','room','gain'])+
  '<p>Distance is measured from the opening. Width sets the room size. Decay is the low-frequency reverberation time. Gain affects the microphone alone.</p>'
  if(tab==='space'&&!el('editor').hidden)startListener()
+ if(tab==='player'&&!el('editor').hidden)drawChest(bus.info?.meters)
  for(const n of $('.pages button'))n.classList.toggle('on',n.dataset.tab===tab)
  for(const input of area.querySelectorAll<HTMLInputElement>('input[type=range]')){
   const k=input.id.slice(2)
@@ -644,6 +648,7 @@ function updateMeters(p:Packet){
      meter('mouthP',(Math.max(0,m[1])*.001).toFixed(2))
      meter('flow',String(Math.round(m[4]*1000)))
      meter('lungs',Math.max(0,m[3]).toFixed(2))
+     if(tab==='player')drawChest(m)
    }
    if(playing)for(const k of front)refreshKnob(k,m[160+idx[k]])
  }
@@ -706,3 +711,40 @@ function startListener(){
  drawListener()
 }
 window.addEventListener('resize',drawListener)
+
+function drawChest(m?:Float32Array){
+ const tile=el<HTMLCanvasElement>('breathing')
+ if(!tile||el('editor').hidden)return
+ const {w,h,c}=paper(tile)
+ if(!w||!h)return
+ const b=160+panel.length,cap=m?.[160+idx.capacity]??v.capacity
+ const lit=clamp(m?.[3]??3.25,0,cap), fraction=lit/cap
+ const alveolar=m?.[b+6]??0,elastic=m?.[b+4]??0
+ const active=m?.[b+5]??0
+ const ink='#f9f7ef',dim='#b3baae'
+ c.font='11px Plex'
+ const width=w-32,step=width/49
+ for(let i=0;i<49;i++){
+   c.fillStyle=(i+.5)/49<=fraction?(i<6?'#fa7036':ink):'#ffffff30'
+   c.fillRect(16+i*step,33,Math.max(1,step-2),i%4===0?14:10)
+ }
+ function label(x:number,y:number,t:string,ink:string,right=false){
+    c.fillStyle=ink;c.textAlign=right?'right':'left';c.fillText(t,x,y)
+ }
+ label(16,21,'AIR SUPPLY',dim)
+ const q=m?.[b+7]??0
+ label(w-16,21,q>.01?'↑ '+q.toFixed(2)+' L/s':lit.toFixed(2)+' / '+cap.toFixed(2)+' L',ink,true)
+ const scale=Math.max(2500,Math.ceil(Math.max(Math.abs(elastic),Math.abs(active),Math.abs(alveolar))/1000)*1000)
+ const l=89,r=w-86,o=(l+r)/2
+ c.fillStyle='#ffffff5c';c.fillRect(o,59,1,67)
+ function bar(y:number,t:string,x:number,color:string){
+    label(16,y,t,dim)
+    c.fillStyle='#ffffff16';c.fillRect(l,y-6,r-l,4)
+    c.fillStyle=color;c.fillRect(o,y-7,(r-o)*x/scale,6)
+    label(w-16,y,(.001*(Math.abs(x)<5?0:x)).toFixed(2)+' kPa',color,true)
+ }
+ bar(72,'Recoil',elastic,'#ffca81')
+ bar(96,'Muscles',active,ink)
+ bar(120,'Pressure',alveolar,'#ff8558')
+}
+window.addEventListener('resize',()=>drawChest(bus.info?.meters))

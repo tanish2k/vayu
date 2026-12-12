@@ -113,6 +113,9 @@ struct Scope {
         // These additional fields correspond to the frame shown in the viewer.
         float *extra=out+160+count;
         extra[0]=confidence;extra[1]=t>0?1:0;extra[2]=mix(a.pc,b.pc,w);extra[3]=mix(a.pm,b.pm,w);
+        extra[4]=v.human.recoil;extra[5]=v.human.exertion;
+        extra[6]=v.human.alveolar;extra[7]=v.human.intakeRate;
+        extra[8]=v.human.overload;extra[9]=v.human.demand;
     }
 };
 } // namespace sotto
