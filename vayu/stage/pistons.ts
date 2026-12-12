@@ -1,15 +1,15 @@
 import {Group,Mesh,BufferGeometry,BufferAttribute,ShaderMaterial} from 'three'
 import spools from '../art/spools.gz'
-import ports from '../art/ports.json'
+import {openings,stroke,center} from '../../engine/brass/layout'
 import {Forms,full} from './forms'
 import {X,Y,Z,V,vec,clamp,range} from './space'
 import {alloy} from './metal'
 
-export const stroke=ports.stroke
+export {stroke}
 export const buttonY=42.5
-export const valveX=(i:number)=>210+24*i
-export const valveCenter=(i:number)=>V(valveX(i),0,-20)
-export const holes=ports.points.map((set,i)=>set.map(p=>vec(p).add(valveCenter(i))))
+export const valveX=(i:number)=>center(i)[0]
+export const valveCenter=(i:number)=>vec(center(i))
+export const holes=openings.map(set=>set.map(vec))
 
 export async function steel(){
  const stream=new Blob([Uint8Array.from(atob(spools),k=>k.charCodeAt(0))]).stream()

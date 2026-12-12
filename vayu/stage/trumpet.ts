@@ -3,7 +3,7 @@ import {V,X,Y,Z,vec,range,diff,deg} from './space'
 import {Forms,arc,curve,braid,full,type Profile} from './forms'
 import {alloy} from './metal'
 import {Piston,steel,valveCenter,holes} from './pistons'
-import {setup,mouth,shellCenter,end,bellR,slides,lead,tail,profile,bellAt} from './bore'
+import {setup,mouth,network,bendX,bendY,shellCenter,end,bellR,slides,lead,tail,profile,bellAt} from './bore'
 import type {State} from './state'
 
 const O=V()
@@ -45,7 +45,15 @@ function bell(){
 }
 function pipe(){
  const o=new Forms()
- o.tube([V(55,0,0),V(255,0,0),V(351,0,0)], [5.78,6.33,6.5],gold,56)
+ const a=lead.at(-1)!,z=a.z
+ o.tube([a,V(362,bendY,z)],6.49,gold,52)
+ o.wheel(a,X,1,64,7.11,gold,40,.31,5.825)
+ for(const x of [329,337]){
+   collar(o,V(x,bendY,z),X,x===329?13:6,7.1)
+   collar(o,V(x,0,0),X,x===329?13:6,7.08)
+ }
+ brace(o,V(329,-6,0),V(329,-54,z))
+ o.tube([V(55,0,0),V(255,0,0),V(362,0,0)], [5.78,6.33,6.5],gold,56)
  o.turn(O,X,[[52.2,5.2],[52.3,6.19],[52.67,6.87],[53,7.13],[54,7.13],[54.3,6.93],[73,6.9],[73.7,6.69],[74.5,6.63],[75,6.37],[78,6.09],[86,5.94]],edge,52)
  collar(o,V(61,0,0),X,5,6.99)
  o.ring(V(69,0,0),X,6.95,.24,black,48,8)
@@ -66,13 +74,11 @@ function pipe(){
 }
 function tuning(){
  const o=new Forms()
- o.tube(braid(V(338,0,0),lead.slice(1)),6.58,gold,60)
- const a=lead.at(-1)!.clone(),b=lead.at(-2)!
- const z=a.z
- o.wheel(a,X,1,87,7.11,gold,40,.31)
- for(const x of [343,397]){
-   collar(o,V(x,0,0),X,x===343?13:9,7.08)
-   collar(o,V(x,-59.95,z),X,x===343?13:9,7.1)
+ const z=lead.at(-1)!.z
+ o.tube(braid(V(347,0,0),lead.slice(1,-1),V(347,bendY,z)),6.71,gold,60)
+ for(const x of [351,bendX-8]){
+   collar(o,V(x,0,0),X,x===351?7:9,7.08)
+   collar(o,V(x,bendY,z),X,x===351?7:9,7.1)
    brace(o,V(x,-6,0),V(x,-54,z))
  }
  for(const x of [358,389])o.ring(V(x,0,0),X,6.58,.21,edge)
@@ -98,9 +104,9 @@ function slide(i:number){
  if(i===1){
    for(const a of [h,j]){
     collar(o,a.clone().addScaledVector(Z,5.35),Z,4.15,6.91)
-    collar(o,a.clone().addScaledVector(Z,17.06),Z,8.,7.02)
+    collar(o,a.clone().addScaledVector(Z,16.1),Z,8.,7.02)
    }
-   const s=V(234,-44,27.71)
+   const s=V(234,-44,network.routes[1].turn[2]+8.87)
    o.wheel(s,Z,-.4,3.8,2.21,edge)
    o.wheel(s,Z,3.51,5.1,3.52,edge)
  }else{
@@ -143,6 +149,8 @@ export class Trumpet{
    })
  }
  update(st:State,cut=0){
+   this.sections[2].position.x=st.slide
+   this.sections[3].position.x=st.slide+bendX-403
    for(const [i,v] of this.valves.entries()){
       v.update(st.press[i],cut)
       this.buttons[i].y=42.5+v.moving.position.y

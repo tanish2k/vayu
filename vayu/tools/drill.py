@@ -53,5 +53,5 @@ def generate():
     print('Closest passages',loss(preset,order,True)[0].min(),'mm apart')
     data=b''.join(piston(channels(z)) for z in pts)
     (ART/'spools.gz').write_bytes(gzip.compress(data,compresslevel=9,mtime=0))
-    (ART/'ports.json').write_text(json.dumps(dict(stroke=step,radius=R,points=pts.round(4).tolist()),separators=(',',':'))+'\n')
+    (ART.parents[1]/'engine/brass/ports.json').write_text(json.dumps(dict(stroke=step,radius=R,points=pts.round(4).tolist()),separators=(',',':'))+'\n')
 if __name__=='__main__':generate()
