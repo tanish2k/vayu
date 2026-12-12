@@ -19,8 +19,10 @@ export function install(){
        <button id="play" type="button" aria-pressed="true">Play</button>
        <button id="inspect" type="button">Inspect</button>
        <button id="replay" type="button">Replay</button>
+       <button id="playlist" type="button" aria-haspopup="dialog" aria-controls="programme" aria-expanded="false">${icon('playlist')}Playlist</button>
      </nav>
    </header>
+   <div id="chapter" hidden><span id="songTitle"></span><span id="songPart"></span></div>
    <section id="marks" aria-label="Piston valves">
       <svg id="stems" aria-hidden="true">${keys.map((_,i)=>`<path id="stem${i}"/><circle id="point${i}" r="2"/>`).join('')}</svg>
       ${keys.map((s,i)=>`<button class="cap" type="button" id="cap${i}" title="Valve ${i+1} · ${s}" aria-label="Valve ${i+1}" aria-keyshortcuts="${s}"><span>${s}</span></button>`).join('')}
@@ -82,6 +84,7 @@ export function install(){
  <dialog id="manual" class="lens">
     ${action('closeHelp','close','Close guide')}
     <h2>Playing VĀYU</h2>
+    <p>Open Playlist to hear a live performance. Choose either piece or play both. Use Replay to pause, restart, repeat or save the take. You can inspect the player while the music continues.</p>
     <p>Click once for sound. Slide two fingers up or down to change breath pressure, and left or right to change lip tension. Pinch to adjust the lip aperture.</p>
     <p>You can also hold and drag with one finger or a mouse. Hover over the mouth or lungs for fine control. Double-click a part to move closer.</p>
     <div class="directions">${directions.map(([a,b])=>`<div><kbd>${a}</kbd><span>${b}</span></div>`).join('')}</div>

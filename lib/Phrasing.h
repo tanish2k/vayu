@@ -2,6 +2,11 @@
 // a note or supply a completely manual trajectory. Discrete actions only move
 // muscles, air pressure and aperture. The resonator runs continuously.
 struct Phrasing {
+#ifdef SOTTO_RECITAL
+    bool enhanced=false;
+#else
+    static constexpr bool enhanced=true;
+#endif
     enum State { idle, strike, joined, tail };
     State state=idle;
     int last=0,elapsed=0,interval=0;

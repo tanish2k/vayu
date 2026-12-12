@@ -30,6 +30,9 @@ struct Beam {
     }
 };
 struct Ear {
+#ifdef SOTTO_RECITAL
+    bool finite=false;
+#endif
     LowShelf b[3],shadow;
     double path{},level{},high{},target{};
     void position(double metres,double gain,double pan,bool initial){
@@ -37,6 +40,18 @@ struct Ear {
         constexpr double head=.086;
         pan=limit(pan,-1.,1.);
         double extra=pan>0?-head*pan:-head*asin(pan);
+#ifdef SOTTO_RECITAL
+        if(finite){
+            // Finite-distance Woodworth geometry. Trace the direct ray
+            // up to grazing incidence, then the tangent and surface arc.
+            const double rim=head/metres;
+            const double straight=sqrt(sq(metres)+sq(head)-2.*head*metres*pan);
+            const double around=sqrt(sq(metres)-sq(head))+head*(acos(pan)-acos(rim));
+            extra=(pan>=rim?straight:around)-metres;
+            // The two ears see slightly different incident directions.
+            pan=(pan*metres-head)/straight;
+        }
+#endif
         target=limit((metres+extra)*48000./c,3.,4088.);
         if(initial)path=target;
         level=gain/(metres+extra*.72);
@@ -112,6 +127,19 @@ struct SurfacePath {
     }
 };
 struct Studio {
+#ifdef SOTTO_RECITAL
+    bool finite=false;
+    Path shoulderBell,shoulderFace;
+    void nearField(bool on){
+        finite=on;
+        auto use=[on](Path &p){p.left.finite=p.right.finite=on;};
+        use(direct);use(mouth);use(metal);use(metalReturn);
+        use(shoulderBell);use(shoulderFace);
+        use(cheeks.front);use(cheeks.floor);use(neck.front);use(neck.floor);
+        for(auto &h:early)use(h);
+        for(auto &h:airReturn)use(h);
+    }
+#endif
     Delay<4096> bell,breath,chassis,directional;
     Delay<4096> field[8];
     double damp[8]{},g[8]{},peak{};
@@ -144,6 +172,15 @@ struct Studio {
         mouth.set(human,axis,.009,1.49,1.,initial);
         cheeks.locate(human+axis*(-.049),axis,.049,initial);
         neck.locate(human+axis*(-.093)+Ray{0,-.091,0},axis,.06,initial);
+#ifdef SOTTO_RECITAL
+        if(finite){
+            // Local image beneath the listener. An effective shoulder
+            // plane with a soft, lossy return, separate from the room.
+            auto mirror=[](Ray p){p.y=-.38-p.y;return p;};
+            shoulderBell.set(mirror(s),axis,aperture,.107,.39,initial);
+            shoulderFace.set(mirror(human),axis,.009,.151,.34,initial);
+        }
+#endif
         Ray frame=s+axis*(-.47*foldedLength);
         metal.set(frame,axis,.0018,1.,1.,initial);
         // Image sources. The listener looks along +Z, X points to the right.
@@ -193,6 +230,13 @@ struct Studio {
         chassis.write(mechanism);
         metal.tick(chassis);metalReturn.tick(chassis);
         double l=direct.l+mouth.l+metal.l,r=direct.r+mouth.r+metal.r;
+#ifdef SOTTO_RECITAL
+        if(finite){
+            shoulderBell.tick(bell);shoulderFace.tick(breath);
+            l+=shoulderBell.l+shoulderFace.l;
+            r+=shoulderBell.r+shoulderFace.r;
+        }
+#endif
         double a=metalReturn.l,b=metalReturn.r,sum=0;
         cheeks.emit(c1,c2,l,r,a,b);neck.emit(n1,n2,l,r,a,b);
         double in[8];

@@ -7,6 +7,8 @@
         // A coarse set of stroke spacings around a learned movement.
         static constexpr double ratio[taps]={.676,.77,.854,.916,1.,1.096,1.17,1.29,1.48};
         bool active=false,high=false;
+        bool enhanced=true,split=false;
+        int mixed=0;
 #ifdef SOTTO_TRIAL
         const double* pattern=nullptr;
 #endif
@@ -71,7 +73,11 @@
             // If the first attempt did not release the old mode, relax
             // the jaw further and put more of the movement into the tongue.
             static constexpr double second[]={.16162,40.1128,.05053,-.26251,-.02005,.40462,-.02192,-.01306};
-            if(tries>=2)return second;
+            // Briefly open the jaw. The air continues to flow across
+            // the partial tongue closure while the lips change tension.
+            static constexpr double separate[]={.047,43.,.034,-.08,.11,.18,0.,0.};
+            if(split)return separate;
+            if(enhanced&&tries>=2)return second;
             if(side>0)return rise;
             return high?close:drop;
         }
@@ -81,14 +87,36 @@
             if(t>410.||v[pressure]<16.||v[reflex]<.001){active=false;return;}
             const double open=linked?42.:fmax(53.,v[leadIn]+v[attack]*.77);
             if(t<open)return;
+            // On an upper first-valve slur two modes can share the lip
+            // opening. Neither period wins the wrong-register test above.
+            // Require persistent irregular strokes after the valve settles.
+            // Never read cup pressure or the pitch meter to make this choice.
+            const bool upper=enhanced&&linked&&lag[4]<=13&&
+                v[valve1]>.9&&v[valve2]<.1&&v[valve3]<.1;
+            if(upper&&!tries&&t>=114.&&t<201.){
+                double near=ratioDiff[4]/(energy[4]+1.e-8);
+                double shortLag=ratioDiff[3]/(energy[3]+1.e-8);
+                bool unstable=amplitude>.001&&near>.071&&near<.345&&shortLag<.32;
+                mixed=unstable?mixed+1:0;
+                if(mixed==28){
+                    split=true;side=-1;tries=1;start=int(t);power=effort()[0];
+                    direction=hold=delay=0;
+                }
+            }
             if(!start||t>start+86.){
                 if(tries>=2){active=false;return;}
+                split=false;
                 int sign=error();
                 if(!sign||sign!=direction){
                     hold=0;direction=sign;delay=0;
                 }else if(++hold==19)delay=27;
                 if(delay>0&&--delay==0){
                     side=direction;
+                    // If pulling down has already failed in this short
+                    // register, release the pull briefly and let the lip
+                    // opening reseat instead of pulling harder.
+                    split=upper&&high&&tries==1&&side<0;
+                    if(split)side=1;
                     tries++;start=int(t);
                     power=effort()[0];
                     direction=hold=0;

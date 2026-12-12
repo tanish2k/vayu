@@ -157,7 +157,7 @@ export class Performer {
     if(this.holding&&this.fade<1e-12){this.fade=0;this.start(this.holding)}
     return this.holding?Math.max(1,Math.ceil(this.fade*480-1e-10)):0
   }
-  run(left:Float32Array,right:Float32Array,n=left.length){
+  run(left:Float32Array,right:Float32Array,n=left.length,insert?:{process(samples:Float32Array,n:number):void}){
     let j=0
     while(j<n){
       if(this.holding&&this.fade<=0)this.start(this.holding)
@@ -165,6 +165,7 @@ export class Performer {
       if(this.scheduled&&this.modelTime%48===0)this.conduct()
       const size=Math.min(n-j,256,this.scheduled?48-this.modelTime%48:256)
       this.e.render(size)
+      insert?.process(this.y,size)
       for(let k=0;k<size;k++,j++){
         this.level+=(this.target-this.level)*.0025
         if(this.holding)this.fade=Math.max(0,this.fade-1/480)

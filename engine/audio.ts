@@ -3,7 +3,7 @@ import {PlayerControls,trumpet,type Strategy} from './hands'
 import type {Message,Reprise} from './session'
 import type {Note} from './audio-thread'
 import {Telemetry,type FrameData} from './sensors'
-import image from './native/observer.wasm'
+import image from './native/recital.wasm'
 
 declare const WIND_WORKLET:string
 declare const WIND_STANDBY:string
@@ -29,6 +29,7 @@ export class Engine{
   recording=false
   volume=.86
   replay?:Reprise
+  solo=false
   last?:Reprise
   automatic=true
   motion=false
@@ -48,7 +49,12 @@ export class Engine{
   get hands(){return this.controls.h}
   get paused(){return this.onHold}
   get state(){return this.telemetry.state}
-  get elapsed(){return this.telemetry.data?.frames??0}
+  get elapsed(){
+    // Until the new player has crossed the fade, the last packet still
+    // describes the previous take. Keep its time out of the new score.
+    const data=this.telemetry.data
+    return data&&(!this.replay||data.epoch===this.epoch)?data.frames:0
+  }
   private stopWorker(){
     this.silent?.terminate()
     this.silent=undefined
@@ -79,7 +85,7 @@ export class Engine{
     this.node=undefined;this.context=undefined
     this.epoch=0
     this.failed=true;this.ready=false;this.trying=false;this.loading=undefined
-    this.recording=false;this.replay=undefined;this.onHold=false;this.queue=[]
+    this.recording=false;this.replay=undefined;this.solo=false;this.onHold=false;this.queue=[]
     this.onError(reason)
     void this.standby()
   }
@@ -134,7 +140,7 @@ export class Engine{
   }
   private observe(packet:FrameData){
     if(packet.epoch!==this.epoch)return
-    this.telemetry.accept(packet)
+    this.telemetry.accept(packet,this.replay)
     if(packet.sensors[22]>0){
        this.error('The pressure safety limit stopped the instrument. Press to start again.')
        return
@@ -195,6 +201,7 @@ export class Engine{
     void this.unlock()
     if(this.recording)this.record()
     this.replay=score
+    this.solo=false
     this.onHold=false
     this.send({type:'play',score})
     this.onUpdate()
@@ -206,9 +213,16 @@ export class Engine{
     this.send({type:'pause',value:this.onHold})
     this.onUpdate()
   }
+  isolate(){
+    if(!this.replay?.prism)return
+    this.solo=!this.solo
+    this.send({type:'solo',value:this.solo})
+    this.onUpdate()
+  }
   live(){
     if(!this.replay)return
     this.replay=undefined
+    this.solo=false
     this.onHold=false
     this.controls.reset(seed())
     this.onUpdate()

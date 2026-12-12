@@ -226,11 +226,13 @@ export class Player{
    const l=st.lift,v=expansion(st)-.65
    const effort=st.effort
    const breath=v*9+st.inspiration*1.2
-   const sway=.26*st.arm+.065*st.tendon+.162*st.muscle*.001+.41*st.inspiration
-   const torso=yaw(58+13.4*l+this.bearing.shoulder*range(l,.29,1)+sway*.8).multiply(tilt(-7+(-1.25+this.bearing.lean)*l+effort*1.6-breath*.22))
+   // Move the trunk and gaze together. The mouthpiece stays seated and
+   // both arms solve against the resulting position of the instrument.
+   const sway=.26*st.arm+.065*st.tendon+.162*st.muscle*.001+.41*st.inspiration+l*st.bellTurn
+   const torso=yaw(58+13.4*l+this.bearing.shoulder*range(l,.29,1)+sway*.8).multiply(tilt(-7+(-1.25+this.bearing.lean+st.leanIn)*l+effort*1.6-breath*.22))
    this.trunk.set(pivot1,pivot1.clone().add(V(0,breath*.63,0)),torso)
    const facing=70+(14.05+this.bearing.face)*l+sway
-   const gaze=13+(-11.87+this.bearing.gaze)*l-effort*.72+breath*.12
+   const gaze=13+(-11.87+this.bearing.gaze+.36*st.leanIn)*l-effort*.72+breath*.12
    const neck=torso.clone().slerp(yaw(facing).multiply(tilt(gaze)),.47)
    this.neck.set(pivot2,this.trunk.at(pivot2),neck)
    this.head.set(pivot3,this.neck.at(pivot3),yaw(facing).multiply(tilt(gaze)))

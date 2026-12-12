@@ -25,7 +25,7 @@ export class UI implements Shell{
   book:Book
   clock=0
   rack=false
-  enabled=()=>!this.manual.open&&!this.book.open
+  enabled=()=>!this.manual.open&&!this.book.open&&!this.replay.playlist.dialog.open
   private notice=0
   private last=.86
   private awake=0
@@ -41,6 +41,7 @@ export class UI implements Shell{
      this.bubble=new Hover(audio,d,this.pad)
      this.book=new Book(()=>{
         this.manual.close()
+        this.replay.playlist.dialog.close()
         this.pad.release();this.bubble.close()
         if(audio.recording)audio.record()
      },part=>{
@@ -54,10 +55,11 @@ export class UI implements Shell{
            this.view()
         }else this.mode('play')
         void audio.unlock()
-     })
+     },()=>this.replay.playlist.open())
      audio.onUpdate=()=>this.view()
      audio.onError=why=>this.show(why)
-     this.replay=new Replay(d,audio,this.pad,()=>this.view(),text=>this.show(text))
+     this.replay=new Replay(d,audio,this.pad,()=>this.view(),text=>this.show(text),()=>this.mode('replay'))
+     bind('readProgramme',()=>this.book.show('study/recital'))
      bind('skip',()=>{this.skip();void audio.unlock()})
      tabs.forEach(k=>bind(k,()=>this.mode(k)))
      const buttons={controls:'KeyC',capture:'Record',help:'Slash',fullscreen:'KeyF',audio:'KeyM',home:'KeyR',speed:'KeyT',hint:'Slash'}
@@ -127,6 +129,7 @@ export class UI implements Shell{
     }catch{this.show('Fullscreen is unavailable in this browser')}
   }
   escape(){
+    if(this.replay.playlist.dialog.open){this.replay.playlist.dialog.close();return true}
     if(this.book.open){this.book.close();return true}
     if(this.manual.open){this.manual.close();return true}
     const {d}=this

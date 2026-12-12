@@ -103,7 +103,14 @@ function probe(lift:number,press:number[]){
 declare const process:{argv:string[],exitCode:number}
 function run(){
  const grid=process.argv.includes('--full')?[0,.25,.5,.75,1]:[0,1]
- for(const x of grid)for(const y of grid)for(const z of grid)probe(1,[x,y,z])
+ for(const x of grid)for(const y of grid)for(const z of grid){
+    if(process.argv.includes('--recital')){
+       st.bellTurn=x<.5?2.6:-2.6
+       st.leanIn=z<.5?.95:-.95
+    }
+    probe(1,[x,y,z])
+ }
+ st.bellTurn=st.leanIn=0
  for(let j=0;j<15;j++)probe(j/15,[0,0,0])
  console.log(poses,'poses, stroke mm',stroke)
  for(let j=0;j<3;j++){

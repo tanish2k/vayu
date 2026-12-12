@@ -43,5 +43,18 @@ export function readScore(data:string):Reprise{
     prev=at
     return [at,m]
   })
-  return {title:q.title,seed:q.seed,base,duration:q.duration,moves,automatic:q.automatic!==false}
+  const score:Reprise={title:q.title,seed:q.seed,base,duration:q.duration,moves,automatic:q.automatic!==false}
+  if(q.recital===true)score.recital=true
+  if(q.prism!==undefined){
+    if(!Array.isArray(q.prism)||!q.prism.length||q.prism.length>1024||q.prism[0]?.[0]!==0)fail()
+    let last=-1
+    score.prism=q.prism.map(row=>{
+      if(!Array.isArray(row)||row.length!==4||!row.every(Number.isFinite))fail()
+      const [t,a,b,c]=row
+      if(t<=last||t>q.duration/rate||[a,b,c].some(n=>n<0||n>1))fail()
+      last=t
+      return [t,a,b,c]
+    })
+  }
+  return score
 }

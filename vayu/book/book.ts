@@ -11,7 +11,7 @@ export class Book {
   private positions=new Map<string,number>()
   private trail=0
   get open(){return this.dialog.open}
-  constructor(private before:()=>void,private visit:(p?:Part)=>void){
+  constructor(private before:()=>void,private visit:(p?:Part)=>void,playlist:()=>void){
     document.body.insertAdjacentHTML('beforeend',`<dialog id="book" aria-label="About VĀYU">
       <div class="booktop"><span aria-hidden="true">VĀYU</span>
         <div class="index" role="navigation" aria-label="Notebook">
@@ -36,9 +36,12 @@ export class Book {
           return
        }
        if(!(e.target instanceof Element))return
-       const target=e.target.closest<HTMLElement>('[data-visit],[data-play],a[href^="#"]')
+       const target=e.target.closest<HTMLElement>('[data-visit],[data-play],[data-playlist],a[href^="#"]')
        if(!target||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return
-       if(target.matches('a')){
+       if(target.hasAttribute('data-playlist')){
+          this.close()
+          playlist()
+       }else if(target.matches('a')){
           e.preventDefault()
           this.show(target.getAttribute('href')!.slice(1))
        }else{

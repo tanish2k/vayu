@@ -12,6 +12,7 @@ const studies=[
   ['Glass','The player in glass','A litre of air, a branching airway and a hand fitted to the instrument.','lungs'],
   ['Passages','Which way through a trumpet?','Nine drilled passages, eight fingerings and 56 changes between them.','valve2'],
   ['VayuBell','Six milliseconds at the bell','A section through the pressure field, from the centre to the wall.','bell'],
+  ['Recital','Two ways to sing through brass','Listening notes for The Light Upstairs and Salt Meridian. How phrasing, touch and live harmonies shape each piece.','lip'],
 ]
 const licenses=[
  ['three','Three.js'],['delaunator','Delaunator'],['robust-predicates','Robust Predicates'],

@@ -16,6 +16,8 @@
     "release": "node scripts/vayu.mjs --all",
     "stage": "npm run web && node scripts/stage.mjs",
     "verify:book": "node vayu/tools/journal.mjs",
+    "verify:playlist": "node scripts/engine.mjs && node vayu/tools/playlist.mjs",
+    "render:playlist": "node vayu/tools/lab.mjs sound && node vayu/tools/recital.mjs",
     "cards": "node vayu/tools/publicity.mjs"
   },
   "dependencies": {

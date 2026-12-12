@@ -232,6 +232,14 @@ struct Branches {
 }
 #define SOTTO_OBSERVER Branches
 #include "Bridge.cpp"
+#ifdef SOTTO_RECITAL
+// A fresh Voice defaults to the released instrument. The new musician
+// and listener are requested only by scores that carry the new setting.
+EXPORT(recital) void recital(int active){
+    player.phrasing.enhanced=active!=0;
+    player.studio.nearField(active!=0);
+}
+#endif
 static_assert(222+count+Scope::airValues+Branches::size<=sizeof(meter)/sizeof(float));
 EXPORT(both) void both(int active){
     scope.showColumn=scope.showPlayer=active>0;

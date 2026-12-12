@@ -209,6 +209,9 @@ struct Voice {
         if(n>0&&target.v[reflex]>.001&&target.v[lining]>.5&&target.v[horn]>.5&&
            target.v[coordinate]>.5&&target.v[source]<.5&&target.v[tissue]>.5&&target.v[airway]>.5)
             phrasing.feel.arm(n);
+#ifdef SOTTO_RECITAL
+        phrasing.feel.enhanced=phrasing.enhanced;
+#endif
     }
     void place(double cupPeak){
         // With no remaining acoustic energy an idle player can prepare the

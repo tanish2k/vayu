@@ -35,6 +35,7 @@
         const double v=limit((air-a.p[k])/fmax(1.,a.p[k+1]-a.p[k]),0.,1.);
         auto s=a.move[k][up],t=a.move[k+1][up];
         const double delta=.001*mix(mix(s[j],s[j+1],u),mix(t[j],t[j+1],u),v);
+        if(!enhanced)return {delta,up?34.:44.,0.,0.,0.,0.,0.,0.};
         // In the first-valve tube the fifth, sixth and upper resonances
         // compete for the same handful of lip positions. Coordinate a small
         // tongue gesture, aperture and damping as well as resting tension.

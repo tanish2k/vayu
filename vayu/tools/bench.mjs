@@ -16,7 +16,8 @@ export function write(path,data){
  writeFileSync(path,b)
 }
 export function bench({name='note',sequence=[],length=5,seed=75131,step=20,log=true,score,slow=false,idle=true,save=true,start,clock}={}){
- const v=new Session(wasm)
+ const module=score?.recital?new WebAssembly.Module(readFileSync('engine/native/recital.wasm')):wasm
+ const v=new Session(module)
  const player=new PlayerControls(m=>v.send(m)),h=player.h
  if(start)Object.assign(h,start)
  if(score){length=score.duration/rate;v.send({type:'play',score})}

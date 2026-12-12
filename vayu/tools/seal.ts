@@ -54,6 +54,10 @@ for(const h of cycles){
  for(let nFrame=0;nFrame<(extended?27:3);nFrame++){
     const s=sim.render(extended?964:8139).state
     s.lift=1
+    if(process.argv.includes('--recital')){
+       s.bellTurn=(trials&1)?2.6:-2.6
+       s.leanIn=(trials&2) ? .95 : -.95
+    }
     player.update(s)
     const t=map()
     // Five axial rays across the 9.94 to 10.65 mm flat. Any may

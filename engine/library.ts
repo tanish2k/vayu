@@ -9,7 +9,7 @@ import {clamp} from './math'
 import {pull} from './brass/trumpet'
 import ranges from './controls.json'
 import players from '../data/players.json'
-import image from './native/observer.wasm'
+import image from './native/recital.wasm'
 
 export {Engine} from './audio'
 export {Telemetry,reading,gauges,pitchName} from './sensors'
@@ -127,7 +127,7 @@ export class Simulation{
      const m=this.session
      const data=m.read().slice()
      if(data[22]>0)throw Error('Solver reset')
-     this.telemetry.accept({frames:m.time,sensors:data,meters:m.measures(),drops:0,end:m.ended,replay:!!m.score,held:m.paused})
+     this.telemetry.accept({frames:m.time,sensors:data,meters:m.measures(),drops:0,end:m.ended,replay:!!m.score,held:m.paused},m.score)
      const dt=clamp(this.time-this.last,0,.25)
      this.last=this.time
      this.telemetry.live.time=this.telemetry.state.time=this.last

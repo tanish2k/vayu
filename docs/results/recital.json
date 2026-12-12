@@ -1,0 +1,42 @@
+{
+  "rateHz": 48000,
+  "stepMs": 20,
+  "performances": [
+    {
+      "title": "The Light Upstairs",
+      "seconds": 282,
+      "breaths": 42,
+      "notes": 226,
+      "motorEvents": 7830,
+      "phraseSeconds": 185.64,
+      "litres": [
+        3.25,
+        5.264
+      ],
+      "medianPitchDistanceCents": 4.083,
+      "medianPitchRangeCents": 19.986,
+      "upperDecilePitchRangeCents": 48.1,
+      "peakLinear": 0.357,
+      "rmsDbfs": -28.809,
+      "wavSha256": "ba983b4500a0bcaa215d164392aa21d41dd46c954dd61996d9de6afcee0d6187"
+    },
+    {
+      "title": "Salt Meridian",
+      "seconds": 318,
+      "breaths": 34,
+      "notes": 109,
+      "motorEvents": 9331,
+      "phraseSeconds": 225.85,
+      "litres": [
+        3.25,
+        5.302
+      ],
+      "medianPitchDistanceCents": 12.584,
+      "medianPitchRangeCents": 32.656,
+      "upperDecilePitchRangeCents": 81.943,
+      "peakLinear": 0.569,
+      "rmsDbfs": -27.259,
+      "wavSha256": "e502aebe3d0d113f6ae98f3baa3939e1bcc0cff6313f8792b228803b68ab51dc"
+    }
+  ]
+}

@@ -2,6 +2,8 @@ import {el,txt,icon,action,img,bind,active} from './icons'
 import {duration} from './gauges'
 import {Takes,type Take} from './takes'
 import {studies} from '../etudes'
+import {programme,performanceScore} from '../performance/programme'
+import {Playlist} from './playlist'
 import {rate,type Reprise} from '../../engine/session'
 import {readScore,storeScore} from '../../engine/recording'
 import type {Engine} from '../../engine/audio'
@@ -21,6 +23,7 @@ const menu=`<section id="transport" aria-label="Performance">
   ${action('print','save','Save audio · 24-bit WAV')}
   ${action('more','more','Take options')}
   <div id="options" hidden class="lens">
+    <button id="solo" hidden type="button">Hear trumpet alone</button>
     <button id="saveScore" type="button">Save gestures</button>
     <button id="openScore" type="button">Open gestures</button>
     <button id="remove" hidden type="button">Delete take</button>
@@ -38,6 +41,8 @@ function save(data:Blob,name:string){
   window.setTimeout(()=>URL.revokeObjectURL(url),30000)
 }
 export class Replay{
+ playlist:Playlist
+ private both=false
  store=new Takes()
  private builtins:Take[]=[]
  private mine:Take[]=[]
@@ -49,10 +54,17 @@ export class Replay{
  private choice:HTMLSelectElement
  private menu:HTMLElement
  private cue=el('takes')
- constructor(private d:Director,private audio:Engine,private pad:Gestures,private refresh:()=>void,private show:(text:string)=>void){
+ constructor(private d:Director,private audio:Engine,private pad:Gestures,private refresh:()=>void,private show:(text:string)=>void,enter:()=>void){
     this.cue.innerHTML=menu
     this.choice=el('take')
     this.menu=el('options')
+    this.playlist=new Playlist((index,both)=>{
+       enter()
+       this.repeat=false
+       this.select(-studies.length-index,true,both)
+    },()=>{
+       this.dismiss();this.pad.release()
+    })
     el('more').setAttribute('aria-controls','options')
     this.choice.onchange=()=>{
        this.choice.blur()
@@ -66,6 +78,11 @@ export class Replay{
     bind('inspectPlay',()=>this.play())
     bind('rewind',()=>this.play(true))
     bind('again',()=>{this.repeat=!this.repeat;this.refresh()})
+    bind('solo',()=>{
+       this.dismiss()
+       this.audio.isolate()
+       this.show(this.audio.solo?'Trumpet alone · export keeps the full arrangement':'Live harmonies restored')
+    })
     bind('more',()=>{
        if(!this.dismiss()){
           this.menu.hidden=false
@@ -94,7 +111,8 @@ export class Replay{
     audio.onStop=()=>{
        this.ended=true
        if(this.repeat)this.play(true)
-       else this.refresh()
+       else if(this.both&&programme[1-this.current-studies.length])this.select(this.current-1,true,true)
+       else{this.both=false;this.refresh()}
     }
     audio.onSave=score=>void this.keep(score)
     this.store.list().then(rows=>{
@@ -108,6 +126,8 @@ export class Replay{
        this.builtins=studies.map((build,i)=>({id:-i,score:build()}))
        this.list()
     }
+    const index=-this.current-studies.length
+    if(programme[index])return {id:this.current,score:performanceScore(index)}
     return this.mine.find(q=>q.id===this.current)??this.builtins[-this.current]??this.builtins[0]
  }
  private filename(){
@@ -118,6 +138,10 @@ export class Replay{
    if(!this.builtins.length)return
    const o=this.choice
    o.replaceChildren()
+   const pieces=document.createElement('optgroup')
+   pieces.label='Playlist'
+   programme.forEach((w,i)=>pieces.appendChild(new Option(w.title+'　'+duration(w.seconds),String(-studies.length-i))))
+   o.appendChild(pieces)
    for(const group of [this.builtins,this.mine]){
       if(!group.length)continue
       const g=document.createElement('optgroup')
@@ -138,7 +162,9 @@ export class Replay{
     }
     this.mine.unshift({id,score})
     this.list()
-    this.select(id,false)
+    // Finishing a recording is asynchronous. A newly chosen piece may
+    // already be sounding when the worklet hands back the previous take.
+    if(imported||!this.audio.replay)this.select(id,false)
     this.show(imported?'Take opened':'Take saved in Replay')
     try{await this.store.put(id,score)}
     catch{this.show('This take is available until you close the page. Save gestures to keep it.')}
@@ -174,7 +200,8 @@ export class Replay{
        b.title='Save audio · 24-bit WAV';b.setAttribute('aria-label',b.title)
     }
  }
- select(id:number,play:boolean){
+ select(id:number,play:boolean,both=false){
+    this.both=both
     this.current=id
     this.choice.value=String(id)
     this.ended=false
@@ -202,7 +229,11 @@ export class Replay{
  view(){
     const a=this.audio
     const playing=!!a.replay&&!a.paused
+    this.playlist.current(a.replay?-this.current-studies.length:-1,a.paused)
+    el('solo').hidden=!a.replay?.prism
+    txt(el('solo'),a.solo?'Restore live harmonies':'Hear trumpet alone')
     this.cue.hidden=this.d.mode!=='replay'
+    el('chapter').hidden=true
     if(this.cue.hidden)this.dismiss()
     el('inspectPlay').hidden=!this.d.studying||!a.replay&&!this.ended
     active(el('again'),this.repeat)
@@ -220,6 +251,7 @@ export class Replay{
     if(this.cue.hidden)return
     const a=this.audio,score=this.take().score
     const at=this.ended?score.duration:a.replay&&a.telemetry.data?.replay?Math.min(score.duration,a.elapsed):0
+    this.playlist.show(a.replay?-this.current-studies.length:-1,at/rate,a.paused,this.both&&!this.repeat,a.solo)
     const p=el('progress')
     p.style.setProperty('--played',(at/score.duration*100).toFixed(2)+'%')
     p.setAttribute('aria-valuenow',String(Math.round(at/score.duration*100)))

@@ -5,7 +5,7 @@ export function initial(){
   time:0,lift:1,instrument:0,effort:0,articulation:0,fatigue:0,press:[0,0,0],
   fill:.72,capacity:4.5,volume:3.25,thorax:4.5,muscle:0,regulation:0,demand:0,
   lungFlow:0,coupling:1,ventSpeed:0,nasalSpeed:0,cheekSound:0,throatSound:0,rimSpeed:0,rimArea:0,
-  arm:0,tendon:0,pull:0,load:0,pulse:0,cavity:46,
+  arm:0,tendon:0,pull:0,load:0,pulse:0,cavity:46,bellTurn:0,leanIn:0,
   wall:new Float32Array(83),sinus:new Float32Array(8),
   inhale:0,reversed:0,inspiration:0,flow:0,mouth:0,pressure:0,amplitude:0,
   tension:225,lipQuality:3,lipAsymmetry:.1,lipStretch:1,restGap:.08,gap:.08,top:0,bottom:0,topZ:0,bottomZ:0,grip:0,place:.48,tongue:.48,

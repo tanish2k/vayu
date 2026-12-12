@@ -18,6 +18,7 @@ Use a desktop browser with hardware acceleration, WebGL 2, WebAssembly SIMD and 
 4. Double-click the lungs. Observe their shape as you breathe. Double-click the bell and enable **Flow**.
 5. Press **T** to see the pressure cycle or a valve stroke at reduced speed. The sound keeps its tempo.
 6. Open **Replay**. Choose **Three feet away** for the film performance. You can inspect the player during playback.
+7. Open **Playlist** to choose a live piece or play the full ten-minute set.
 
 | Control | Action |
 | --- | --- |
@@ -38,6 +39,17 @@ Use a desktop browser with hardware acceleration, WebGL 2, WebAssembly SIMD and 
 Trackpads send scrolling events to the browser. The player infers a lift from the gap between events. Gesture support varies by device and browser.
 
 Use **Record** to save gestures to this browser. Under **Replay**, use the three-dot menu to move a take between computers. The download button renders a stereo 24-bit WAV at 48 kHz. Save important takes before you clear site data.
+
+## The playlist
+
+Open the [standalone playlist](Vayu.html#playlist) in a browser. Choose a title or **Play both**. **Listening notes** opens a [guide to the performances](docs/Recital.md) in the notebook. During playback, **Inspect** follows the player inside the instrument. **Replay** brings back the transport.
+
+| Original composition | Duration | The player |
+| --- | --- | --- |
+| [The Light Upstairs](vayu/performance/upstairs.ts) | 4:42 | A solo ballad in E♭ inspired by Chet Baker. Listen for the two implied voices at 2:06. |
+| [Salt Meridian](vayu/performance/meridian.ts) | 5:18 | A study of vocal bends inspired by Jon Hassell. Live harmonies follow one trumpet and fall away in the last breath. |
+
+The [player](vayu/performance/player.ts) turns each score into timed changes of breath, lip tension, mouth shape, tongue and fingers. The real-time solver produces the sound and drives the visible musician. The [harmonizer](engine/prism.ts) starts with empty delay lines. In *Salt Meridian*, the three-dot menu lets you **Hear trumpet alone** and restore the live harmonies without interrupting the music. Both scores work offline and travel with the app. Saved gestures and audio exports keep the full arrangement.
 
 ## Run locally
 
@@ -77,6 +89,7 @@ for (const voice of [horn, tube]) {
 | --- | --- |
 | Native model and controls | [lib](lib/), [observer](engine/native/observer.cpp), [control ranges](lib/Controls.def) |
 | Player, sensors and scores | [engine](engine/), [airway](engine/airway.ts), [biology](engine/biology.ts), [respiration](engine/pulmonary.ts) |
+| Music | [compositions](vayu/performance/), [playlist](vayu/ui/playlist.ts), [listening notes](docs/Recital.md) |
 | Instrument and room | [bore](engine/brass/), [radiation](engine/bell/), [stage](vayu/stage/), [controls](vayu/ui/) |
 | Studies and data | [research](docs/Research.md), [measurements](docs/results/), [bench scripts](lab/) |
 | Film and release | [score](vayu/room-score.ts), [camera and editing tools](vayu/tools/film/) |
@@ -90,14 +103,40 @@ Run the release build first. Then run these checks.
 ```sh
 npx tsc --noEmit
 npm run verify:wind
+npm run verify:playlist
 node vayu/tools/lab.mjs bronchi
 node vayu/tools/lab.mjs volume --sweep
 node vayu/tools/lab.mjs span
 ```
 
+For a complete replay check, use `VAYU_FULL=1 node --test tests/wind/recital.mjs` after building the engine. It compares both channels of every earlier study, sample for sample, to the original observer. `npm run verify:playlist -- --full` runs the ten-minute set in a browser at performance speed and checks both endings, the handoff and the player's sensor readings. The browser test uses muted output.
+
+`npm run render:playlist` checks the notes, breaths and pitch ranges and writes both gesture files, two reference WAVs and a [measurement report](docs/results/recital.json) to `build/vayu/playlist/`. These listening copies stay outside the app. Then `npm run verify:playlist -- --compare` can compare the complete live worklet output with both WAVs in a 48 kHz browser. To exercise the extremes of the seated player's movements, run the `fingering`, `seal` and `span` labs with `--recital`.
+
 Run `npm run verify:book` with Chrome. Set `CHROME` to the Chrome executable if needed. Install the Playwright WebKit browser for `WEBKIT=1 npm run verify:book`. Run `node vayu/tools/live.mjs local --fault` with the preview server active. This test damages one response in its own browser and checks recovery.
 
 For the older Sotto suite, run `npm run build` and `npm test` in a disposable checkout. A local `.venv` can select a compiler build. Without that directory, the default build uses the saved binaries.
+
+### Performance measurements
+
+With NumPy and SciPy, `python lab/recital.py ballad` applies the earlier contour screen to the exported trace. The two optional bench experiments need the acoustic lab environment and its fitted controls. Run `node vayu/tools/lab.mjs sound`, `node vayu/tools/soft.mjs` and `python lab/recital.py soft` for the matched 31-note test.
+
+The transition experiment repeats the same change of pitch, pressure and fingering with and without tactile feedback. These are counts of transitions. A single transition can need two corrective movements.
+
+| Player | Trials | Unsettled without feedback | Received feedback | Still unsettled at 371 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Original VĀYU motor tables | 3,968 | 51 | 55 | 1 |
+| Recital player, same inputs | 3,968 | 29 | 31 | 0 |
+| Recital player, independent inputs | 992 | 6 | 6 | 0 |
+
+The first set informed the adjustments. The independent set uses seed 13788417 with 32 approaches to each of 31 concert pitches. Two of the 31 corrected transitions in the development set would have settled on their own. The [test](lab/links.py) requires pitch within 36 cents, a fundamental energy ratio above 0.177 and pressure correlation across a period above 0.914. It checks the median of the final eight measurements. These thresholds describe a sustained landing. They are inappropriate for intentional bends.
+
+To run the independent test on macOS with the fitted lab in place, use the following commands. The option `--previous lab/cache/craft/mech4.npz` repeats the original set when that cache is available.
+
+```sh
+clang++ -std=c++20 -O3 -fno-fast-math -ffp-contract=off -dynamiclib lab/assay.cpp -o build/assay.dylib
+python lab/recital.py slurs
+```
 
 ### Optional native work
 
@@ -106,10 +145,11 @@ Use Python 3.12 with `ziglang==0.14.1` for these steps.
 ```sh
 sh vayu/tools/observer.sh compare
 cmp build/vayu/observer.wasm engine/native/observer.wasm
+cmp build/vayu/recital.wasm engine/native/recital.wasm
 sh vayu/tools/project.sh
 ```
 
-The comparison also rebuilds the earlier reference voice. The projector command writes `engine/native/map.wasm`. See [bell modelling](docs/VayuBell.md) for the larger numerical experiment. See [geometry sources](vayu/art/README.md) to reproduce the lung surfaces.
+The comparison also rebuilds the earlier reference voice. The original observer stays with the film. The recital build embeds both sets of motor responses. Scores request the new player and listening geometry explicitly. The projector command writes `engine/native/map.wasm`. See [bell modelling](docs/VayuBell.md) for the larger numerical experiment. See [geometry sources](vayu/art/README.md) to reproduce the lung surfaces.
 
 ## What the pictures mean
 

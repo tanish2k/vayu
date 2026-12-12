@@ -100,6 +100,7 @@ async function start(){
  }
  await curtain.finish()
  ui.book.init()
+ if(location.hash==='#playlist'){skip();ui.replay.playlist.open()}
  if(live){
    if(test&&options.has('cue'))render(0,0)
    else play()

@@ -1,6 +1,6 @@
 import {initial,type State} from './state'
 import {clamp,range,mix} from './math'
-import {keys,rate} from './session'
+import {keys,rate,type Reprise} from './session'
 import {brass} from './brass/trumpet'
 
 export interface FrameData{
@@ -40,7 +40,7 @@ export class Telemetry{
   private stale=0
   private pitch=0
   private amp=0
-  accept(packet:FrameData){
+  accept(packet:FrameData,score?:Reprise){
     const m=packet.sensors
     this.data=packet
     const s=this.live
@@ -77,6 +77,14 @@ export class Telemetry{
     s.collision=m[e+20];s.power=m[e+22]
     s.delay=m[taps+240];s.post=m[taps+241]
     s.slide=m[idx.horn]>.5?(m[idx.length]-this.referenceLength)*.5:0
+    // Follow only the variation about this player's listening position.
+    // The acoustic angle includes both bell direction and listener offset.
+    // Project a small part of each change onto the seated player's joints.
+    const origin=packet.replay&&score?.recital?score.base:undefined
+    const turn=m[idx.aim]-(origin?.aim??m[idx.aim])
+    const side=m[idx.azimuth]-(origin?.azimuth??m[idx.azimuth])
+    s.bellTurn=clamp(.31*(turn-side),-2.6,2.6)
+    s.leanIn=clamp(18*((origin?.distance??m[idx.distance])-m[idx.distance]),-.95,.95)
     s.instrument=m[idx.horn]>.5?1:m[idx.holes]>.5?2:0
     s.arch=m[b+11];s.lean=m[b+12];s.tipArea=m[b+13];s.boreFluxSites=m[b+14]
     s.tractLength=m[idx.tractLength];s.thickness=m[idx.thick]
@@ -135,7 +143,7 @@ export class Telemetry{
     this.settled=true
   }
 }
-const posture=['arm','tendon','pull','thorax','muscle','regulation','demand','volume','fill','capacity','pressure','effort','inhale','inspiration','flow','meanFlow','fatigue','recoil','alveolar','amplitude','level','peak','slide'] as const
+const posture=['arm','tendon','pull','thorax','muscle','regulation','demand','volume','fill','capacity','pressure','effort','inhale','inspiration','flow','meanFlow','fatigue','recoil','alveolar','amplitude','level','peak','slide','bellTurn','leanIn'] as const
 const muscle=['cavity','load','rimArea','coupling','articulation','tongue','place','throat','dorsal','nasal','jaw','grip','rim','tension','lipQuality','lipAsymmetry','lipStretch','restGap','width','mouth','cup','vent','arch','lean','tipArea','thickness','tractLength','cornerArea','palate','firm'] as const
 const detail=['gap','top','bottom','topZ','bottomZ','jet','open','speedLip','collision','power'] as const
 const instant=['lag','transient','pulse','reversed','rimSpeed','ventSpeed','nasalSpeed','lungFlow','cheekSound','throatSound','frequency','confidence','delay','post','cupPhase','mouthPhase','bellPressure','flux','through','mouthOut','sweep','storage','portPower','jetPower','tissuePower','extent','film'] as const

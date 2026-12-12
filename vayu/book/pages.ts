@@ -58,7 +58,7 @@ function research(){
    <p>These notes follow the original browser studio. They include straight pipes, a trumpet and a single reed. The instrument you can play here is the B♭ trumpet.</p>
    ${items(1)}
    <h3 class="division">${phase(2)} <i>Sound and motion</i></h3>
-   <p>These studies follow the latest model through the player, the moving valves and the open bell.</p>
+   <p>These studies follow the model through the player, the moving valves, the open bell and two live performances.</p>
    ${items(2)}
    <div class="leaflinks">${step('timeline','Follow the build')}${step('credits','Read the credits')}</div>
  </div>`
@@ -67,7 +67,7 @@ function study(p:Article){
  const i=papers.indexOf(p)
  const next=papers[i+1]
  return `<article class="leaf article">
-    <div class="bookrow">${back('research','All research')}${place(p.part)}</div>
+    <div class="bookrow">${back('research','All research')}${p.id==='recital'?`<button type="button" data-playlist class="visit">${icon('playlist')} Open playlist</button>`:place(p.part)}</div>
     ${opening(phase(p.phase)+' &nbsp; / &nbsp; Study '+two(i+1),p.title)}
     ${p.body}
     <div class="bookrow last">${back('research','All research')}${next?step('study/'+next.id,next.title):step('credits','Credits')}</div>
@@ -78,7 +78,7 @@ const measurements:Record<string,string>={
  threshold:'One breath',boundary:'Airway boundary layers',pipe:'Cylindrical pipe',bore:'Trumpet response',trumpet:'Gesture calibration',
  digimouth:'Lip forces and pressure',mouthpiece:'Mouthpiece load',motion:'Movement within a note',
  exterior:'Bell radiation',coupled:'Coupled exterior',exhausted:'Respiratory limit',performances:'Rendered performances',
- room:'The listening position',weimar:'Pitch in a phrase',willow:'Single reed'
+ room:'The listening position',weimar:'Pitch in a phrase',willow:'Single reed',recital:'Two live trumpet performances'
 }
 function data(slug?:string){
  const list=Object.entries(measurements)

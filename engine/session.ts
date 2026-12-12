@@ -1,14 +1,16 @@
 import {Performer,type Event,type Pose,type WasmVoice} from './sound'
 import {defaults} from './hands'
+import {Prism,type Sends} from './prism'
 
 export type Move=Extract<Event,{type:'pose'}>&{ventilate?:boolean}
 export type Reprise={
- title:string,seed:number,base:Pose,duration:number,moves:[number,Move][],automatic?:boolean
+ title:string,seed:number,base:Pose,duration:number,moves:[number,Move][],automatic?:boolean,prism?:Sends,recital?:boolean
 }
 export type Message=Move|Extract<Event,{type:'reset'|'volume'}>|
   {type:'view',value:boolean}|{type:'monitor',value:boolean}|{type:'play',score:Reprise}|
-  {type:'pause',value:boolean}|{type:'breathe',value:boolean}
+  {type:'pause',value:boolean}|{type:'breathe',value:boolean}|{type:'solo',value:boolean}
 export interface Sensor extends WasmVoice{
+ recital(active:number):void
  both(active:number):void
  sensorCount():number
  metering(active:number):number
@@ -53,6 +55,9 @@ export class Session{
   private pending:Move[]=[]
   private scriptedBreath?:boolean
   private period=0
+  private insert?:Prism
+  private nextInsert?:Prism
+  private prepareRecital=false
   constructor(module:WebAssembly.Module){
     this.v=new Performer(module,keys)
     this.e=this.v.e as Sensor
@@ -74,8 +79,11 @@ export class Session{
        if(!this.v.holding)this.v.fade=0
        this.scriptedBreath=b.automatic
        this.score=b
+       this.prepareRecital=!!b.recital
+       this.nextInsert=b.prism?.length?new Prism(b.prism):undefined
        this.stopAt=b.duration
-    }else if(m.type==='view')this.e.both(+m.value)
+    }else if(m.type==='solo')this.nextInsert?.isolate(m.value)
+    else if(m.type==='view')this.e.both(+m.value)
     else if(m.type==='monitor'){
        const n=this.e.metering(+m.value)
        this.points=m.value?n:0
@@ -87,6 +95,8 @@ export class Session{
        this.paused=m.value;this.target=m.value?0:1
     }else if(m.type==='reset'){
        this.scriptedBreath=undefined
+       this.nextInsert=undefined
+       this.prepareRecital=false
        this.score=undefined;this.move=0;this.paused=false;this.target=1;this.pending.length=0
        this.resting=!m.values.pressure&&!m.values.inhale&&!m.values.seal;this.idle=false;this.relax=-1.03*rate;this.nextBreath=0
        this.period=0
@@ -150,6 +160,10 @@ export class Session{
        const toReset=this.v.nextBoundary()
        if(toReset)size=Math.min(size,toReset)
        else{
+         // The old take may still have 480 samples of fade left at the
+         // time of the request. Enable this only after the native reset.
+         if(this.prepareRecital){this.e.recital(1);this.prepareRecital=false}
+         this.insert=this.nextInsert
          if(this.pending.length){
            for(const action of this.pending)this.arm(action)
            this.pending.length=0
@@ -166,7 +180,7 @@ export class Session{
          }
        }
        if(this.target===0)size=Math.min(size,Math.max(1,Math.ceil(this.gain*432)))
-       this.v.run(this.a,this.b,size)
+       this.v.run(this.a,this.b,size,this.insert)
        for(let j=0;j<size;j++){
           this.gain=Math.max(0,Math.min(1,this.gain+(this.target===1?1:-1)/432))
           left[offset]=this.a[j]*this.gain
