@@ -13,6 +13,12 @@ export type DiskSound={
    flow:number     // L/s
    power:number    // W, instantaneous acoustic power through this disk
 }
+export type LocalWave={
+   rate:number
+   axial:Float32Array
+   radial:Float32Array
+   pressure:Float32Array
+}
 type Drive=Pick<State,'incident'|'radiator'>
 let parsed:Promise<ArrayBuffer>|undefined
 let simd:Promise<WebAssembly.Module>|undefined
@@ -136,31 +142,59 @@ export class RadiationMap{
    const i=clamp(this.column(z),0,this.width-1),k=Math.min(Math.floor(i),this.width-2)
    return mix(this.radii[k],this.radii[k+1],i-k)
  }
- update(m:Drive){
-   if(m.radiator!==this.id||m.incident.length!==448){
+ update(m:Drive,delay=0){
+   if(m.radiator!==this.id||delay<0||!Number.isInteger(delay)||delay+448>m.incident.length){
        if(this.valid)this.local.fill(0)
        return this.valid=false
    }
+   const input=m.incident.subarray(delay,delay+448)
    if(this.accelerate){
-      this.accelerate(m.incident)
+      this.accelerate(input)
       return this.valid=true
    }
    const {recent,weight,spatial,factor,local}=this
-   for(let i=0;i<weight.length;i++)weight[i]=dot(recent,i*448,m.incident)
+   for(let i=0;i<weight.length;i++)weight[i]=dot(recent,i*448,input)
    const inv=1/this.densitySpeed
    for(let i=0,j=0;i<local.length;i++,j+=weight.length)
       local[i]=factor[i]*dot(spatial,j,weight)*(i<this.pressure.length?1:inv)
    return this.valid=true
  }
- at(z:number,r:number):LocalSound|null{
-   if(!this.valid||!(z>=this.z0&&z<=this.far&&r>=0))return null
+ private patch(z:number,r:number){
+   if(!(z>=this.z0&&z<=this.far&&r>=0))return null
    const R=this.radius(z)
    if(r>R)return null
    const x=this.column(z),y=this.radial*inverse(r/R,this.radialBias)
    const i=Math.min(Math.floor(x),this.width-2),j=Math.min(Math.floor(y),this.radial-1)
    const a=j*this.width+i,b=a+this.width
-   const read=(h:Float32Array)=>mix(mix(h[a],h[a+1],x-i),mix(h[b],h[b+1],x-i),y-j)
+   return {a,b,f:x-i,g:y-j}
+ }
+ at(z:number,r:number):LocalSound|null{
+   const q=this.patch(z,r)
+   if(!this.valid||!q)return null
+   const {a,b,f,g}=q
+   const read=(h:Float32Array)=>mix(mix(h[a],h[a+1],f),mix(h[b],h[b+1],f),g)
    return {pressure:read(this.pressure),axial:read(this.axial),radial:read(this.outward)}
+ }
+ // Collapse the four nodal impulse responses once. The coefficient
+ // history can be inspected at 96 kHz even between two graphics frames.
+ // This returns a chronological record, with the present sample last.
+ history(m:Drive,z:number,r:number):LocalWave|null{
+   const q=this.patch(z,r),n=m.incident.length-448+1
+   if(m.radiator!==this.id||n<1||!q)return null
+   const {a,b,f,g}=q
+   const k=this.weight.length,l=this.pressure.length
+   const read=(offset:number,inv:number)=>{
+      const fir=new Float32Array(448)
+      const h=(index:number,j:number)=>this.spatial[(index+offset)*k+j]*this.factor[index+offset]
+      for(let j=0;j<k;j++){
+         const t=inv*mix(mix(h(a,j),h(a+1,j),f),mix(h(b,j),h(b+1,j),f),g)
+         for(let i=0;i<448;i++)fir[i]+=t*this.recent[448*j+i]
+      }
+      const samples=new Float32Array(n)
+      for(let j=0;j<n;j++)samples[n-1-j]=dot(m.incident,j,fir)
+      return samples
+   }
+   return {pressure:read(0,1),axial:read(l,1/this.densitySpeed),radial:read(2*l,1/this.densitySpeed),rate:96000}
  }
  disk(i=this.up):DiskSound|null{
    if(!this.valid||!Number.isInteger(i)||i<0||i>=this.width)return null

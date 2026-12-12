@@ -82,3 +82,29 @@ test('annular integration handles uniform and linear products',async()=>{
  assert.ok(Math.abs(q.flow/area*.001-4/3)<1.e-6)
  assert.ok(Math.abs(q.power/area-17/3)<1.e-6)
 })
+
+test('the last six milliseconds follow the 96 kHz wave, including during an attack',async()=>{
+  const horn=await Simulation.create({automatic:false})
+  horn.motor({effort:.52})
+  horn.render(3800)
+  const field=await RadiationMap.open()
+  const history=[]
+  for(let j=0;j<=24;j++){
+     if(j)horn.render(12)
+     assert.ok(field.update(horn.state))
+     history.push(field.at(-18.79,11.6))
+  }
+  const past=field.history(horn.state,-18.79,11.6)
+  assert.equal(past.rate,96000)
+  assert.equal(past.pressure.length,577)
+  for(let i=0;i<=24;i++){
+     field.update(horn.state,(24-i)*24)
+     const x=field.at(-18.79,11.6)
+     for(const k in x){
+       assert.equal(x[k],history[i][k])
+       assert.ok(Math.abs(x[k]-past[k][24*i])<(k==='pressure'?.002:.00002))
+     }
+  }
+  assert.equal(field.history(horn.state,90,44),null)
+  assert.ok(!field.update(horn.state,577))
+})

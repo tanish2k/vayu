@@ -17,7 +17,7 @@ const idx=Object.fromEntries(keys.map((k,i)=>[k,160+i]))
 const e=keys.length+160,air=e+62,taps=air+24+249
 export const gauges={
   pose:160,extra:e,air,taps,summary:taps+240,bore:taps+248,velocity:taps+376,cup:taps+504,
-  direct:taps+538,outlet:taps+562,body:taps+568,common:taps+584,wall:taps+590,sinus:taps+673,chest:taps+681,clock:taps+699,aperture:taps+701,beam:taps+702,count:taps+1151
+  direct:taps+538,outlet:taps+562,body:taps+568,common:taps+584,wall:taps+590,sinus:taps+673,chest:taps+681,clock:taps+699,aperture:taps+701,beam:taps+702,count:taps+1727
 }
 export const cents=(frequency:number)=>6900+1200*Math.log2(frequency/440)
 const notes=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B']

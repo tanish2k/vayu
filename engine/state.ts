@@ -14,7 +14,7 @@ export function initial(){
   jet:0,power:0,vent:0,alveolar:0,recoil:0,nasal:0,jaw:46,throat:48,dorsal:88,
   arch:0,lean:1.12,thickness:2,tractLength:170,tipArea:0,palate:0,cornerArea:0,nostrils:[0,0],film:0,firm:0,
   through:0,mouthOut:0,sweep:0,storage:0,portPower:0,jetPower:0,tissuePower:0,extent:0,
-  radiator:0,incident:new Float32Array(448),
+  radiator:0,incident:new Float32Array(1024),
   boreFlow:new Float32Array(128),borePressure:new Float32Array(128),boreFluxSites:0,
   bowl:new Float32Array(17),shank:new Float32Array(17),shortFlow:new Float32Array(24),portOut:new Float32Array(6),commonFlow:new Float32Array(6),
   speedLip:0,open:0,width:11,rim:0,collision:0,branches:new Float32Array(240),
