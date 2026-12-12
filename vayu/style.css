@@ -413,3 +413,13 @@ footer{bottom:0;align-items:flex-end;padding:0 var(--right) calc(var(--lower) + 
  #oscillo{height:2.64em;margin:.41em 0}
  #place{margin-top:.6em;padding-top:.34em}
 }
+
+@media(max-height:429px) and (min-aspect-ratio:1.19){
+ #probe{padding:.54em .96em .38em;line-height:1.06}
+ #oscillo{height:2.04em;margin:.31em 0}
+ #place{margin-top:.4em;padding-top:.31em}
+ #measured div{gap:.16em}
+}
+#probe[data-position=west]{left:var(--left);right:auto;transform:none}
+#probe[data-position=north]{top:calc(var(--upper) + max(83px,12vh));bottom:auto}
+#probe[data-position=east-top]{top:calc(var(--upper) + max(58px,8vh));bottom:auto}

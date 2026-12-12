@@ -17,10 +17,14 @@ await visit(async(p,shot)=>{
    const [width,height]=sizes[i]
    await p.setViewportSize({width,height})
    await p.waitForFunction(([w,h])=>vayu.world.width===w&&vayu.world.height===h,[width,height])
-   for(const mode of ['play','rack','replay','inspect','detail']){
+   for(const mode of ['play','rack','replay','inspect','detail','trace','passage','lip']){
       const q=await p.evaluate(mode=>{
          const {ui,d,render}=vayu
-         ui.mode(mode==='rack'?'play':mode==='detail'?'inspect':mode)
+         const probing=['trace','passage','lip'].includes(mode)
+         ui.mode(mode==='rack'?'play':mode==='detail'||probing?'inspect':mode)
+         d.flow=probing
+         if(mode==='lip')d.focus('lip')
+         if(mode==='passage')d.focus('nose')
          if(mode==='detail')d.focus('lip')
          if(mode==='rack')ui.key('KeyC')
          const prior=performance.now()
@@ -48,6 +52,20 @@ await visit(async(p,shot)=>{
          collision('title','elapsed');collision('controls','studySelect')
          collision('title','capture');collision('pitch','tensionText')
          collision('pitch','tension')
+         collision('probe','studySelect');collision('probe','controls')
+         collision('probe','home');collision('probe','speed');collision('probe','more')
+         collision('probe','title');collision('probe','inspect');collision('probe','replay')
+         if(probing){
+            const probe=document.getElementById('probe')
+            const vv=probe.getBoundingClientRect()
+            if(vv.left< -1||vv.right>innerWidth+1||vv.bottom>innerHeight+1)issues.push('probe outside')
+            if(probe.scrollWidth>probe.clientWidth+2)issues.push('probe overflow '+(probe.scrollWidth-probe.clientWidth))
+            const bead=document.querySelector('#traceLink circle')
+            if(bead.checkVisibility({visibilityProperty:true})){
+              const p=bead.getBoundingClientRect()
+              if(p.left>=vv.left&&p.right<=vv.right&&p.top>=vv.top&&p.bottom<=vv.bottom)issues.push('marker covered')
+            }
+         }
          collision('more','speed');collision('more','home')
          return issues
       },mode)

@@ -296,3 +296,32 @@ test('paired nasal ducts, opening drops and shunt currents',async()=>{
  assert.equal(s.nasal,0)
  assert.ok(s.sinus.every(p=>p===0))
 })
+
+test('path station numbers do not bleed between the two nasal branches',async()=>{
+ const {AirwayTrace,sectionLength}=await import('../../build/wind.mjs')
+ const m=await Simulation.create({seed:1})
+ m.motor({inhale:.83})
+ const s=m.render(10526).state
+ const line=new AirwayTrace()
+ for(const name of ['air','left','right','bronchi']){
+    line.follow(s,name)
+    const seq=name==='air'?[[14,51]]:name==='bronchi'?[[0,13]]:[name==='left'?[59,70]:[71,82],[52,58]]
+    let length=0
+    for(const [first,last] of seq)for(let j=first;j<=last;j++){
+       const x=line.distance(j),pt=line.at(x),a=line.read(x)
+       assert.ok(Math.abs(j-pt.site)<1.e-6)
+       assert.ok(Math.abs(a.pressure-s.tract[j])<1.e-6)
+       assert.ok(Math.abs(a.flow-s.speed[j])<1.e-6)
+       length+=sectionLength(s,j)
+    }
+    assert.ok(Math.abs(length-line.span)<1.e-7)
+    if(name==='air')assert.ok(Math.abs(line.read(120).area-s.throat)<.001)
+    if(name==='right'||name==='left'){
+       assert.equal(length,114)
+       assert.equal(line.at(71.999).site,name==='left'?70:82)
+       assert.equal(line.at(72).site,52)
+       assert.equal(line.at(114).site,58)
+       assert.throws(()=>line.distance(name==='left'?71:59),RangeError)
+    }
+ }
+})

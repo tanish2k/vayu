@@ -1,6 +1,7 @@
 import {BoreTrace,type Selector,type Station} from '../../engine/brass/trace'
 import {type Reading} from '../../engine/brass/field'
-import {sampleAirway,sectionLength} from '../../engine/biology'
+import {AirwayTrace,type Region} from '../../engine/airway'
+import {boundaries,flowText as format,pressureText as pressure,PointHistory} from './boundary'
 import type {Duct} from '../stage/duct'
 import {network} from '../stage/bore'
 import {clamp,vec} from '../stage/space'
@@ -15,18 +16,13 @@ const choices=[
     ['direct'+i,'Valve '+(i+1)+' · direct'],['loop'+i,'Valve '+(i+1)+' · slide'],
     ...(i>0?[['link'+i,'Link '+(i+1)+' → '+i]]:[])
  ]),
- ['rear','Return & bell'],['air','Trachea to lips'],['left','Left nostril'],['right','Right nostril']
+ ['rear','Return & bell'],['air','Trachea to lips'],['left','Left nostril'],['right','Right nostril'],...boundaries
 ]
 const playerSide=(name:string)=>['air','left','right'].includes(name)
 const ductPoint=(d:Duct,u:number)=>{
    const at=d.steps*clamp(u),k=Math.min(d.steps-1,Math.floor(at))
    return d.points[k].clone().lerp(d.points[k+1],at-k)
 }
-const format=(q:number)=>{
- const a=Math.abs(q)
- return (a<.005?'0':(q<0?'−':'')+a.toFixed(a>=10?1:2))+' L/s'
-}
-const pressure=(p:number)=>Math.abs(p)<1000?Math.round(p)+' Pa':(p*.001).toFixed(2)+' kPa'
 function description(q:Station){
  const v=q.index+1
  switch(q.leg){
@@ -45,10 +41,14 @@ function place(k?:Part):[string,number]{
       case 'tuning':case 'key':return ['lead',.711]
       case 'bell':return ['rear',.876]
       case 'tongue':return ['air',.88]
-      case 'teeth':case 'vent':case 'lip':return ['air',.99]
-      case 'palate':return ['air',.793]
+      case 'teeth':return ['air',.99]
+      case 'vent':return ['corner',0]
+      case 'lip':return ['slit',0]
+      case 'maxilla':return ['sinus2',0]
+      case 'sphenoid':return ['sinus3',0]
+      case 'palate':return ['velum',0]
       case 'nose':return ['right',.335]
-      case 'glottis':return ['air',.417]
+      case 'glottis':return ['air',120/290]
       case 'head':case 'throat':return ['air',.683]
       case 'trunk':case 'lungs':return ['air',.04]
    }
@@ -84,6 +84,8 @@ const content=`
 
 export class Trace{
    path=new BoreTrace(network)
+   tissue=new AirwayTrace()
+   history:PointHistory
    channel:HTMLSelectElement
    thumb:HTMLInputElement
    card:HTMLElement
@@ -99,6 +101,7 @@ export class Trace{
    moving=false
    private last?:Part
    constructor(public d:Director,public a:Engine){
+      this.history=new PointHistory(d,a)
       el('inspectUI').insertAdjacentHTML('beforeend','<div id="trace" hidden>'+content+'</div>')
       this.holder=el('trace')
       this.card=el('probe')
@@ -109,12 +112,25 @@ export class Trace{
       this.thumb.addEventListener('lostpointercapture',()=>{this.moving=false})
       this.channel.onchange=()=>{
          this.channel.blur()
-         this.choose(this.channel.value,.5)
+         const name=this.channel.value
+         const {d}=this
+         if(name.startsWith('sinus'))d.focus(+name.slice(-1)%2?'sphenoid':'maxilla')
+         else if(name==='left'||name==='right')d.focus('nose')
+         else if(name==='velum')d.focus('palate')
+         else if(name==='corner')d.focus('vent')
+         else if(name==='slit')d.focus('lip')
+         else if(name==='air')d.focus('throat')
+         else if(d.detached&&name==='auto')d.reset()
+         else if(d.detached&&this.player&&name!=='auto')d.reset()
+         this.last=d.part
+         this.choose(name,.5)
       }
    }
    private choose(route:string,u:number){
       this.name=route;this.u=u
-      this.player=playerSide(route)
+      if(this.card)this.card.dataset.position=''
+      this.history.select(route)
+      this.player=this.history.active||playerSide(route)
       this.nose=route==='right'?71:route==='left'?59:0
       this.start=+route.slice(-1)||0
       this.selector=route.replace(/\d$/,'') as Selector
@@ -123,34 +139,24 @@ export class Trace{
       this.checking=0
       txt(el('channelName'),this.channel.selectedOptions[0].text)
    }
-   private site(u:number){
-      if(this.nose){
-          if(u<12/19)return this.nose+11*(19*u/12)
-          return 52+6*(19*u-12)/7
-      }
-      const t=u*this.span
-      if(t<120)return 14+10*t/120
-      return 24+27*(t-120)/(this.span-120)
-   }
    private point(u:number){
       const w=this.d.w
+      if(this.history.active)return this.history.point()
       if(!this.player){
          const q=this.path.at(u*this.span)
          return w.player.horn.at(vec(this.path.point(w.state,q)))
       }
-      const k=this.site(u)
-      if(!this.nose)return ductPoint(w.throat.duct,(k-14)/38)
-      if(k<59)return ductPoint(w.throat.nasal[0],(k-52)/6)
-      return ductPoint(w.throat.nasal[this.nose===59?1:2],(k-this.nose)/11)
+      const q=this.tissue.at(u*this.span)
+      const a=w.throat
+      if(q.segment==='nose')return ductPoint(a.nasal[this.nose===59?1:2],q.position)
+      if(q.segment==='common')return ductPoint(a.nasal[0],q.position)
+      return ductPoint(a.duct,(q.segment==='trachea'?10*q.position:10+28*q.position)/38)
    }
    private read(u:number):Reading{
-      const s=this.a.state
-      if(!this.player)return this.path.read(s,u*this.span)
-      const q=sampleAirway(s,this.site(u))
-      return {...q,opening:1}
+      return this.player?this.tissue.read(u*this.span):this.path.read(this.a.state,u*this.span)
    }
    seek(x:number,y:number){
-      if(this.holder.hidden||this.moving)return false
+      if(this.holder.hidden||this.moving||this.history.active)return false
       const w=this.d.w
       let dist=17,at=0
       const n=this.player?88:276
@@ -169,7 +175,27 @@ export class Trace{
    }
    private mark(){
       const w=this.d.w,p=w.pixels(this.point(this.u)),link=svg('traceLink')
-      const rect=this.card.getBoundingClientRect()
+      const card=this.card
+      let rect=card.getBoundingClientRect()
+      // Avoid covering the point of interest when the player zooms
+      // or changes component. Keep a control still while it is in use.
+      if(!this.moving&&!card.matches(':hover')&&document.activeElement!==this.channel){
+         const side=card.dataset.position||''
+         const near=p.x>rect.left-10&&p.x<rect.right+10&&p.y>rect.top-11&&p.y<rect.bottom+12
+         const fit=rect.width*2+58<w.width&&!w.compact
+         const above=p.y>w.height*.56
+         let place=side
+         if(near){
+            if(fit)place=p.x>w.width*.5?'west':''
+            else if(w.compact)place=p.y>w.height*.5?'north':''
+            else if(above)place='east-top'
+            else place=''
+         }else if(side==='west'&&!fit||side==='north'&&!w.compact||side==='east-top'&&w.compact)place=''
+         if(place!==side){
+             card.dataset.position=place
+             rect=card.getBoundingClientRect()
+         }
+      }
       const x=clamp(p.x,rect.left+18,rect.right-18)
       const y=p.y<rect.top?rect.top:p.y>rect.bottom?rect.bottom:clamp(p.y,rect.top+12,rect.bottom-12)
       const end=p.y===y?(p.x<rect.left?rect.left:rect.right):x
@@ -200,14 +226,15 @@ export class Trace{
      if(this.holder.hidden)return
      if(this.last!==this.d.part)this.select()
      const s=this.a.state
-     this.span=this.player?(this.nose?19*sectionLength(s,52):120+s.tractLength)
-                          :this.path.follow(s,this.selector,this.start).extent
+     this.span=this.history.active?0:this.player?this.tissue.follow(s,this.name as Region).span:
+                              this.path.follow(s,this.selector,this.start).extent
      this.mark()
      const now=performance.now()
      if(now<this.checking&&!this.moving)return
      const slow=s.slow
      const stats=!slow&&!!s.meters
      this.checking=now+(slow?13:51)
+     if(this.history.active){this.history.paint();return}
      const instant=this.read(this.u)
      const n=196,p=new Float32Array(n+1)
      let peak=1
@@ -230,7 +257,7 @@ export class Trace{
      svg('probeBead').setAttribute('cx',String(x))
      svg('probeBead').setAttribute('cy',String(y))
      this.thumb.value=String(this.u)
-     const k=this.player?this.site(this.u):0
+     const k=this.player?this.tissue.at(this.u*this.span).site:0
      const label=this.player?(this.nose?(k>=59?'Nasal cavity':'Nasopharynx'):
         k<23.6?'Trachea':k<25?'Glottis':k<38?'Pharynx':k<48?'Mouth':'Tongue tip'):description(this.path.at(this.span*this.u))
      const onValve=!this.player&&(this.path.at(this.span*this.u).leg==='loop'||this.path.at(this.span*this.u).leg==='direct')
@@ -244,6 +271,6 @@ export class Trace{
      txt(el('netName'),stats?'Mean flow':'Flow')
      txt(el('net'),net===null?'—':format(net))
      txt(el('rateName'),stats?'Flow RMS':this.player?'Area':'Position')
-     txt(el('flowAmp'),stats?format(meter!.rmsFlow):this.player?sampleAirway(s,k).area.toFixed(1)+' mm²':Math.round(this.u*100)+'%')
+     txt(el('flowAmp'),stats?format(meter!.rmsFlow):this.player?this.tissue.read(this.u*this.span).area.toFixed(1)+' mm²':Math.round(this.u*100)+'%')
    }
 }
