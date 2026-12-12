@@ -60,11 +60,17 @@ export function sinusAt(s:State,index:number,c=346.2){
  return {...v,area,frequency,pressure:s.sinus[2*index],flow:s.sinus[2*index+1],
          meter:level(s,points.sinus+index)}
 }
-export type Boundary='velum'|'corner'|'slit'
+export type Boundary='velum'|'corner'|'slit'|'glottis'|'tip'
 // Pressure drop from upstream to downstream, in Pa. Flow through
 // the slit is only the jet. Sweep and storage have separate sensors.
 export function across(s:State,name:Boundary){
  const meter=level(s,points[name])
+ if(name==='glottis'||name==='tip'){
+    // The two pressure taps straddle the inlet face. Include the loss and
+    // inertia in the half-cell on each side and any active flow source.
+    const j=airway[name]
+    return {pressure:s.tract[j-1]-s.tract[j],flow:s.speed[j],area:name==='glottis'?s.throat:s.areas[j],meter}
+ }
  if(name==='velum')return {pressure:s.tract[58]-s.tract[37],flow:s.nasal,area:s.palate,meter}
  if(name==='corner')return {pressure:s.mouthPhase,flow:s.vent,area:s.cornerArea,meter}
  return {pressure:s.mouthPhase-s.cupPhase,flow:s.jet,area:s.open,meter}

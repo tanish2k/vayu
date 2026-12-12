@@ -20,8 +20,8 @@ const body=lighting+stress+`
 varying vec3 P,N,bone,parts;
 uniform mat4 projectionMatrix;
 uniform sampler2D plate,depths,reverse;
-uniform float pressure,breath,clarity,grip,nearClip,farClip,hover,reveal,section,nasal;
-uniform vec3 target,baseTint,lungA,lungB;
+uniform float pressure,breath,clarity,grip,nearClip,farClip,hover,reveal,section,nasal,larynx;
+uniform vec3 target,baseTint,lungA,lungB,folds;
 // Distance from the line of sight to the two expanding lung volumes.
 // The smooth edge keeps the elbow and wrist readable outside the chest.
 float sight(vec3 lung,vec3 view,float size){
@@ -47,6 +47,14 @@ void main(){
     float nasalView=1.-smoothstep(.86,1.79,length((bone.yz-vec2(788.,93.))/vec2(55.,133.)));
     retraction=max(mask,nasalView*nasal)*section;
     if(retraction>.997&&length(bone.yz-vec2(739.4,152.))<22.)discard;
+  }
+  if(larynx>.002){
+     vec3 ray=normalize(cameraPosition-P);
+     vec3 rel=P-folds;
+     float sightline=length(rel-ray*dot(ray,rel));
+     float area=1.-smoothstep(19.5,39.,sightline);
+     retraction=max(retraction,area*larynx);
+     if(retraction>.996)discard;
   }
   float plateZ=texture2D(depths,uv).x;
   if(plateZ<gl_FragCoord.z-.000001)discard;
@@ -203,13 +211,15 @@ void main(){
      vec3 centre=texture2D(plate,uv).rgb+(spec*.036+body*.17)*(1.-inLip);
      color=mix(color,centre,retraction*(1.-edge*.83));
   }
-  gl_FragColor=vec4(color,1.);
+  float behindDepth=abs(incident.a)>16.?abs(incident.a):0.;
+  float focusOnSurface=max(max(retraction,crossing),step(16.,incident.a)*readout);
+  gl_FragColor=vec4(color,focusOnSurface>.42?behindDepth:1./gl_FragCoord.w);
 }`
 export function glass(lens:Lens){
  return new ShaderMaterial({vertexShader,fragmentShader:body,side:FrontSide,
    uniforms:{
     reverse:{value:lens.exit.texture},plate:{value:lens.base.texture},depths:{value:lens.base.depthTexture},size:{value:lens.size},
-    section:{value:0},nasal:{value:0},pressure:{value:0},breath:{value:.66},clarity:{value:.8},grip:{value:0},nearClip:{value:5},farClip:{value:16000},
+    section:{value:0},nasal:{value:0},larynx:{value:0},folds:{value:V()},pressure:{value:0},breath:{value:.66},clarity:{value:.8},grip:{value:0},nearClip:{value:5},farClip:{value:16000},
     lungA:{value:V()},lungB:{value:V()},reveal:{value:0},hover:{value:0},target:{value:V()},baseTint:{value:V(.008,.005,.004)}
    }})
 }

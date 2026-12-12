@@ -1,4 +1,5 @@
-import {BufferAttribute,BufferGeometry,DoubleSide,Group,Mesh,ShaderMaterial,DynamicDrawUsage,AdditiveBlending} from 'three'
+import {BufferAttribute,BufferGeometry,DoubleSide,Group,Mesh,ShaderMaterial,DynamicDrawUsage} from 'three'
+import {lightWithDepth} from './light'
 import {slit} from '../../engine/biology'
 import {mix,range} from './space'
 import type {State} from './state'
@@ -22,13 +23,14 @@ const fragmentShader=`
    vec3 col=mix(vec3(.003,.952,.982),vec3(.022,.196,.735),step(speed,0.)*slow);
    col+=vec3(.58,.881,.84)*power*beam;
    float alpha=amount*opening*attenuation*p*(.13+.58*power)*(.22+.53*across+.54*beam);
-   gl_FragColor=vec4(col,alpha);
+   if(alpha<.0003)discard;
+   gl_FragColor=vec4(col*alpha,1./gl_FragCoord.w);
  }`
 // Parabolic cross-section at the vibrating edges. Transparent bands
 // downstream mark the extent of the jet, not resolved turbulent eddies.
 export class Jet{
  material=new ShaderMaterial({uniforms:{slow:{value:0},speed:{value:0},opening:{value:0},amount:{value:0}},
-   vertexShader,fragmentShader,side:DoubleSide,transparent:true,blending:AdditiveBlending,depthWrite:false})
+   vertexShader,fragmentShader,side:DoubleSide,...lightWithDepth})
  mesh:Mesh
  private pos:BufferAttribute
  private columns=34

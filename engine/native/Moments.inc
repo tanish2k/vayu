@@ -4,7 +4,7 @@
 // playing frequency. No measurements re-enter the acoustic loop.
 struct Moments {
     static constexpr int airway=83,cups=airway,pipes=cups+17,paths=pipes+128;
-    static constexpr int ports=paths+3*40,lip=ports+6,pockets=lip+1,port=pockets+4,corner=port+1,slit=corner+1,n=slit+1;
+    static constexpr int ports=paths+3*40,lip=ports+6,pockets=lip+1,port=pockets+4,corner=port+1,slit=corner+1,fold=slit+1,tip=fold+1,n=tip+1;
     static constexpr int count=n*5;
     // alpha = -expm1(-1/(12000*.045))
     static constexpr double rate=.0018501382321644;
@@ -39,6 +39,10 @@ struct Moments {
         values[port].tick(t[58]-t[37],header[6]);
         values[corner].tick(b[physiology+1],header[7]);
         values[slit].tick(b[physiology+1]-b[physiology],jet);
+        // Pressure drop between cell centres, velocity through their
+        // common face. The drop includes the two neighbouring half cells.
+        values[fold].tick(t[23]-t[24],t[airway+24]);
+        values[tip].tick(t[48]-t[49],t[airway+49]);
     }
     void write(float *out)const{
         for(auto &v:values){

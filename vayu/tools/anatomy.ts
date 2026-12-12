@@ -78,7 +78,7 @@ for(const h of scenarios){
          const site=j/4+14
          const target=site===24?s.throat:s.areas[site]
          check(Math.abs(radius-target)<.0002,'Area mismatch at '+site)
-         const relative=Math.abs(area/corr-target)/target
+         const relative=Math.abs(area/(site===24?1:corr)-target)/target
          peak=Math.max(relative,peak);areas++
          check(relative<.002,'Surface area mismatch at '+site)
          if(site>=31){

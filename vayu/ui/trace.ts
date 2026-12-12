@@ -40,7 +40,7 @@ function place(k?:Part):[string,number]{
       case 'leadpipe':return ['lead',.174]
       case 'tuning':case 'key':return ['lead',.711]
       case 'bell':return ['rear',.876]
-      case 'tongue':return ['air',.88]
+      case 'tongue':return ['tip',0]
       case 'teeth':return ['air',.99]
       case 'vent':return ['corner',0]
       case 'lip':return ['slit',0]
@@ -48,7 +48,7 @@ function place(k?:Part):[string,number]{
       case 'sphenoid':return ['sinus3',0]
       case 'palate':return ['velum',0]
       case 'nose':return ['right',.335]
-      case 'glottis':return ['air',120/290]
+      case 'glottis':return ['glottis',0]
       case 'head':case 'throat':return ['air',.683]
       case 'diaphragm':return ['bronchi',.12]
       case 'trunk':case 'lungs':return ['bronchi',.58]
@@ -119,6 +119,8 @@ export class Trace{
          else if(name==='left'||name==='right')d.focus('nose')
          else if(name==='velum')d.focus('palate')
          else if(name==='corner')d.focus('vent')
+         else if(name==='glottis')d.focus('glottis')
+         else if(name==='tip')d.focus('tongue')
          else if(name==='slit')d.focus('lip')
          else if(name==='air')d.focus('throat')
          else if(name==='bronchi')d.focus('lungs')

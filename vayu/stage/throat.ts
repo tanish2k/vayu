@@ -1,5 +1,8 @@
-import {CatmullRomCurve3 as DuctAxis,Group,ShaderMaterial,AdditiveBlending,FrontSide} from 'three'
+import {CatmullRomCurve3 as DuctAxis,Group,ShaderMaterial,FrontSide} from 'three'
+import {lightWithDepth} from './light'
 import {V,X,Y,Z,mix,range} from './space'
+import {GlottalOpening} from '../../engine/glottis'
+import {Folds} from './folds'
 import {Duct} from './duct'
 import {Sinus,choana,passage} from './sinus'
 import {AirField,flowShader} from './airfield'
@@ -23,13 +26,17 @@ void main(){
 const frag=flowShader+`
 varying vec3 P,N,ft;
 varying vec4 sampleData;
-uniform float central,branch,focus,reveal,section,leak,velum,inspectNose;
+uniform float central,branch,focus,reveal,section,leak,velum,inspectNose,larynx;
 uniform vec3 planeNormal,lipCenter;
 void main(){
    float surface=dot(planeNormal,P-lipCenter);
    float lipCut=1.;
+   if(larynx>.01){
+      float away=branch>.5?1.:smoothstep(24.06,25.31,ft.x);
+      lipCut*=1.-away*larynx;
+   }
    if(branch<.5&&central<.5){
-     lipCut-=section*smoothstep(27.5,32.5,ft.x)*smoothstep(-.51,.14,surface);
+     lipCut*=1.-section*smoothstep(27.5,32.5,ft.x)*smoothstep(-.51,.14,surface);
      if(lipCut<.008)discard;
    }
    float v=sat(abs(dot(normalize(N),normalize(cameraPosition-P))));
@@ -63,15 +70,17 @@ void main(){
       energy*=(1.-oral*.77*(1.-max(drive,focus)))*(1.-.65*inspectNose);
    }
    energy*=mix(1.,.46+.21*v,section*oral)*lipCut;
-   gl_FragColor=vec4(energy*c*reveal,1.);
+   if(energy*reveal<.0001)discard;
+   gl_FragColor=vec4(energy*c*reveal,1./gl_FragCoord.w);
 }`
 function material(air:AirField,central=0,branch=0){
  return new ShaderMaterial({vertexShader:vert,fragmentShader:frag,
-  uniforms:{...air.uniforms,lipCenter:{value:V()},planeNormal:{value:V()},central:{value:central},branch:{value:branch},focus:{value:0},section:{value:0},reveal:{value:1},leak:{value:0},velum:{value:0},inspectNose:{value:0}},
-  transparent:true,depthWrite:false,side:FrontSide,blending:AdditiveBlending})
+  uniforms:{...air.uniforms,lipCenter:{value:V()},planeNormal:{value:V()},central:{value:central},branch:{value:branch},focus:{value:0},section:{value:0},reveal:{value:1},leak:{value:0},velum:{value:0},inspectNose:{value:0},larynx:{value:0}},
+  ...lightWithDepth,side:FrontSide})
 }
 export class Throat{
  root=new Group()
+ folds:Folds
  duct:Duct
  stream:Duct
  sinuses=[0,1,2,3].map(i=>new Sinus(i,this.root))
@@ -80,8 +89,11 @@ export class Throat{
  readonly all:Duct[]
  private travel=new Float64Array(6)
  constructor(air:AirField){
-    this.duct=new Duct(38*4,36,material(air),'airway')
-    this.stream=new Duct(38*4,20,material(air,1),'airway')
+    this.duct=new Duct(38*4,64,material(air),'airway')
+    this.stream=new Duct(38*4,28,material(air,1),'stream')
+    this.duct.folds=new GlottalOpening(this.duct.sides)
+    this.folds=new Folds(this.root,this.duct)
+    this.stream.folds=new GlottalOpening(this.stream.sides)
     // The common nasopharynx, left and right nasal cavities and the
     // two openings either side of the mouthpiece are independent paths.
     this.nasal=[35,55,55].map(n=>new Duct(n,32,material(air,.47,1),'nose'))
@@ -91,21 +103,23 @@ export class Throat{
        o.frustumCulled=false;o.renderOrder=5;this.root.add(o)
     }
  }
- update(s:State,player:Player,dt:number,focus=0,section=0,inspectNose=0){
+ update(s:State,player:Player,dt:number,focus=0,section=0,inspectNose=0,larynx=0){
     const tube=this.duct,stream=this.stream
+    tube.folds!.fit(s.throat||38)
+    stream.folds!.fit(s.throat||38)
     const mouth=oralFrame(player,s)
     const skull=(x:number,y:number,z:number)=>player.head.at(V(x,y,z))
     const neck=(x:number,y:number,z:number)=>player.neck.at(V(x,y,z))
     const base=(x:number,y:number,z:number)=>player.trunk.at(V(x,y,z))
-    const larynx=neck(0,668,52),tap=mouth.at(oralPoint(s,37))
+    const folds=neck(0,668,52),tap=mouth.at(oralPoint(s,37))
     const travel=this.travel
     const dx=dt*(s.slow?.23:1)
     const flows=[s.lungFlow,s.nasal,...s.nostrils,s.vent*.5,s.vent*.5]
     for(let j=0;j<6;j++)travel[j]+=dx*flows[j]
     // Reconcile the measured tracheal length with neck flexion at the
     // glottis. The first twenty-four volumes are in the chest and neck.
-    const path=new DuctAxis([base(0,fork.y,29),base(0,587,33),base(0,622,40),larynx])
-    const upper=new DuctAxis([larynx,neck(0,690,52),skull(0,704,56),mouth.at(oralPoint(s,31))])
+    const path=new DuctAxis([base(0,fork.y,29),base(0,587,33),base(0,622,40),folds])
+    const upper=new DuctAxis([folds,neck(0,690,52),skull(0,704,56),mouth.at(oralPoint(s,31))])
     const axial=X.clone().applyQuaternion(mouth.q)
     const up=Y.clone().applyQuaternion(mouth.q)
     const lateral=Z.clone().applyQuaternion(mouth.q)
@@ -128,10 +142,9 @@ export class Throat{
          p.set(h.x,h.y,0).applyQuaternion(mouth.q).add(mouth.v)
          width=h.width;depth=h.depth
        }
-       if(site===24){
-          const opening=s.throat||38
-          width=Math.sqrt(opening/(Math.PI*1.82))
-          depth=Math.sqrt(opening*1.82/Math.PI)
+       if(site>23&&site<=24){
+          const opening=mix(width*depth*Math.PI,s.throat||38,range(site,23.08,24))
+          width=depth=Math.sqrt(opening/Math.PI)
        }
        const tapRadius=Math.max(.0001,depth)
        tube.width[i]=width;tube.depth[i]=tapRadius
@@ -150,6 +163,7 @@ export class Throat{
           else if(at<29)d.lerp(ribs,.38).normalize()
        })
     }
+    this.folds.update(s,Math.max(larynx,section*.52*(1-inspectNose)))
     const junction=player.head.at(choana)
     const [common]=this.nasal
     common.populate([junction,skull(0,772,71),skull(0,754,64),tap])
@@ -184,7 +198,7 @@ export class Throat{
     for(const o of this.all){
       const m=o.material as ShaderMaterial,u=m.uniforms
       u.lipCenter.value.copy(mouth.v);u.planeNormal.value.copy(lateral)
-      u.focus.value=focus;u.inspectNose.value=inspectNose;u.section.value=section;u.leak.value=s.vent;u.velum.value=s.nasal
+      u.focus.value=focus;u.larynx.value=larynx;u.inspectNose.value=inspectNose;u.section.value=section;u.leak.value=s.vent;u.velum.value=s.nasal
       u.reveal.value=o.name==='vent'?range(s.cornerArea,.2,7):o.name==='nose'?Math.max(.35*focus,inspectNose,range(s.palate,.5,9)):1
       o.visible=u.reveal.value>.012
     }

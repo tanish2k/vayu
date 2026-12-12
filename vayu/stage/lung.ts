@@ -165,6 +165,7 @@ void main(){
   gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
 }`
 const branch=flowShader+`
+uniform float intensity;
 varying vec3 P,N,local;
 varying vec4 info,values;
 void main(){
@@ -194,9 +195,10 @@ void main(){
    tone=mix(tone,vec3(.057,.279,.463),back*.84);
    vec3 col=tone*(lit+.113*facing*facing+core)*strength*energy*shade;
    col+=vec3(.039,.133,.154)*carina*(.27+.43*wave)*center;
-   gl_FragColor=vec4(col,1.);
+   gl_FragColor=vec4(col*intensity,1.);
 }`
 const outer=flowShader+stress+`
+uniform float intensity;
 varying vec3 P,N,local;
 varying vec4 info,values;
 void main(){
@@ -229,7 +231,7 @@ void main(){
    light+=vec3(1.,.21,.009)*pow(1.-nv,1.51)*.33;
    // Preserve the entry depth of the pleura in the spare channel.
    // The later glass pass can reveal the lung behind either arm.
-   gl_FragColor=vec4(light,-1./gl_FragCoord.w);
+   gl_FragColor=vec4(light*intensity,-1./gl_FragCoord.w);
 }`
 // Store the gradient of the diaphragm displacement with the geometry.
 // The conducting tree is deformed on the GPU. The smaller shell is
@@ -259,6 +261,7 @@ export class Lungs{
  branches:Mesh
  shell:Mesh
  cage=V(1,0,1)
+ intensity={value:1}
  diaphragm:Diaphragm
  profile:PulmonaryShape
  motion!:Motion
@@ -270,7 +273,7 @@ export class Lungs{
    }
    this.selected=trace(this.paths)
    const material=(fragmentShader:string,shell=0)=>new ShaderMaterial({vertexShader:vert,fragmentShader,
-     uniforms:{...air.uniforms,cage:{value:this.cage},shell:{value:shell}},transparent:true,depthWrite:false,side:FrontSide,blending:AdditiveBlending})
+     uniforms:{...air.uniforms,intensity:this.intensity,cage:{value:this.cage},shell:{value:shell}},transparent:true,depthWrite:false,side:FrontSide,blending:AdditiveBlending})
    this.branches=t.mesh(material(branch),'lungs',this.root)
    const pleura=material(outer,1)
    pleura.blending=CustomBlending

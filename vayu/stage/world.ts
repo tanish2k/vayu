@@ -91,7 +91,7 @@ export class World{
    // draw. Warm every inspection material on an offscreen pixel.
    // Keep geometry that needs acoustic data unconnected until live.
    const {renderer:r}=this
-   this.pose(0,1,true,1,1,1)
+   this.pose(0,1,true,1,1,1,1,1)
    this.aim(entry(introLength,16/9).view)
    this.oral.jet.mesh.visible=true
    this.column.root.visible=true
@@ -102,6 +102,8 @@ export class World{
    r.setRenderTarget(this.lens.base)
    r.setScissor(0,0,1,1);r.setScissorTest(true)
    r.render(this.scene,this.view)
+   const lens=this.lens
+   lens.pass(lens.macro,lens.base,lens.exit)
    r.setScissorTest(false);r.setRenderTarget(null)
    for(const v of this.throat.sinuses)v.sac.frustumCulled=true
  }
@@ -110,7 +112,7 @@ export class World{
    this.view.aspect=width/height
    this.lens.resize(Math.round(width*scale),Math.round(height*scale))
  }
- pose(dt:number,cut=0,shown=true,section=0,focus=0,nose=0,muscle=0){
+ pose(dt:number,cut=0,shown=true,section=0,focus=0,nose=0,muscle=0,larynx=0){
    const {state:s,player,horn,air,lungs,throat}=this
    air.update(s,dt)
    player.update(s)
@@ -118,9 +120,10 @@ export class World{
    player.trunk.place(lungs.root)
    lungs.update(s,dt,muscle)
    lungs.root.visible=shown
+   lungs.intensity.value=1-larynx*.9985
    this.oral.update(s,player,shown?section:0)
    this.oral.mat.uniforms.portion.value*=1-.73*nose
-   throat.update(s,player,dt,focus,section,nose)
+   throat.update(s,player,dt,focus,section,nose,larynx)
    throat.root.visible=shown
    player.horn.place(horn.root)
    horn.update(s,cut,section)
@@ -129,6 +132,9 @@ export class World{
    const u=this.coat.uniforms
    u.section.value=section
    u.nasal.value=nose
+   this.lens.macro.uniforms.scope.value=larynx
+   u.larynx.value=larynx
+   u.folds.value.copy(throat.duct.points[40])
    u.lungA.value.copy(player.trunk.at(V(-66,492,31)))
    u.lungB.value.copy(player.trunk.at(V(67,492,31)))
    u.reveal.value=.45+.54*range(s.lift,.64,1.)
@@ -144,6 +150,7 @@ export class World{
    view.lookAt(v.target)
    view.updateProjectionMatrix();view.updateMatrixWorld()
    lens.focalDistance=r
+   lens.macro.uniforms.strength.value=range(h,327,128)
    lens.pupil=clamp(18.75*Math.min(1,h/435)**.88+range(h,976,2900)*16.5,1.4,42)
    coat.uniforms.nearClip.value=view.near;coat.uniforms.farClip.value=view.far
  }

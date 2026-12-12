@@ -278,11 +278,21 @@ test('paired nasal ducts, opening drops and shunt currents',async()=>{
  assert.ok(Math.abs(jet.flow+s.sweep-s.storage-s.through)<.000001)
  assert.equal(across(s,'velum').flow,0)
  assert.equal(throatAt(s,24).area,s.throat)
+ for(const [channel,j] of [['glottis',24],['tip',49]]){
+    const tap=across(s,channel)
+    assert.equal(tap.pressure,s.tract[j-1]-s.tract[j])
+    assert.equal(tap.flow,s.speed[j])
+    assert.equal(tap.area,j===24?s.throat:s.areas[j])
+    assert.ok(tap.meter.flow>.01&&tap.meter.rmsPressure>0)
+    assert.ok(Math.abs(tap.meter.flow-s.meters[j*5+1])<1.e-6)
+ }
  run({effort:0,inhale:.85},17706)
  assert.deepEqual(s.areas.slice(52),nose)
  assert.ok(s.nostrils[0]>.1&&s.nostrils[1]>.1)
  assert.ok(across(s,'velum').meter.flow>.1)
  assert.ok(across(s,'corner').meter.flow<-.1)
+ assert.ok(across(s,'glottis').meter.flow<-.1)
+ assert.ok(across(s,'tip').meter.flow<-.1)
  assert.ok(sinusesReady())
  function sinusesReady(){
     return [654,989,678,534].every((expected,i)=>{

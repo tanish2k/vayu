@@ -136,3 +136,4 @@ export class Simulation{
      return {left,right,state}
   }
 }
+export {GlottalOpening} from './glottis'

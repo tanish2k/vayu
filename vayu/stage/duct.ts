@@ -1,5 +1,6 @@
 import {Vector3,BufferGeometry,BufferAttribute,DynamicDrawUsage,Mesh,Material,CatmullRomCurve3} from 'three'
 import {V,Q,X,Y,Z,range,clamp,diff,plane} from './space'
+import {GlottalOpening} from '../../engine/glottis'
 import {enclose} from './moving'
 import {full} from './forms'
 
@@ -11,6 +12,9 @@ export class Duct extends Mesh<BufferGeometry>{
  depth:Float32Array
  indexOf:Float32Array
  flow:Float32Array
+ folds?:GlottalOpening
+ private axial:Float64Array
+ private lateral:Float64Array
  private sn:Float64Array
  private cs:Float64Array
  constructor(readonly steps:number,readonly sides:number,material:Material,name:string){
@@ -34,6 +38,7 @@ export class Duct extends Mesh<BufferGeometry>{
    this.depth=new Float32Array(steps+1)
    this.flow=new Float32Array(steps+1)
    this.indexOf=new Float32Array(steps+1)
+   this.axial=new Float64Array(sides);this.lateral=new Float64Array(sides)
    this.sn=Float64Array.from({length:sides},(_,j)=>Math.sin(full*j/sides))
    this.cs=Float64Array.from({length:sides},(_,j)=>Math.cos(full*j/sides))
  }
@@ -56,8 +61,27 @@ export class Duct extends Mesh<BufferGeometry>{
      if(axis&&i>48){u.copy(normal).addScaledVector(d,-normal.dot(d)).normalize()}
      v.crossVectors(d,u)
      const x=this.width[i],y=this.depth[i]
+     // The acoustic area at the aperture replaces the serial tube
+     // section. Retain every other cell area while rounding its margins.
+     const gap=this.folds
+     const weight=!gap?0:range(Math.abs(indexOf[i]-24),1,0)
+     const x0=this.lateral,y0=this.axial
+     if(weight>0&&gap){
+       let twice=0
+       for(let j=0;j<sides;j++){
+          x0[j]=x*cs[j]+weight*(gap.lateral[j]-x*cs[j])
+          y0[j]=y*sn[j]+weight*(gap.anterior[j]-y*sn[j])
+          if(j)twice+=x0[j-1]*y0[j]-y0[j-1]*x0[j]
+       }
+       twice+=x0[sides-1]*y0[0]-y0[sides-1]*x0[0]
+       const ratio=x*y*(sides*sn[1]+weight*(2*Math.PI-sides*sn[1]))/Math.max(1.e-8,twice)
+       // The anterior attachment and posterior wall limit length.
+       // Abduct laterally, keeping the inner tracer inside the opening.
+       const z=this.name==='stream'?Math.sqrt(ratio):1
+       for(let j=0;j<sides;j++){x0[j]*=ratio/z;y0[j]*=z}
+     }
      for(let j=0;j<sides;j++,k++){
-       const ax=x*cs[j],by=y*sn[j]
+       const ax=weight?x0[j]:x*cs[j],by=weight?y0[j]:y*sn[j]
        const f=(y||.00001)*cs[j],e=(x||.00001)*sn[j]
        const r=1/Math.sqrt(f*f+e*e)
        pos.setXYZ(k,p[i].x+u.x*ax+v.x*by,p[i].y+u.y*ax+v.y*by,p[i].z+u.z*ax+v.z*by)

@@ -6,7 +6,8 @@ import {V} from '../stage/space'
 import {el,svg,txt} from './icons'
 
 export const boundaries=[
- ['slit','Lip opening'],['corner','Mouth corners'],['velum','Soft palate'],
+ ['slit','Lip opening'],['glottis','Glottis'],['tip','Tongue tip'],
+ ['corner','Mouth corners'],['velum','Soft palate'],
  ['sinus2','Right maxillary'],['sinus0','Left maxillary'],
  ['sinus3','Right sphenoid'],['sinus1','Left sphenoid']
 ]
@@ -42,6 +43,8 @@ export class PointHistory{
       }
       const throat=w.throat
       switch(this.channel){
+         case 'glottis':return throat.duct.points[(24-14)*4].clone()
+         case 'tip':return throat.duct.points[(49-14)*4].clone()
          case 'velum':return throat.nasal[0].points.at(-1)!.clone()
          case 'corner':return throat.corners[1].points.at(-1)!.clone()
          default:return w.player.horn.at(V(.52,.5*(w.state.top-w.state.bottom),0))
@@ -77,7 +80,9 @@ export class PointHistory{
       txt(el('trip'),'Past 2 s')
       const facts=cavity?
          cavity.volume+' ml  ·  '+(2*cavity.radius).toFixed(2)+' mm neck Ø  ·  '+cavity.length+' mm long':
-         data.area.toFixed(2)+' mm²  ·  '+(channel==='slit'?'Air jet':channel==='corner'?'Both openings':'Nose to throat')
+         data.area.toFixed(2)+' mm²  ·  '+(channel==='glottis'||channel==='tip'?
+            (m?'Flow across opening':data.area>0?(data.flow*1000/data.area).toFixed(2)+' m/s':'Closed'):
+            channel==='slit'?'Air jet':channel==='corner'?'Both openings':'Nose to throat')
       txt(el('place'),facts)
    }
 }

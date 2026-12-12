@@ -1,7 +1,8 @@
 import {
  BufferGeometry,IcosahedronGeometry,Group,Mesh,ShaderMaterial,
- FrontSide,AdditiveBlending
+ FrontSide
 } from 'three'
+import {lightWithDepth} from './light'
 import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js'
 import {sinuses,sinusAt} from '../../engine/biology'
 import type {State} from './state'
@@ -51,7 +52,7 @@ const frag=lighting+`
    color+=white*(.014+.113*line)*vec3(1.,.77,.57);
    color+=pulse*(.044+1.41*line+.14*strand+.58*nv*nv)*(.058+.91*flux+.36*abs(compression));
    color+=canal*(vec3(.002,.038,.045)+pulse*(.038+flux)*nv+line*gold*.72);
-   gl_FragColor=vec4(color*gain,1.);
+   gl_FragColor=vec4(color*gain,1./gl_FragCoord.w);
  }`
 
 // Sculpt a family of closed, volume-matched acoustic spaces. Contour and
@@ -94,7 +95,7 @@ function chamber(index:number){
 function material(){
  return new ShaderMaterial({vertexShader:vtx,fragmentShader:frag,
     uniforms:{gain:{value:0},flux:{value:0},compression:{value:0},canal:{value:0},mid:{value:V()}},
-    transparent:true,blending:AdditiveBlending,side:FrontSide,depthWrite:false})
+    ...lightWithDepth,side:FrontSide})
 }
 export class Sinus{
  root=new Group()

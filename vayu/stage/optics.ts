@@ -1,5 +1,6 @@
 import {airlight} from './airlight'
 import focus from './focus.glsl'
+import defocus from './defocus.glsl'
 import {BackSide,AlwaysDepth,BufferGeometry,BufferAttribute,Mesh,ShaderMaterial,WebGLRenderTarget,WebGLRenderer,PerspectiveCamera,OrthographicCamera,Vector2,Scene,HalfFloatType,UnsignedIntType,DepthTexture,NearestFilter,LinearFilter,Texture,Color} from 'three'
 
 // Keep light in linear HDR through the glass and the lens. Only the last
@@ -10,7 +11,10 @@ varying vec2 uvp;
 void main(){uvp=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}
 `
 const copy=`uniform sampler2D src;varying vec2 uvp;
-void main(){gl_FragColor=texture2D(src,uvp);}`
+void main(){
+  vec4 v=texture2D(src,uvp);
+  gl_FragColor=vec4(v.rgb,abs(v.a)>16.?abs(v.a):0.);
+}`
 const down=`
 uniform vec2 px;
 uniform sampler2D src;
@@ -113,6 +117,8 @@ export class Lens{
  gas=airlight(this.backdrop.depthTexture!)
  scattered=hdr()
  reduced=hdr()
+ macro=sheet(defocus,{limits:new Vector2(),focus:1,spread:0,strength:0,scope:0,depths:this.backdrop.depthTexture,
+     halfRes:null,quarterRes:null,eighthRes:null,sixteenth:null,thirtysecond:null})
  pupil=19
  focalDistance=1900
  focus=sheet(focus,{targetZ:1,pupil:26,limits:new Vector2(5,16000),reduced:this.reduced.texture,scattered:this.scattered.texture,depths:this.backdrop.depthTexture})
@@ -143,6 +149,9 @@ export class Lens{
    const d=new DepthTexture(8,8,UnsignedIntType)
    d.minFilter=NearestFilter;d.magFilter=NearestFilter
    this.base.depthTexture=d
+   const u=this.macro.uniforms
+   u.depths.value=d
+   ;['halfRes','quarterRes','eighthRes','sixteenth','thirtysecond'].forEach((id,i)=>{u[id].value=this.pyramid[i].texture})
  }
  resize(width:number,height:number){
    if(this.size.x===width&&this.size.y===height)return
@@ -205,6 +214,21 @@ export class Lens{
       r.render(this.insert,this.loupe)
    }
    let prev=this.film
+   const m=this.macro.uniforms
+   if(m.strength.value>.002){
+      // The rear-interface and bloom buffers are free until the next
+      // optical stage. Reuse them instead of adding a full-resolution set.
+      m.focus.value=this.focalDistance
+      m.spread.value=f.pupil.value
+      m.limits.value.copy(u.limits.value)
+      for(let j=0;j<5;j++){
+         this.pass(this.low,prev,this.pyramid[j])
+         prev=this.pyramid[j]
+      }
+      this.pass(this.macro,this.film,this.exit)
+      prev=this.exit
+   }
+   const plate=prev
    for(let i=0;i<this.pyramid.length;i++){
       this.low.uniforms.first.value=i===0?1:0
       this.pass(this.low,prev,this.pyramid[i])
@@ -217,6 +241,6 @@ export class Lens{
    }
    this.finish.uniforms.bloomTex.value=prev.texture
    this.finish.uniforms.phase.value=Math.floor(t*24)%60
-   this.pass(this.finish,this.film,null)
+   this.pass(this.finish,plate,null)
  }
 }

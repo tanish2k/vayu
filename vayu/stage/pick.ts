@@ -33,7 +33,7 @@ export function anchor(w:World,p:Part){
     case 'head':return r.head.at(V(0,797,46))
     case 'lip':return at(-1.8,-1,0)
     case 'throat':return r.head.at(V(0,708,94))
-    case 'glottis':return r.neck.at(V(0,668,52))
+    case 'glottis':return r.neck.at(V(-3.6,668,52))
     case 'tongue':return oral(-45,-3)
     case 'teeth':return oral(-15,-1,-6)
     case 'vent':return oral(-8,-1,14)
@@ -60,7 +60,7 @@ export function anchor(w:World,p:Part){
 type Angle=[number,number,number,number?]
 const study:Record<Part,Angle>={
   diaphragm:[267,58,-24],lungs:[379,51,3],lip:[37,-10,3,19],throat:[284,-4,2],head:[365,19,5],trunk:[695,16,3],
-  tongue:[106,-6,4],palate:[97,-13,1],teeth:[63,8,9],nose:[139,32,24],maxilla:[108,72,24],sphenoid:[103,135,25],vent:[73,32,-14],glottis:[96,9,16],
+  tongue:[106,-6,4],palate:[97,-13,1],teeth:[63,8,9],nose:[139,32,24],maxilla:[108,72,24],sphenoid:[103,135,25],vent:[73,32,-14],glottis:[42,-102,82,16],
   right:[588,-44,15],left:[568,162,11],fingers:[224,36,26],hand:[217,144,-10],
   mouthpiece:[89,-7,3,21],leadpipe:[151,4,16],bell:[231,58,12],tuning:[196,25,16],key:[94,42,-16],
   valve1:[192,-24,5],valve2:[192,18,6],valve3:[192,28,5],slide1:[171,-6,-8],slide2:[99,18,-22],slide3:[167,55,5],
@@ -92,7 +92,7 @@ export class Picker{
    w.horn.root.traverse(add)
    w.bench.traverse(add)
    w.oral.root.traverse(add)
-   this.pickable.push(w.throat.duct,...w.throat.nasal,...w.throat.corners)
+   this.pickable.push(w.throat.folds.body,w.throat.duct,...w.throat.nasal,...w.throat.corners)
    this.pickable.push(...w.throat.sinuses.map(o=>o.sac))
    this.pickable.push(w.player.skin,w.lungs.shell,w.lungs.diaphragm.mesh)
  }
@@ -113,6 +113,8 @@ export class Picker{
       }
    }
    if(!first)return
+   const fold=physical.find(v=>v.object===w.throat.folds.body)
+   if(fold&&w.throat.folds.body.material.uniforms.inspect.value>.75)first=fold
    const spot=first.point.clone()
    if(first.object instanceof Duct){
       if(first.object.name==='vent'||first.object.name==='nose')return {part:first.object.name,spot}

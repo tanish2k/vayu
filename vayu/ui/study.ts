@@ -115,7 +115,8 @@ export class Study{
       this.trace.paint()
       if(measurement)txt(el('studyData'),measurement)
       active(el('airToggle'),d.flow)
-      el('cross').hidden=!d.oral||k==='vent'
+      el('cross').hidden=!d.oral&&k!=='glottis'||k==='vent'
+      el('cross').title=k==='glottis'?'Expose the vocal folds':'Section through the head and mouthpiece'
       active(el('cross'),d.section)
       el('pistonDetail').hidden=!d.separated
       if(!d.separated)return
