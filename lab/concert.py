@@ -25,16 +25,31 @@ def poseFor(n,s,corrected=True):
         for opening,model in enumerate([finish,begin]):
             f=dest/f'polish{n}-{s}-{opening}.npz'
             if f.is_file():p.update(model.movement(np.load(f)['x'][0]))
+        if s==1 and n in (57,79):
+            f=dest/f'fine{n}.npz'
+            if f.exists():
+                z=np.load(f)
+                for name,offset in zip(z['keys'],z['delta']*z['x'][0]):p[name]+=offset
     return p
 @lru_cache(maxsize=64)
 def ready(n):
     poses=[poseFor(n,s) for s in range(3)]
     return table(poses),np.array([p['flex'] for p in poses]),route(n)
+@lru_cache(maxsize=32)
+def entry(n):
+    # A denser gesture path where two high registers compete.
+    if n not in (81,):return
+    f=dest/f'b{n}.npy'
+    if not f.is_file():return
+    a=np.load(f)
+    return PchipInterpolator(np.linspace(0.,2.,len(a)),a,axis=0)
 def curve(n,d,effort=1.,**kw):
     base,flexes,x=ready(n)
     d,effort=np.broadcast_arrays(np.atleast_1d(d).astype(float),np.atleast_1d(effort))
     d=np.clip(d,0,2)
     y=path_to(n,d,base,x)
+    path=entry(n)
+    if path is not None:y[:,[keys.index(k) for k in begin.params_in]]=path(d)
     flex=PchipInterpolator(np.arange(3.),flexes)(d)
     y[:,keys.index('hz')]*=1.+flex*(effort-1.)
     y[:,keys.index('pressure')]*=effort
@@ -64,7 +79,8 @@ def output():
     f=Path('data/concert.json')
     out=dict(body=common,fields=fields,adjust=corr,units=scale,
         poses=[[[p[k] for k in fields] for p in poses[i:i+3]] for i in range(0,len(poses),3)],
-        curves=[route(n) for n in range(52,83)])
+        curves=[route(n) for n in range(52,83)],
+        actions=begin.params_in,starts={n:entry(n).c.transpose(1,2,0) for n in range(52,83) if entry(n) is not None})
     f.write_text(json.dumps(values(out),separators=(',',':'))+'\n')
     print('Saved',f,fields)
 if __name__=='__main__':output()

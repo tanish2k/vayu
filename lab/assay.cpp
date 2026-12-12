@@ -1,6 +1,7 @@
 // Gesture laboratory. Take a snapshot, then give the same player several
 // different motor commands. The observer only reads state. It never drives
 // the generator, its valves or its boundary conditions.
+#define SOTTO_TRIAL
 #include "../lib/Voice.h"
 #include <algorithm>
 #include <vector>
@@ -95,7 +96,7 @@ struct Experiment {
 };
 }
 extern "C" void assay(const double *cmd,int from,int before,int releaseBefore,int seed,
-                       const double *test,int n,int event,int ms,double f,float *out){
+                       const double *test,int n,int event,int ms,double f,float *out,const double* modify){
     if(ms<1||ms>4200||before<0||before>6200||f<45.||f>2100.)return;
     auto main=std::make_unique<Voice>();
     auto v=std::make_unique<Voice>();
@@ -114,6 +115,7 @@ extern "C" void assay(const double *cmd,int from,int before,int releaseBefore,in
     auto curve=init;
     for(int i=0;i<n;i++){
         *v=a;curve=init;
+        if(modify)v->phrasing.trial=modify+8*i;
         for(int k=0;k<count;k++)v->target.set(k,*test++);
         if(event>0&&(from==0||releaseBefore||from==-1))v->place(curve.peak);
         if(event==0&&from<0)v->phrasing.state=Phrasing::strike;

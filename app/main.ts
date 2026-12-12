@@ -1022,7 +1022,7 @@ function paint(){
    const contact=(data?.[181+panel.length]??0)
    const force=data?.[170+panel.length]??p.rimForce
    const grip= !reed&&p.tissue>.5&&p.grip>0?'Rim '+force.toFixed(1)+' N  ·  ':''
-   text('legend', (reed?'Tip ':'Opening ')+opening.toFixed(2)+' mm  ·  '+(reed?'Contact '+contact.toFixed(2)+' N  ·  ':grip)+(data?.[161+panel.length]?'slow phase':'sampled'))
+   text('legend', (reed?'Tip ':'Opening ')+opening.toFixed(2)+' mm  ·  '+(reed?'Contact '+contact.toFixed(2)+' N  ·  ':grip)+(data?.[161+panel.length]?'slow phase':data&&data[13]>5?'live':'at rest'))
  }
 }
 function sceneDirty(home=false){

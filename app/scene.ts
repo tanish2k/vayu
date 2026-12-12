@@ -225,32 +225,70 @@ export class Sculpture{
     return g
   }
   bowl(g:T.Group,slice:number){
-    // Same inner contour as the acoustic grid. The taper of the outside
-    // shank and the relative scale along the axis are for the display.
-    const p=this.body,cup=cupSurface(p)
-    const depth=cup[12].x,throat=depth+p.neck
-    const total=throat+19*dx
-    const L=clamp(1.012*(total/88)**.35,.85,1.38)
-    const X=(v:number)=>.005+(L-.005)*v/total
-    const R=.225/8.35
-    const inner=cup.map(k=>[X(k.x),R*k.r])
-    const right=p.horn?p.b2:p.radius
-    const mid=p.horn?p.b1:p.radius
-    inner.push([X(throat+.06),R*(p.horn?p.b0:p.throat)],[X(throat+10*dx),R*mid],[L,R*right])
-    const rim=inner[0][1],land=.024*p.rimWidth
-    const wall=inner.map(([x,r],i)=>{
-      const outer=i===0?rim+.285*land:i<=3?rim+.321*land:
-          i<=12?(rim+.33*land)+(.053+inner[12][1]-rim-.33*land)*((i-3)/9)**1.52:
-          r+land*(i===13||i===14?.96:i===15?.68:.32)
-      return [x,Math.max(r+.012,outer)]
+    const p=this.body,cup=cupSurface(p),depth=cup[12].x
+    // Enlarge the bowl relative to the shank so that both the aperture
+    // and the backbore are legible. The graph shows unscaled dimensions.
+    const unit=.225/8.35
+    const seat=clamp(.363*(depth/14.8)**.61,.232,.477)
+    const neck=seat+clamp(.117*(p.neck/4.65)**.64,.058,.22)
+    const end=1.012
+    const waist=unit*.84*p.throat
+    const inner=cup.map(({x,r},i)=>{
+      const u=Math.min(1,x/depth)
+      return [i<13?.005+(seat-.005)*u:neck,unit*r*(1.-.16*u*u)]
     })
-    const points=[[X(0),rim],[0,rim+.14*land],...wall,...inner.slice().reverse()]
-    turned(g,points,this.steel,0,0,slice)
-    if(!slice){
-      for(const i of [4,7,12])ring(g,[wall[i][0],0,0],wall[i][1],.004,this.dark)
-      const at=X(throat)
-      const shoulder=wall[13][1]
-      for(const j of [1,2,3])ring(g,[at-j*.012,0,0],shoulder,.0035,this.steel)
+    const back=p.horn?p.b2:p.radius
+    const lead=p.horn?p.b1:p.radius
+    const outlet=clamp(.0139*back,.046,.115)
+    const bore=(r:number)=>Math.max(.012,waist+(r-p.throat)*.0078)
+    inner.push([neck+.001,bore(p.horn?p.b0:p.throat)],
+        [neck+(end-neck)*(10/19),bore(lead)],[end,outlet])
+    const rim=inner[0][1],band=unit*p.rimWidth
+    const top=Math.max(inner[2][1]+band,rim+.394*band)
+    const shoulder=Math.max(.096,waist+.045)
+    const edge=Math.max(.086,outlet+.018)
+    const R=(u:number)=>{
+      const x=seat*u
+      const j=Math.max(1,inner.findIndex(v=>v[0]>=x))
+      const [s,r]=inner[j-1],[t,h]=inner[j]
+      return Math.max(.01,r+(h-r)*clamp((x-s)/(t-s)))
+    }
+    const wall=[
+      [.005,rim],[-.002,rim+.003],[-.008,rim+.011],[-.008,top-.018],
+      [.003,top-.007],[.021,top-.001],[.074,top],[.111,top-.001],
+      [.14,top-.005],[.157,top-.012],[.17,top-.035],
+      [.192,top-.039],[.218,top-.04],[.27,top-.046],[.312,top-.056],
+      [.396,top-.068],[.452,top-.075],[.52,top-.086],
+      ...[.6,.68,.74,.81,.87,.94,1].map((u,j)=>[u,top-.086-(top-.086-shoulder)*[.127,.276,.413,.617,.796,.934,1][j]])
+    ].map(([u,r],i)=>[i<4?u:seat*u,i<4?r:Math.max(r,R(u)+.012)])
+    const stem=Math.max(shoulder,inner[14][1]+.024)
+    const join=(q:number)=>seat+(neck-seat)*q
+    const shank=[[join(.21),stem+.001],[join(.41),stem+.005],[join(.55),stem+.013],
+        [join(.73),stem+.018],[join(.9),stem+.018],[join(.98),stem+.013],
+        [neck+.018,stem+.006],[inner[15][0],Math.max(inner[15][1]+.014,(stem+edge)*.5)],[end,edge]]
+    const outer=[...wall,...shank,[end,outlet]]
+    const inside=inner.slice().reverse()
+    if(slice){
+      turned(g,outer,this.steel,0,0,slice)
+      turned(g,inside,metal(0x645e59,.415,.89),0,0,slice)
+      this.sectionFace(g,[...outer,...inside.slice(1,-1)],slice,0xb8bbbf)
+    }else{
+      turned(g,[...outer,...inside.slice(1)],this.steel)
+      for(const i of [11,12])ring(g,[wall[i][0],0,0],wall[i][1],.0024,this.dark)
+      for(const j of [.56,.728,.89])ring(g,[join(j),0,0],stem+.017,.0036,this.steel)
+    }
+  }
+  sectionFace(g:T.Object3D,outline:number[][],cut:number,color:number){
+    const section=new T.Shape(outline.map(([x,y])=>new T.Vector2(x,y)))
+    const finish=metal(color,.39,.72)
+    for(const angle of [pi/2-cut*.5,pi/2+cut*.5]){
+      const broad=color===0xba8233
+      const face=new T.ExtrudeGeometry(section,{depth:broad?.006:.0018,
+        bevelSize:broad?.004:.00165,bevelThickness:broad?.006:.0024,bevelSegments:3})
+      // Keep the thin bevel aligned with the two radial cuts.
+      face.translate(0,0,broad?-.003:-.0009)
+      face.rotateX(angle)
+      mesh(g,face,finish)
     }
   }
   trumpet(){
@@ -429,8 +467,13 @@ export class Sculpture{
     })
     const cup=this.mouthpiece(-.226,0,0,3.24,true)
     this.lipUpdates.push(()=>cup.position.x=-.226-this.compression)
-    const inner=.23
-    turned(g,[[2.48,inner],[2.48,.34],[2.91,.36],[3.17,.308],[3.4,.3],[3.4,inner],[2.48,inner]],this.brass,0,0,2.82)
+    const inner=this.body.profileCup>.5?clamp(.045*(this.body.horn?this.body.b2:this.body.radius),.15,.37):.23
+    const Y=Math.max(.331,inner+.105)
+    const sleeve=[[2.51,Y-.011],[2.51,Y+.052],[2.56,Y+.076],[2.63,Y+.079],[2.78,Y+.076],
+       [2.82,Y+.052],[2.92,Y+.047],[3.16,Y+.007],[3.52,Y],[3.52,inner],
+       [3.044,inner],[3.044,inner+.061],[2.51,Y-.011]]
+    turned(g,sleeve,this.brass,0,0,2.82)
+    this.sectionFace(g,sleeve.slice(0,-1),2.82,0xba8233)
     for(let j=0;j<128;j++)this.wave.push([-.038+j*.0262,0,.033])
     this.field()
   }

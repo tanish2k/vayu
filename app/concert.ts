@@ -52,6 +52,16 @@ export function gesture(note:number,level:number,expression=1){
       else v[k]+=d
     }
  }
+ // Extra intermediate preparations for closely spaced upper modes.
+ const start=(design.starts as Record<number,number[][][]>)[note]
+ if(start){
+    const step=2/start.length,m=Math.min(start.length-1,Math.floor(u/step))
+    const w=u-m*step
+    for(let i=0;i<design.actions.length;i++){
+       const [a,b,c,d]=start[m][i]
+       v[design.actions[i]]=((a*w+b)*w+c)*w+d
+    }
+ }
  v.pressure*=expression
  v.hz*=1+(expression-1)*flex
  return v

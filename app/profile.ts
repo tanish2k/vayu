@@ -60,7 +60,7 @@ export class Profile {
    if(h.k==='curvature')v=curvature(p,h.at-delta)
    if(h.k==='cup')v=h.value*(1+mm/h.depth)
    if(h.k==='neck')v=h.value+mm
-   if(h.k==='receiver')v=h.value+mm*.111
+   if(h.k==='receiver')v=h.value+mm
    control(h.k,v)
    return false
  }
@@ -102,11 +102,11 @@ export class Profile {
     function line(x:number,y:number,u:number,v:number){
        c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.stroke()
     }
-    const node=(k:string,pt:Point,side=false,off=0)=>{
-       const x=X(pt.x),y=Y(pt.r)+off,id=k+this.nodes.length
+    const node=(k:string,pt:Point,side=false,off=0,shift=0)=>{
+       const x=X(pt.x)+shift,y=Y(pt.r)+off,id=k+this.nodes.length
        this.nodes.push({id,k,x,y,value:p[k],label:label[k]||'Radius',at:pt.r,side})
-       if(off){
-         c.strokeStyle='#ffd08166';c.lineWidth=1;line(x,y,x,Y(pt.r))
+       if(off||shift){
+         c.strokeStyle='#ffd081af';c.lineWidth=1;line(x,y,X(pt.x),Y(pt.r))
        }
     }
     c.save();c.beginPath();c.rect(left-1.,0,right-left+2,base+1);c.clip()
@@ -127,9 +127,16 @@ export class Profile {
       for(const pt of path){
         if(!pt.key)continue
         if(pt.key==='venturi'&&!lead)continue
-        node(pt.key,pt,false,pt.key==='venturi'?-21:0)
+        const inlet=pt.key==='venturi'
+        node(pt.key,pt,false,inlet?-16:0,inlet?15:0)
       }
-      if(lead&&lined(p))node('receiver',{x:19*dx+p.receiver,r:0},true,-9)
+      if(lead&&lined(p)){
+        // Keep the end of the shank tied to the drag handle.
+        const x=19*dx+p.receiver
+        c.strokeStyle='#ffaf6d77';c.lineWidth=1
+        c.setLineDash([2,3]);line(X(x),Y(p.venturi)+3,X(x),base-8);c.setLineDash([])
+        node('receiver',{x,r:0},true,-9)
+      }
     }
     const chosen=this.nodes.find(n=>n.id===(this.down?.id??this.hover))
     for(const n of this.nodes){
@@ -154,7 +161,7 @@ export class Profile {
        this.hint=n.side?'Drag sideways':'Drag vertically'
        if(!compact)this.hint+='   ·   Alt for fine control'
     }else if(cup)this.hint='Depth '+this.depth.toFixed(2)+' mm'+(compact?'':'   ·   Drag a diamond sideways to move the throat')
-    else if(lead&&lined(p))this.hint='Gap '+p.receiver.toFixed(2)+' mm'+(compact?'':'    ·   Drag the diamond to move the shank')
+    else if(lead&&lined(p))this.hint='Gap '+p.receiver.toFixed(2)+' mm'+(compact?'':'    ·   Drag the diamond to set the gap')
     else this.hint=p.horn?(status||'Drag a radius to shape the bore'):'Drag to change the tube radius'
     return {message:this.hint,cursor:chosen?(chosen.side?'ew-resize':'ns-resize'):'crosshair'}
  }

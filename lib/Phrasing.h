@@ -6,6 +6,9 @@ struct Phrasing {
     State state=idle;
     int last=0,elapsed=0,interval=0;
     double effort=0,choice=0,latent=0;
+    double previousP{},previousHz{},separation{};
+    bool retrigger=false;
+    #include "Crossing.inc"
     void touch(int n,const Controls &current,double variety){
         if(n==-2){state=idle;last=0;return;}
         if(!n){
@@ -13,10 +16,16 @@ struct Phrasing {
             effort=current.v[pressure];
             state=tail;
         }else{
+            previousP=current.v[pressure];
+            previousHz=current.v[hz];
+            separation=state==tail?elapsed:0.;
             bool connected=state!=idle&&(state!=tail||elapsed<85||(current.v[pressure]>1900.&&elapsed<141));
+            if(current.v[lining]>.5&&current.v[horn]>.5)
+                connected=state!=idle&&(state!=tail||previousP>360.||elapsed<85);
             latent=state==tail?smooth((current.v[pressure]-150.)/362.):0.;
             interval=n>0&&last>0?n-last:0;
-            state=(connected&&interval!=0)?joined:strike;
+            retrigger=n>0&&last==n&&current.v[lining]>.5&&current.v[horn]>.5;
+            state=(connected&&(interval!=0||retrigger))?joined:strike;
             choice=limit(variety*.47,-1.,1.);
             last=n;
         }
@@ -87,7 +96,10 @@ struct Phrasing {
             return;
         }
         double duration=d[attack]*(1.+.17*r*choice)*(1.-latent*.25);
-        if(state==joined){
+        if(state==joined&&player&&d[lining]>.5){
+            crossing(d,t);
+            duration=0.;
+        }else if(state==joined){
             // Residual waves can trap the next note on a neighbouring mode.
             // Anticipate the crossing, briefly passing the resting tension.
             // Downward slurs typically require longer in these experiments.
