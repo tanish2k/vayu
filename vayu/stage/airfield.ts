@@ -43,7 +43,7 @@ export class AirField{
       const k=1024+i*4
       f[k]=s.branches[i]
       const j=i%80,n=(i/80)|0
-      f[k+2]=j<32?s.branches[i+32]:j>=72?s.shortFlow[8*n+j-72]:j===65?s.portOut[2*n]+s.portOut[2*n+1]:0
+      f[k+2]=j<32?s.branches[i+32]:j>=72?s.shortFlow[8*n+j-72]:j===65?s.commonFlow[2*n+1]:j===64?s.commonFlow[2*n]:0
       f[k+3]+=clamp(dt*13)*(Math.abs(f[k+2])-f[k+3])
       f[k+1]+=clamp(dt*10)*(Math.abs(f[k])-f[k+1])
    }

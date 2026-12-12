@@ -2,13 +2,16 @@
 // read-only observations. No renderer or wall clock enters this module.
 #ifndef COMPARE_STRAIGHT
 #define SOTTO_RETURN_LEAD
+#ifndef COMPARE_LUMPED
+#define SOTTO_DRILLED
+#endif
 #endif
 #include "Voice.h"
 namespace sotto {
 struct Branches {
     static constexpr int stride=80, bins=32, summary=3*stride, bores=summary+8;
     static constexpr int streams=bores+128, cup=streams+128, shortFlow=cup+34;
-    static constexpr int edges=shortFlow+24, physiology=edges+6, size=physiology+16;
+    static constexpr int edges=shortFlow+24, physiology=edges+6, common=physiology+16, size=common+6;
     float x[size];
     // This read happens after a write. tap(1) is the present sample.
     // At sub-sample delays the centred interpolator would require a
@@ -57,6 +60,7 @@ struct Branches {
         if(!p.flared){
             for(int j=0;j<summary;j++)x[j]=0;
             for(int j=shortFlow;j<physiology;j++)x[j]=0;
+            for(int j=common;j<size;j++)x[j]=0;
             for(int j=0;j<128;j++){
               const double axial=(j+.5)/128.*(p.delay+(p.ported?p.board.length:0.));
               if(p.ported&&axial>=p.delay){
@@ -74,7 +78,11 @@ struct Branches {
             o[68]=v.left.through.flow*1000./p.z;
             o[69]=v.left.loop.flow*1000./p.z;
             o[70]=v.pos;o[71]=v.speed;
-            for(int j=0;j<8;j++)line(v.shortR,v.shortL,7.,j/7.,p.z,o[72+j],x[shortFlow+8*i+j]);
+            for(int j=0;j<8;j++)line(v.shortR,v.shortL,v.direct,j/7.,p.z,o[72+j],x[shortFlow+8*i+j]);
+            // From the two waves on the common side. Compare against
+            // the independent sums of the two port flow measurements.
+            x[common+2*i]=(v.left.pressure-2.*v.toLeft)*1000./p.z;
+            x[common+2*i+1]=(2.*v.toRight-v.right.pressure)*1000./p.z;
             x[edges+2*i]=-v.right.through.flow*1000./p.z;
             x[edges+2*i+1]=-v.right.loop.flow*1000./p.z;
         }

@@ -1,4 +1,5 @@
 import {gesture,body} from './concert'
+import {dx} from './geometry'
 import type {Pose,Event} from './sound'
 import panel from './controls.json'
 
@@ -73,7 +74,10 @@ export function command(h:Hands){
  q.vibrato=clamp(q.vibrato+h.vibrato)
  q.attack*=h.attack;q.release*=h.release
  q.support=h.support;q.room=h.room;q.distance=h.distance
+ // Pulling the U slide acts on both legs on the inlet side only.
+ const free=body.length-261*dx-40
  q.length=body.length+2*h.slide;q.capacity=h.capacity
+ q.station=1-(1-body.station)*free/(free+2*h.slide)
  q.corner=body.corner*h.leak
  q.valve1=h.valves[0];q.valve2=h.valves[1];q.valve3=h.valves[2]
  q.inhale=clamp(h.inhale);q.seal=clamp(h.seal)

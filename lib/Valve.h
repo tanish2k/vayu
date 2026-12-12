@@ -1,3 +1,29 @@
+#ifdef SOTTO_DRILLED
+#include "Drilling.inc"
+// Each 4.84 mm ferrule has a transit time between one and two samples.
+// Use a one-sample delay followed by a first-order Thiran allpass.
+// With unit loss its gain is exactly one, even at Nyquist. Loss acts
+// in both directions, like a short piece of the main bore.
+struct Ferrule {
+    struct Travel {
+        Loss wall;
+        double memory{},incident{};
+        void push(double x,double k){
+            double v=wall.process(x);
+            incident=k*v+memory;
+            memory=v-k*incident;
+        }
+    } forward,back;
+    double k{};
+    void set(int index,double bore,double loss){
+        double d=Drilling::link[index]*rate/c;
+        k=(2.-d)/d;
+        forward.wall.set(Drilling::link[index],bore,loss);
+        back.wall.set(Drilling::link[index],bore,loss);
+    }
+    void push(double a,double b){forward.push(a,k);back.push(b,k);}
+};
+#endif
 // Two opposed three-way junctions around the actual short and bypass tubes.
 // Use power-normalized variables. All paths have the bore's characteristic Z.
 // A port adds a lossy slug of air where the two holes only partly overlap.
@@ -52,8 +78,17 @@ struct Valve {
     ValveEnd left,right;
     double toLeft{},toRight{},pos{},p1{},len{},lenTarget{},travel{},sleeve{},friction{};
     double speed{},omega{},contact{},stroke{},areaA=1.,areaB{};
+#ifdef SOTTO_DRILLED
+    Loss forward,back;
+    double direct{};
+#else
     static constexpr double direct=7.;
+#endif
     void set(double ext,double bore,double loss,double h,double spacing,double response,int index){
+#ifdef SOTTO_DRILLED
+        double drum=Drilling::direct[index];
+        direct=drum*rate/c;
+#endif
         lenTarget=direct+ext*rate/c;
         if(!len){
             len=lenTarget;
@@ -66,7 +101,12 @@ struct Valve {
         sleeve=2*(rate/c)*bore*.60;
         omega=(index==1?376.:(index==0?346.:329.))/response;
         friction=.0057*loss;
+#ifdef SOTTO_DRILLED
+        forward.set(drum,bore,loss);back.set(drum,bore,loss);
+        lp.set(ext+drum,bore,loss);rp.set(ext+drum,bore,loss);
+#else
         lp.set(ext,bore,loss);rp.set(ext,bore,loss);
+#endif
     }
     static double overlap(double x){
         if(x>=1.)return 0.;
@@ -97,8 +137,13 @@ struct Valve {
         // Excess inertance from a short neck plus a fringe correction.
         double a=1./fmax(.0005,areaA)-1.,b=1./fmax(.0005,areaB)-1.;
         double ma=sleeve*a,mb=sleeve*b;
+#ifdef SOTTO_DRILLED
+        left.prepare(back.process(shortL.read(direct)),lp.process(longL.read(len)),ma,mb,a,b,friction);
+        right.prepare(forward.process(shortR.read(direct)),rp.process(longR.read(len)),ma,mb,a,b,friction);
+#else
         left.prepare(shortL.tap(7),lp.process(longL.read(len)),ma,mb,a,b,friction);
         right.prepare(shortR.tap(7),rp.process(longR.read(len)),ma,mb,a,b,friction);
+#endif
     }
     void tick(double fromLeft,double fromRight){
         left.finish(fromLeft,shortR,longR);

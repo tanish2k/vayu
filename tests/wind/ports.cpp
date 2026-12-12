@@ -7,17 +7,37 @@
 #include <algorithm>
 #include <cstdlib>
 #define SOTTO_RETURN_LEAD
+#ifndef COMPARE_LUMPED
+#define SOTTO_DRILLED
+#endif
 #include "Pipe.h"
 using namespace sotto;
 static double errP=0,errU=0,leak=0,strokeError=0;
 static int partial=0;
 static void check(const Horn &h){
+#ifdef SOTTO_DRILLED
+  for(int j=0;j<3;j++){
+     const auto &v=h.valves[j];
+     for(int k=0;k<2;k++){
+       const auto &e=k?v.right:v.left;
+       const double r=k?v.toRight:v.toLeft;
+       const double q=e.through.flow+e.loop.flow;
+       // At the face of the piston, p = incident + reflected and
+       // q = incident - reflected in impedance-normalised units.
+       errU=std::max(errU,std::abs(e.pressure-2.*r-q));
+       const double p=(q-e.through.freeFlow-e.loop.freeFlow)/std::max(1.e-12,e.through.admit+e.loop.admit);
+       errP=std::max(errP,std::abs(e.pressure-p));
+     }
+  }
+#else
   for(int j=0;j<2;j++){
     const auto &a=h.valves[2-j].right,&b=h.valves[1-j].left;
     errP=std::max(errP,std::abs(a.pressure-b.pressure));
     double q=a.loop.flow+a.through.flow+b.loop.flow+b.through.flow;
     errU=std::max(errU,std::abs(q));
   }
+
+#endif
   for(const auto &v:h.valves){
     for(auto end:{v.left,v.right}){
        if(!v.areaA)leak=std::max(leak,std::abs(end.through.flow));
@@ -42,7 +62,7 @@ static double evaluate(int mask){
   Radiation rad;
   rad.set(spec.profile[11]);
   double moment=0,net=0,flow=0;
-  for(int n=0;n<=288;n++){
+  for(int n=0;n<=320;n++){
     h.prepare(n==0?1.:0.,rad,flow);
     if(n==0&&h.valves[2].left.pressure<.9)std::abort();
     double x=h.valves[0].toRight;
@@ -50,7 +70,7 @@ static double evaluate(int mask){
     check(h);
   }
   const double delay=moment/net;
-  const double mm=(delay-21)*c*1000/rate;
+  const double mm=(delay-Horn::block)*c*1000/rate;
   double target=0;
   for(int j=0;j<3;j++)target+=1000*spec.extra[j]*spec.valves[j];
   strokeError=std::max(strokeError,std::abs(target-mm));
@@ -74,7 +94,7 @@ int main(){
     }
     for(int i=0;i<3;i++)if(std::abs(h.valves[i].pos-((end>>i)&1))>1.e-4)return 3;
  }
- std::printf("56 transitions. Simultaneous overlaps %d. Max pressure jump %.4g Pa, sum of flows %.4g L/s, shut port %.4g L/s\n",
+ std::printf("56 transitions. Simultaneous overlaps %d. Max pressure residual %.4g Pa, sum of flows %.4g L/s, shut port %.4g L/s\n",
              partial,errP,errU*1.e3*area(.005825)/(rho*c),leak*1.e3*area(.005825)/(rho*c));
- return !(partial>0&&strokeError<.15&&errP<1.e-8&&errU<1.e-8&&leak==0);
+ return !(partial>0&&strokeError<.0001&&errP<1.e-8&&errU<1.e-8&&leak==0);
 }

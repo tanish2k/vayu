@@ -1,4 +1,6 @@
-import {Vector3,CatmullRomCurve3} from 'three'
+import {Vector3} from 'three'
+import {sectionRadius} from '../../engine/brass/field'
+import {dx} from '../../engine/geometry'
 import {V,vec} from './space'
 import {braid,type Profile} from './forms'
 import {body} from '../../engine/concert'
@@ -18,11 +20,24 @@ export const lead=network.main.line.map(vec)
 export const tail=network.rear.line.slice(0,-1).map(vec)
 export const bellAt=(x:number)=>V(x,shellCenter.y,shellCenter.z)
 export const profile:Profile=[]
-const values=network.shape.slice(-8).map(p=>V(end+p.x-setup.length,p.r,0))
-values[0].x=network.rear.turn[0]
-const arch=new CatmullRomCurve3(values)
-for(const {x,y} of arch.getPoints(124))profile.push([x,y])
+// The mesh uses straight frusta between the acoustic stations. The
+// first part of the flare still lies in the crook beyond valve 1.
+const start=network.rear.turn[0]
+const stations=[{x:setup.length-160*dx,r:setup.radius},...network.shape.slice(-8)]
+export const radiusAtExit=(x:number)=>sectionRadius(stations,setup.length+x-end)
+export const radiusAtCup=(x:number)=>sectionRadius(mouth,x)
+export const radiusAtLead=(x:number)=>sectionRadius(network.shape,x-network.depth)
+export const shank=network.shape[2].x+network.depth
+profile.push([start,radiusAtExit(start)])
+for(const knot of stations){
+   const x=end+knot.x-setup.length
+   if(x>start)profile.push([x,knot.r])
+}
 export const exit=braid(tail,profile.map(p=>bellAt(p[0])))
+export const rearRadius=exit.map((v,i)=>{
+   const axial=length(exit.slice(i))
+   return sectionRadius(stations,setup.length-axial)
+})
 export const trunkLine=network.path([0,0,0]).map(vec)
 export function length(p:Vector3[]){
  let d=0

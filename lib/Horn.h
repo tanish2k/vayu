@@ -72,11 +72,24 @@ struct Horn {
     bool fresh=true;
     double rl{},rb{},entrance{},bellZ{},straightIn{},leadEnd{},reflected{},returning{},dipole{};
     static constexpr double fixed=241*c/rate;
-    double rigid()const{return lined?261*c/rate:fixed;}
+    // Station is defined in the original normalized coordinates. Keeping
+    // that definition preserves the requested position of the rear crook.
+    double reference()const{return lined?261*c/rate:fixed;}
+#ifdef SOTTO_DRILLED
+    Ferrule links[2];
+    double rigid()const{return reference()-21.*c/rate+Drilling::length;}
+    static constexpr double block=Drilling::length*rate/c;
+#else
+    double rigid()const{return reference();}
+    static constexpr double block=21.;
+#endif
     void set(const Body &b){
         exterior=b.exterior;lined=b.lining&&exterior;
         if(exterior)bell.reference(b.profile[5],fresh);
-        postTarget=fmax(0.,b.length-rigid()-.04)*(1.-b.station)*rate/c;
+#ifdef SOTTO_DRILLED
+        for(int j=0;j<2;j++)links[j].set(j,b.radius,b.loss);
+#endif
+        postTarget=fmax(0.,b.length-reference()-.04)*(1.-b.station)*rate/c;
         if(fresh){post=postTarget;fresh=false;}
         postF.set(fmax(0.,postTarget-1)*c/rate,b.radius,b.loss);
         postB.set(fmax(0.,postTarget-1)*c/rate,b.radius,b.loss);
@@ -159,10 +172,21 @@ struct Horn {
         dipole=(end+reflected)/bellZ;
         flare.tick(flareF.process(s+delta),reflected);
         }
+#ifdef SOTTO_DRILLED
+        // Input at the third piston, outlet at the first. Read both ends
+        // before writing either, so all waves advance by one time step.
+        auto &ab=links[1],&bc=links[0];
+        c2.tick(bc.forward.incident,last);
+        b.tick(ab.forward.incident,bc.back.incident);
+        a.tick(fwd,ab.back.incident);
+        ab.push(a.toRight,b.toLeft);
+        bc.push(b.toRight,c2.toLeft);
+#else
         double ab=ValveEnd::join(a.right,b.left),bc=ValveEnd::join(b.right,c2.left);
         c2.tick(b.right.result(bc),last);
         b.tick(a.right.result(ab),bc);
         a.tick(fwd,ab);
+#endif
         leadEnd=lined?entranceMesh.toRight():leadF.process(lead.toRight());
         returning=lined?entranceMesh.toLeft():leadB.process(lead.toLeft());
         return a.toLeft;

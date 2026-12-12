@@ -1,7 +1,7 @@
 // Axial distances in millimetres, in the coordinates of the player.
 // No display library, DOM or Web Audio dependencies.
 import type {Pose} from '../sound'
-import {dx,cupSurface,pipeSurface} from '../geometry'
+import {dx,cupSurface,pipeSurface,lined} from '../geometry'
 import ports from './ports.json'
 
 export type Point=[number,number,number]
@@ -81,11 +81,12 @@ export function foldedTrumpet(p:Pose){
            link:i>0?[b,openings[i-1][0]]:[]}
  })
  const block=order.reduce((total,i)=>total+length(routes[i].through)+length(routes[i].link),0)
- // The last 160 wave mesh steps terminate at the lip of the bell.
- // A 7-step direct section represents a drilled piston and part of the
- // common casing. Account for that discretisation in the return crook.
- const post=(p.length-261*dx-40)*(1-p.station)
- const before=p.length-261*dx-post
+ // The last 160 mesh steps terminate at the lip of the bell.
+ // The station parameter uses the reference block in Horn::reference.
+ // The assembly itself uses the actual lengths of the drilled passages.
+ const entrance=lined(p)?80:60
+ const post=Math.max(0,p.length-(entrance+181)*dx-40)*(1-p.station)
+ const before=p.length-(entrance+160)*dx-block-post
  const rear=turn(routes[0].to,bell,-1,0,160*dx+post)
  const main=turn(rim,routes[2].from,1,0,total-block-length(rear.line))
  const size=(press:number[])=>total+routes.reduce((x,r)=>x+(press[r.index]?r.extension:0),0)
@@ -98,5 +99,5 @@ export function foldedTrumpet(p:Pose){
     line.push(...rear.line.slice(1))
     return line
  }
- return {rim,cup,shape,depth,total,bell,order,routes,main,rear,block,before,post,size,path}
+ return {rim,cup,shape,depth,total,bell,order,routes,main,rear,block,before,post,entrance,size,path}
 }

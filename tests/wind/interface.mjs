@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Simulation,trumpet,pair,cylinder,natural,slit,foldedTrumpet,rate,gauges} from '../../build/wind.mjs'
+import {Simulation,trumpet,pair,cylinder,natural,slit,foldedTrumpet,rate,gauges,probe,passages,openingsAt,regionLengths,travelling,dx} from '../../build/wind.mjs'
 
 test('separate resonators accept human gestures without a browser',async()=>{
  const horn=await Simulation.create()
@@ -57,10 +57,10 @@ test('lip opening, wall displacement, power and branch conservation',async()=>{
     assert.ok(Math.abs(x.jet+x.sweep-x.mouthOut)<1.e-6)
     assert.ok(Math.abs(x.mouthOut-x.storage-x.through)<1.e-6)
     assert.ok(Math.abs(x.portPower-x.jetPower-x.tissuePower)<1.e-5)
-    for(let j=2;j>=1;j--){
+    for(let j=2;j>=0;j--){
        const b=x.branches,h=j*80
-       assert.ok(Math.abs(b[h+65]-b[h-16])<.001)
-       assert.ok(Math.abs(x.portOut[j*2]+x.portOut[j*2+1]-b[h-12]-b[h-11])<.00001)
+       assert.ok(Math.abs(x.commonFlow[2*j]-b[h+68]-b[h+69])<.00001)
+       assert.ok(Math.abs(x.portOut[j*2]+x.portOut[j*2+1]-x.commonFlow[2*j+1])<.00001)
     }
  }
  assert.ok(contact>5&&motion>.25)
@@ -73,4 +73,38 @@ test('rendering and telemetry are independent of graphics cadence',async()=>{
  const slices=[]
  for(let k=0;k<75;k++)slices.push(...b.render(320).left)
  assert.ok(whole.left.every((x,k)=>x===slices[k]))
+})
+
+test('a probe follows both piston routes, through travel, slide and return',async()=>{
+ const g=foldedTrumpet(trumpet.base),lens=regionLengths(g)
+ const sim=await Simulation.create({automatic:false})
+ const pos=[0,.5,1]
+ const check=(x,y,tolerance=1e-5)=>assert.ok(Math.abs(x-y)<tolerance, x+' vs '+y)
+ for(const slide of [0,14,-4]){
+    sim.motor({effort:.49,valves:pos,slide})
+    const {state:s}=sim.render(34320)
+    check(s.delay*dx+dx*g.entrance,lens.lead+slide*2,.0001)
+    check((s.post+160)*dx,lens.rear,.0001)
+    const p=passages(g,s)
+    assert.deepEqual(p.map(q=>q.index),[2,2,2,1,1,1,0,0])
+    for(const q of p){
+       const {leg,index,opening}=q
+       const z=lens.pistons[index][leg]
+       const v=probe(g,s,{leg,index,mm:.6*z})
+       check(v.opening,opening)
+       assert.ok(Number.isFinite(v.pressure)&&Number.isFinite(v.flow))
+       if(leg==='link')continue
+       const target=openingsAt(pos[index],trumpet.base.portSpan)[+(leg==='loop')]
+       check(opening,target,1e-4)
+       if(!target){
+         check(q.inlet,0);check(q.outlet,0)
+       }
+    }
+    const v=probe(g,s,{leg:'rear',mm:lens.rear*.94})
+    assert.equal(v.flow,null)
+    check(probe(g,s,{leg:'rear',mm:lens.rear}).flow,s.flux)
+    const a=probe(g,s,{leg:'lead',mm:320})
+    const w=travelling(a.pressure,a.flow,trumpet.base.radius)
+    check(w.forward+w.backward,a.pressure)
+ }
 })

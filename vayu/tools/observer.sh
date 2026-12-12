@@ -9,7 +9,9 @@ build(){
 }
 # The checkpoint contains a pending experiment. Freeze the two old
 # motor tables alongside the observer so a source tarball is sufficient.
+node scripts/ports.mjs --check
 mkdir -p build/vayu/lib
+cp engine/native/Drilling.inc build/vayu/lib/
 cp lib/*.h lib/*.inc lib/*.def lib/Bridge.cpp build/vayu/lib/
 cp engine/native/frozen/*.inc build/vayu/lib/
 build build/vayu/observer.wasm -Ibuild/vayu/lib engine/native/observer.cpp

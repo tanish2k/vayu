@@ -14,7 +14,7 @@ const idx=Object.fromEntries(keys.map((k,i)=>[k,160+i]))
 const e=keys.length+160,air=e+62,taps=air+24+249
 export const gauges={
   pose:160,extra:e,air,taps,summary:taps+240,bore:taps+248,velocity:taps+376,cup:taps+504,
-  direct:taps+538,outlet:taps+562,body:taps+568,count:taps+584
+  direct:taps+538,outlet:taps+562,body:taps+568,common:taps+584,count:taps+590
 }
 export const cents=(frequency:number)=>6900+1200*Math.log2(frequency/440)
 const notes=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B']
@@ -75,7 +75,8 @@ export class Telemetry{
     s.boreFlow.set(m.subarray(gauges.velocity,gauges.cup))
     s.bowl.set(m.subarray(gauges.cup,gauges.cup+17));s.shank.set(m.subarray(gauges.cup+17,gauges.direct))
     s.shortFlow.set(m.subarray(gauges.direct,gauges.outlet));s.portOut.set(m.subarray(gauges.outlet,gauges.body))
-    for(let j=0;j<3;j++)s.press[j]=m[19+j]
+    s.commonFlow.set(m.subarray(gauges.common))
+    for(let j=0;j<3;j++)s.press[j]=s.instrument?m[taps+80*j+70]:m[19+j]
     s.wave.set(m.subarray(32,160))
     s.tract.set(m.subarray(air+24,air+107))
     s.speed.set(m.subarray(air+107,air+190))
@@ -103,11 +104,11 @@ export class Telemetry{
     for(const k of muscle)to[k]=mix(to[k],s[k],fast)
     for(const k of detail)to[k]=mix(to[k],s[k],to.slow&&s.locked?fast:fixed)
     for(const k of instant)to[k]=s[k]
-    for(let j=0;j<3;j++)to.press[j]=mix(to.press[j],s.press[j],smooth(187))
+    for(let j=0;j<3;j++)to.press[j]=s.press[j]
     to.locked=s.locked;to.instrument=s.instrument;to.boreFluxSites=s.boreFluxSites
     to.nostrils[0]=s.nostrils[0];to.nostrils[1]=s.nostrils[1]
     to.borePressure.set(s.borePressure);to.boreFlow.set(s.boreFlow)
-    to.bowl.set(s.bowl);to.shank.set(s.shank);to.shortFlow.set(s.shortFlow);to.portOut.set(s.portOut)
+    to.bowl.set(s.bowl);to.shank.set(s.shank);to.shortFlow.set(s.shortFlow);to.portOut.set(s.portOut);to.commonFlow.set(s.commonFlow)
     to.tract.set(s.tract);to.speed.set(s.speed);to.areas.set(s.areas)
     to.wave.set(s.wave);to.branches.set(s.branches)
     this.settled=true

@@ -77,18 +77,39 @@ struct Scope {
                 if(p.flared&&j<20)val=h.leadPressure(j);
                 else if(p.flared&&j>=80)val=h.pressureAt(j-80);
                 else {
-                    double axial=p.flared?(p.delay+21.+h.post)*(j-19.5)/60.:u*p.delay;
+                    double axial=p.flared?(p.delay+Horn::block+h.post)*(j-19.5)/60.:u*p.delay;
                     if(p.ported)axial+=u*p.board.length;
                     if(p.ported&&axial>=p.delay)val=p.board.observe(axial-p.delay);
                     else if(!p.flared||axial<p.delay){
                         val=p.forward.read(fmax(2,axial))+p.back.read(fmax(2,p.delay-axial));
-                    }else if(axial<p.delay+21.){
+                    }else if(axial<p.delay+Horn::block){
+#ifdef SOTTO_DRILLED
+                        double d=axial-p.delay;
+                        val=h.valves[0].right.pressure;
+                        for(int k=2;k>=0;k--){
+                            const auto &a=h.valves[k];
+                            if(d<a.direct){
+                                val=mix(a.left.pressure,a.right.pressure,d/a.direct);
+                                break;
+                            }
+                            d-=a.direct;
+                            if(k){
+                                double link=Drilling::link[k-1]*rate/c;
+                                if(d<link){
+                                    val=mix(a.right.pressure,h.valves[k-1].left.pressure,d/link);
+                                    break;
+                                }
+                                d-=link;
+                            }
+                        }
+#else
                         double v=(axial-p.delay)/7.;
                         int k=int(v);
                         auto &a=h.valves[Horn::portIndex(k)];
                         val=mix(a.left.pressure,a.right.pressure,v-k);
+#endif
                     }else{
-                        double d=axial-p.delay-21.;
+                        double d=axial-p.delay-Horn::block;
                         val=h.afterF.read(fmax(2,d))+h.afterB.read(fmax(2,h.post-d));
                     }
                 }
@@ -165,12 +186,20 @@ struct Scope {
         if((showColumn&&d+1>=filmLength)||(showPlayer&&d+1>=airLength))t=d=0;
         auto &a=film[(ptr-d)&(N-1)],&b=film[(ptr-d-1)&(N-1)];
         float w=float(t-d);
+#ifdef SOTTO_OBSERVER
+        // Use the exact same instant for lips, tract, pressure and flow.
+        Frame current;
+        if(!showColumn&&!showPlayer){current.sample(v);}
+        const auto &l=(!showColumn&&!showPlayer)?current:a;
+#else
+        const auto &l=a;
+#endif
         if(samples>0){
-            out[5]=mix(a.gap,b.gap,w);
-            out[6]=mix(a.x,b.x,w);out[7]=mix(a.y,b.y,w);
-            out[8]=mix(a.x2,b.x2,w);out[9]=mix(a.y2,b.y2,w);
-            out[10]=mix(a.speed,b.speed,w);out[11]=mix(a.sweep,b.sweep,w);
-            out[23]=mix(a.jet,b.jet,w);out[27]=mix(a.area,b.area,w);
+            out[5]=mix(l.gap,b.gap,w);
+            out[6]=mix(l.x,b.x,w);out[7]=mix(l.y,b.y,w);
+            out[8]=mix(l.x2,b.x2,w);out[9]=mix(l.y2,b.y2,w);
+            out[10]=mix(l.speed,b.speed,w);out[11]=mix(l.sweep,b.sweep,w);
+            out[23]=mix(l.jet,b.jet,w);out[27]=mix(l.area,b.area,w);
         }
         if(!showColumn||filmLength<2){
             a.column(v.s.pipe);
@@ -193,11 +222,11 @@ struct Scope {
             a.player(v);
             for(int i=0;i<airValues;i++)extra[62+i]=a.air[i];
         }
-        extra[0]=confidence;extra[1]=t>0?1:0;extra[2]=mix(a.pc,b.pc,w);extra[3]=mix(a.pm,b.pm,w);
+        extra[0]=confidence;extra[1]=t>0?1:0;extra[2]=mix(l.pc,b.pc,w);extra[3]=mix(l.pm,b.pm,w);
         extra[4]=v.human.recoil;extra[5]=v.human.exertion;
         extra[6]=v.human.alveolar;extra[7]=v.s.tract.distributed?fmax(0.,v.human.inspiration):v.human.intakeRate;
         extra[8]=v.human.overload;extra[9]=v.human.demand;
-        for(int j=0;j<14;j++)extra[10+j]=mix(a.blade[j],b.blade[j],w);
+        for(int j=0;j<14;j++)extra[10+j]=mix(l.blade[j],b.blade[j],w);
         if(!v.s.pipe.ported){
             const auto& h=v.phrasing.feel;
             extra[24]=h.active?float(h.pulse):0.f;

@@ -1,8 +1,9 @@
 import {Group,ShaderMaterial,Vector3,FrontSide,Float32BufferAttribute} from 'three'
 import {Forms,braid} from './forms'
-import {lead,exit,profile,slides,mouth,length,network} from './bore'
+import {lead,exit,rearRadius,radiusAtCup,radiusAtLead,slides,mouth,length,network} from './bore'
+import {cupStation} from '../../engine/brass/field'
 import {holes,stroke} from './pistons'
-import {V,diff,mix,range} from './space'
+import {V,mix,range} from './space'
 import {flowShader,AirField} from './airfield'
 import type {State} from './state'
 
@@ -39,9 +40,9 @@ void main(){
     j=t>0.?clamp(80.+48.*t-.5,80.,127.):72.+7.*s/(run.x-577.);
     column=bore(j);
   }else if(kind<2.5){
-    // At the two short common junctions pressure is continuous and
-    // the flow equals the sum through the two parallel passages.
-    column=port(k,65.);
+    // Opposite faces of the 4.84 mm connector differ by the transit
+    // time. Both boundaries have independent pressure and flux taps.
+    column=mix(port(k,65.),port(k-1.,64.),u);
   }else{
     float v=valve(k,70.).x;
     if(kind<3.5){
@@ -127,7 +128,7 @@ export class Column{
  mat:ShaderMaterial
  constructor(air:AirField){
    const o=new Forms(),coords:number[]=[]
-   function pipe(line:Vector3[],radius:number[]|number,kind:number,k:number,offset:number){
+   function pipe(line:Vector3[],radius:number[]|number,kind:number,k:number){
      const {a,b}=refine(line,radius,kind>=3?2.4:5.1)
      const start=o.count,total=length(a)
      o.tube(a,b,kind,32)
@@ -137,10 +138,7 @@ export class Column{
        if(kind===0){
           shift=range(p.x,307,354)
           if(l<network.depth+.0001){
-             const ix=mouth.findIndex(m=>m.x>=l-.0001)
-             const j=ix<0?mouth.length-1:ix
-             const frac=j?Math.min(1,(l-mouth[j-1].x)/(mouth[j].x-mouth[j-1].x)):0
-             probe=j===0?0:j<=12?j-1+frac:12+frac*4
+             probe=cupStation(mouth,l)
           }else probe=p.y>-1?shift:p.x<350?2-shift:1
        }else if(kind>=3){
           const h=holes[k]
@@ -154,25 +152,14 @@ export class Column{
      }
    }
    const bore=braid(mouth.map(p=>V(p.x,0,0)),network.shape.filter(p=>p.x<=288.501).map(p=>V(p.x+network.depth,0,0)),lead.slice(1))
-   pipe(bore,bore.map(p=>p.x<network.depth?mouth.reduce((a,b)=>Math.abs(p.x-a.x)<Math.abs(p.x-b.x)?a:b).r*.765:p.y===0?network.shape.reduce((a,b)=>Math.abs(p.x-network.depth-a.x)<Math.abs(p.x-network.depth-b.x)?a:b).r*.749:4.38),0,0,0)
-   let t=length(bore)
-   for(let k=2;k>=0;k--){
+   pipe(bore,bore.map(p=>p.x<network.depth?radiusAtCup(p.x)*.793:p.y===0?radiusAtLead(p.x)*.754:4.38),0,0)
+   for(const k of network.order){
       const h=holes[k]
-      const direct=[h[0],h[1]]
-      const extended=braid(h[0],slides[k],h[1])
-      pipe(direct,4.31,3,k,t);pipe(extended,4.32,4,k,t)
-      t+=length(direct)
-      if(k>0){
-         const link=[h[1],holes[k-1][0]]
-         pipe(link,4.18,2,k,t)
-         t+=length(link)
-      }
+      pipe([h[0],h[1]],4.31,3,k)
+      pipe(braid(h[0],slides[k],h[1]),4.32,4,k)
+      if(k>0)pipe([h[1],holes[k-1][0]],4.18,2,k)
    }
-   const atEnd=exit.at(-1)!.x
-   pipe(exit,exit.map(p=>{
-      const r=profile.reduce((a,b)=>Math.abs(p.x-a[0])<Math.abs(p.x-b[0])?a:b)[1]
-      return r*mix(.73,.795,range(p.x,atEnd-69,atEnd))
-   }),1,0,t)
+   pipe(exit,rearRadius.map(r=>r*mix(.735,.81,range(r,12,61.5))),1,0)
    this.mat=new ShaderMaterial({uniforms:{...air.uniforms,strength:{value:0},preview:{value:0},slide:{value:0},stroke:{value:stroke},cupEnd:{value:network.depth}},
      vertexShader:vert,fragmentShader:frag,depthTest:false,depthWrite:false,transparent:true,side:FrontSide})
    const stream=o.mesh(this.mat,'column',this.root)

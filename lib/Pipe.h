@@ -110,8 +110,8 @@ struct Pipe {
         // Leff = integral radius / r(x) dx, including the open valve paths.
         extraLength=0.;
         if(flared){
-            extraLength=(horn.lead.dist+horn.flare.dist)*b.radius*rate/c+21.+horn.post;
-            for(auto &v:horn.valves)extraLength+=v.pos*(v.len-Valve::direct);
+            extraLength=(horn.lead.dist+horn.flare.dist)*b.radius*rate/c+Horn::block+horn.post;
+            for(auto &v:horn.valves)extraLength+=v.pos*(v.len-v.direct);
         }
         z=rho*c/area(b.radius);
         inletZ=flared?horn.entrance:z;

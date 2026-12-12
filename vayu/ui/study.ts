@@ -74,7 +74,7 @@ export class Study{
          case 'mouthpiece':return pressure(s.cupPhase)+' cup　·　'+flow(s.jet)
          case 'throat':return pressure(s.mouthPhase)+' mouth　·　'+s.throat.toFixed(1)+' mm² throat'
          case 'lungs':case 'trunk':return s.volume.toFixed(2)+' / '+s.capacity.toFixed(1)+' L　·　'+pressure(s.alveolar)
-         case 'leadpipe':return pressure(s.wave[4])+'　·　'+(s.delay*.01041667).toFixed(2)+' ms to valves'
+         case 'leadpipe':return pressure(s.borePressure[4])+'　·　'+((s.delay+network.entrance)/96).toFixed(2)+' ms to valves'
          case 'bell':return flow(s.flux)+'　·　'+Math.round(network.bell[0])+' mm reach'
          case 'tuning':case 'key':return s.slide.toFixed(1)+' mm pull　·　'+(network.total+2*s.slide).toFixed(1)+' mm open'
          case 'fingers':case 'hand':return s.press.map(z=>Math.round(z*100)+'%').join('　·　')
