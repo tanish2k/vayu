@@ -1,0 +1,118 @@
+#pragma once
+#include "Voice.h"
+namespace sotto {
+// A read-only view of the dynamics. No estimate, frame or control from this
+// object enters the acoustic loop. The display slows the phase of a recent
+// measured cycle. When the signal is irregular it shows the latest frame.
+struct Scope {
+    static constexpr int N=1024, maxLag=282, window=300, bins=128;
+    static constexpr double fs=12000.;
+    struct Frame {
+        float pipe[bins];
+        float x,y,x2,y2,gap,jet,speed,sweep,area,pc,pm;
+        void sample(const Voice &v){
+            auto &l=v.s.lips;
+            x=l.top.x*1000.;y=l.top.y*1000.;
+            x2=l.bottom.x*1000.;y2=l.bottom.y*1000.;gap=l.gap*1000.;
+            jet=l.jet*1000.;speed=l.speed;sweep=l.sweep*1000.;
+            area=l.slit*1e6;pc=v.s.cup.pc;pm=v.s.tract.mouth;
+        }
+        void column(const Pipe &p){
+            auto &h=p.horn;
+            // For the mesh, use the section states. In the long straight
+            // section both delay lines are sampled at the same location,
+            // before the lumped end losses. The valves occupy nine positions.
+            for(int j=0;j<bins;j++){
+                double u=(j+.5)/bins,val;
+                if(p.flared&&j<20)val=h.lead.pressureAt(j);
+                else if(p.flared&&j>=80)val=h.flare.pressureAt((j-80)*80/48);
+                else if(p.flared&&j>=71){
+                    auto &a=h.valves[(j-71)/3];
+                    val=a.toLeft+a.toRight;
+                }else{
+                    if(p.flared)u=(j-19.5)/51.;
+                    val=p.forward.read(fmax(2,p.delay*u))+p.back.read(fmax(2,p.delay*(1-u)));
+                }
+                pipe[j]=float(val);
+            }
+        }
+    };
+    Frame film[N];
+    float p[N];
+    int ptr=0,samples=0,filmLength=0;
+    bool showColumn=false;
+    double period=0,confidence=0;
+    void reset(){ptr=samples=filmLength=0;period=confidence=0;}
+    void observe(double pressure,const Voice &v){
+        // Sample every fourth audio frame. This buffer drives graphics only.
+        if(samples++%4==0){
+            ptr=(ptr+1)&(N-1);p[ptr]=float(pressure);
+            auto &f=film[ptr];f.sample(v);
+            if(showColumn){
+                f.column(v.s.pipe);
+                if(filmLength<N)filmLength++;
+            }else filmLength=0;
+        }
+        if(samples>=48000000)samples=480000;
+    }
+    double pitch(double peak){
+        if(peak<34||samples<4*(window+maxLag)){period=confidence=0;return 0;}
+        // Normalized square difference. Interpolate the earliest strong peak.
+        // No target note, valve position or lip frequency is used.
+        float x[window+maxLag+2];
+        for(int i=0;i<window+maxLag+2;i++)x[i]=p[(ptr-i)&(N-1)];
+        double score[maxLag+2]{},power=0;
+        for(int i=0;i<window;i++)power+=x[i]*x[i];
+        double delayed=power,best=-1;
+        for(int t=1;t<=maxLag+1;t++){
+            delayed+=x[t+window-1]*x[t+window-1]-x[t-1]*x[t-1];
+            double s=0;
+            for(int i=0;i<window;i++)s+=x[i]*x[i+t];
+            score[t]=2*s/(power+delayed+1.e-8);
+            if(t>=8&&score[t-1]>=score[t]&&score[t-2]<score[t-1])best=fmax(best,score[t-1]);
+        }
+        if(best<.67||power<window*160){period=confidence=0;return 0;}
+        for(int t=7;t<=maxLag;t++){
+            if(score[t]<best*.93||score[t-1]>=score[t]||score[t+1]>score[t])continue;
+            const double d=.5*(score[t-1]-score[t+1])/(score[t-1]+score[t+1]-2*score[t]-1.e-10);
+            double value=t+d;
+            if(period>.95*value&&period<1.05*value)period+=.64*(value-period);
+            else period=value;
+            confidence=score[t];
+            return fs/period;
+        }
+        period=confidence=0;return 0;
+    }
+    void display(float *out,const Voice &v){
+        double t=0;
+        if(period>0&&confidence>.75){
+            // Anchor to maximum cup pressure and move at 1.25 cycles/s.
+            int imax=1;
+            for(int i=2;i<period+1;i++)if(p[(ptr-i)&(N-1)]>p[(ptr-imax)&(N-1)])imax=i;
+            double mod=double(samples%38400)/38400.;
+            t=imax+period*(1-mod);
+        }
+        int d=int(t);
+        if(showColumn&&d+1>=filmLength)t=d=0;
+        auto &a=film[(ptr-d)&(N-1)],&b=film[(ptr-d-1)&(N-1)];
+        float w=float(t-d);
+        if(samples>0){
+            out[5]=mix(a.gap,b.gap,w);
+            out[6]=mix(a.x,b.x,w);out[7]=mix(a.y,b.y,w);
+            out[8]=mix(a.x2,b.x2,w);out[9]=mix(a.y2,b.y2,w);
+            out[10]=mix(a.speed,b.speed,w);out[11]=mix(a.sweep,b.sweep,w);
+            out[23]=mix(a.jet,b.jet,w);out[27]=mix(a.area,b.area,w);
+        }
+        if(!showColumn||filmLength<2){
+            a.column(v.s.pipe);
+            for(int j=0;j<bins;j++)out[32+j]=a.pipe[j];
+        }else{
+            for(int j=0;j<bins;j++)out[32+j]=mix(a.pipe[j],b.pipe[j],w);
+        }
+        // The instantaneous sensor readings stay available at 1 and 2.
+        // These additional fields correspond to the frame shown in the viewer.
+        float *extra=out+160+count;
+        extra[0]=confidence;extra[1]=t>0?1:0;extra[2]=mix(a.pc,b.pc,w);extra[3]=mix(a.pm,b.pm,w);
+    }
+};
+} // namespace sotto

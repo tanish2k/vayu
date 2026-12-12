@@ -11,6 +11,7 @@ export type Event =
   | {type:'volume', value:number}
   | {type:'record', value:boolean}
   | {type:'silence'}
+  | {type:'inspect',value:boolean}
 export type WasmVoice={
   memory:WebAssembly.Memory
   _initialize():void
@@ -22,6 +23,7 @@ export type WasmVoice={
   place():void
   commit():void
   snapshot():number
+  inspect(show:number):void
 }
 export type Motor={k:number,i:number,track:Track}
 export class Performer {
@@ -50,7 +52,7 @@ export class Performer {
     if(e.sizeOfPanel()!==keys.length)throw new Error('Mismatch between control panel and solver')
     this.p=new Float64Array(e.memory.buffer,e.sliders(),keys.length)
     this.y=new Float32Array(e.memory.buffer,e.samples(),512)
-    this.meters=new Float32Array(e.memory.buffer,e.snapshot(),160+keys.length)
+    this.meters=new Float32Array(e.memory.buffer,e.snapshot(),164+keys.length)
     this.ids=Object.fromEntries(keys.map((k,i)=>[k,i]))
   }
   private set(values:Pose){
@@ -85,6 +87,7 @@ export class Performer {
   }
   event(m:Event){
     switch(m.type){
+      case 'inspect': this.e.inspect(+m.value);break
       case 'record': this.capture=m.value;break
       case 'volume': this.target=m.value;break
       case 'reset':case 'take':case 'silence':

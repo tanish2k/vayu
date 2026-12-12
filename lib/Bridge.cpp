@@ -1,4 +1,4 @@
-#include "Voice.h"
+#include "Scope.h"
 using namespace sotto;
 // C ABI used in the worklet and in Node. No allocation in the render path.
 // Each WASM instance owns one physical player, studio and instrument.
@@ -9,10 +9,8 @@ float audio[quantum*2];
 double command[count];
 float meter[1024];
 int resets=0;
-double cupPeak{},level{},averageFlow{},quiet{},crossing{},period{},periodSum{};
-int sampleClock=0;
-bool armed=false;
-double lastIn=0, pitchHP=0;
+double cupPeak{},level{},averageFlow{},pitchHP{};
+Scope scope;
 inline void observe(){
     auto &s=player.s;
     double p=s.cup.pc;
@@ -21,26 +19,13 @@ inline void observe(){
     cupPeak=fmax(cupPeak*.9995,fabs(p));
     averageFlow+=.0016*(1000*s.lips.jet-averageFlow);
     level=fmax(level*.99975,fabs(player.raw));
-    if(p<-cupPeak*.36)armed=true;
-    if(armed&&p>0&&lastIn<=0&&cupPeak>50){
-        double now=sampleClock-p/(p-lastIn);
-        double lapse=now-crossing;
-        if(lapse>=29&&lapse<1000){
-            if(period>lapse*.85&&period<lapse*1.15)period+=.19*(lapse-period);
-            else period=lapse;
-        }
-        crossing=now;
-        armed=false;
-    }
-    sampleClock=(sampleClock+1)%48000000;
-    if(!sampleClock)crossing-=48000000;
-    lastIn=p;
+    scope.observe(p,player);
 }
 void zero(uint32_t seed){
     player=Voice{};
     player.human.rng.seed=seed|1u;
-    sampleClock=0;cupPeak=level=averageFlow=quiet=crossing=period=pitchHP=lastIn=0;
-    armed=false;
+    cupPeak=level=averageFlow=pitchHP=0;
+    scope.reset();
 }
 }
 #define EXPORT(name) extern "C" __attribute__((visibility("default"),export_name(#name)))
@@ -85,28 +70,14 @@ EXPORT(snapshot) float *snapshot(){
         v.human.drive,v.s.tract.mouth,v.s.cup.pc,v.human.volume,
         averageFlow,l.gap*1000.,l.top.x*1000.,l.top.y*1000.,l.bottom.x*1000.,l.bottom.y*1000.,
         l.speed,l.sweep*1000.,p.outFlow*1000.,cupPeak,v.studio.peak,
-        cupPeak>60&&period>0&&sampleClock-crossing<1300?48000./period:0.,
+        scope.pitch(cupPeak),
         v.human.emb.hz,v.human.fill,v.s.tract.rearP,p.horn.valves[0].pos,p.horn.valves[1].pos,p.horn.valves[2].pos,
         double(resets),l.jet*1000.,level,v.raw,v.breathP,l.slit*1e6,
         v.s.cup.ut*1000.,v.s.tract.inlet*1000.,v.s.tract.pastTongue*1000.,v.current.v[seal]
     };for(double d:data)meter[i++]=float(d);
-    // For the mesh use the section states. Else sample both delay lines at
-    // the same location. Inside the long section the view is pre-loss.
-    auto &h=p.horn;
-    for(int j=0;j<128;j++){
-        double u=(j+.5)/128.;
-        double val;
-        if(p.flared&&j<20)val=h.lead.pressureAt(j);
-        else if(p.flared&&j>=80)val=h.flare.pressureAt((j-80)*80/48);
-        else if(p.flared&&j>=71){
-            auto &a=h.valves[(j-71)/3];
-            val=a.toLeft+a.toRight;
-        }else{
-            if(p.flared)u=(j-19.5)/51.;
-            val=p.forward.read(fmax(2,p.delay*u))+p.back.read(fmax(2,p.delay*(1-u)));
-        }
-        meter[i++]=float(val);
-    }
+    scope.display(meter,v);
+    i=160;
     for(auto d:v.current.v)meter[i++]=float(d);
     return meter;
 }
+EXPORT(inspect) void inspect(int show){scope.showColumn=show!=0;}

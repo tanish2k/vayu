@@ -163,7 +163,7 @@ click('help',()=>open('Playing Sotto',`
 <p>Each note selects a tested lip posture and valve combination. Selecting another note restores its own player settings. Changes to the instrument remain in effect. The pitch may change or the lips may stop vibrating.</p>
 <h3>See inside</h3>
 <p>Drag the model to orbit. Use + or − to zoom. Double-click to restore the view. Pause freezes the display alone. In Section, warmer colors indicate compression. Blue indicates rarefaction. Profile edits the bore.</p>
-<p>Lengths and radii use different display scales. The lips are a schematic. The display samples rapid motion and can appear to move backwards.</p>
+<p>Lengths and radii use different display scales. The lips are a schematic. When the pitch is steady, Section and Lips track one cycle in slow motion. Between tones they show the latest sample.</p>
 <h3>Record and connect</h3>
 <p>Record captures stereo output. Press again to save a WAV. Save setup stores the current physical settings. MIDI uses concert notes, pitch bend, breath (CC2) and vibrato (CC1). MIDI needs a compatible browser.</p>
 <p>The studies use their own settings. Stop playback before editing. This is a reduced physical model of the player, air column and room.</p>`))
@@ -579,7 +579,7 @@ function paint(){
  }else flat(p,data)
  dirty=false;resetView=false
  if(wasDirty||!frozen)waveform(lastDisplayed)
- if(mode==='lips')text('legend','Opening '+Math.max(0,data?.[5]??p.gap).toFixed(2)+' mm  ·  sampled')
+ if(mode==='lips')text('legend','Opening '+Math.max(0,data?.[5]??p.gap).toFixed(2)+' mm  ·  '+(data?.[161+panel.length]?'slow phase':'sampled'))
 }
 function sceneDirty(home=false){
  dirty=true
@@ -588,6 +588,7 @@ function sceneDirty(home=false){
 }
 function view(next:View){
  mode=next
+ send({type:'inspect',value:mode==='section'})
  for(const btn of $('#views button'))btn.setAttribute('aria-pressed',String(btn.dataset.view===next))
  show('plot',next==='profile')
  show('viewport',next!=='profile')

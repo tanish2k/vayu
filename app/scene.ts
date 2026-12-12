@@ -1,11 +1,11 @@
 import * as T from 'three'
-import {clamp,positions,shapeKeys} from './instruments'
+import {clamp,positions,shapeKeys,idx} from './instruments'
 import type {Pose} from './sound'
 
 const pi=Math.PI, V=T.Vector3, C=T.Color
 type P=[number,number,number]
 const point=(a:P)=>new V(...a)
-const metal=(color:number,roughness=.275,metalness=.94)=>new T.MeshStandardMaterial({
+const metal=(color:number,roughness=.217,metalness=.976)=>new T.MeshStandardMaterial({
  color,roughness,metalness,side:T.DoubleSide
 })
 function lightTent(){
@@ -14,11 +14,11 @@ function lightTent(){
   for(let i=0;i<h;i++) for(let j=0;j<w;j++){
     const theta=(j/w-.5)*2*pi,alt=(i/h-.5)*pi
     const f=(i*w+j)*4,a=alt+.14*Math.sin(2*theta+.4)
-    const base=.065+.09*(alt+.9)+.7*lobe(a+.96,.14)
-    const key=2.5*lobe(a-.55,.21)+4*lobe(a+.255,.046)+.7*lobe(a+.14,.022)
-    const sky=1.3*lobe(a+.68,.15)*(.5+.5*Math.sin(theta*3))+
-      2*lobe(theta-2.2,.24)*lobe(alt,.74)+2.5*lobe(theta+.39,.22)*lobe(alt,.84)
-    const rim=4.2*lobe(a-.14,.05)*(.5+.45*Math.sin(theta*8))
+    const base=.012+.012*(alt+1.6)+.37*lobe(a+.96,.14)
+    const key=2.5*lobe(a-.55,.145)+5*lobe(a+.255,.038)+.39*lobe(a+.114,.014)
+    const sky=1.*lobe(a+.68,.105)*(.5+.5*Math.sin(theta*3))+
+      1.75*lobe(theta-2.2,.13)*lobe(alt,.74)+2.2*lobe(theta+.39,.11)*lobe(alt,.84)
+    const rim=5.2*lobe(a-.14,.029)*(.5+.45*Math.sin(theta*8))
     data[f]=base+key+sky*.83+rim
     data[f+1]=base+key*.965+sky*.93+rim*.74
     data[f+2]=base+key*.90+sky*1.15+rim*.47;data[f+3]=1
@@ -71,6 +71,22 @@ function skin(root:T.Object3D,material:T.Material,u:number,v:number,fn:GeometryC
   refresh()
   return {obj,refresh}
 }
+// Rounded section of tissue. Cubic interpolation around the sagittal
+// contour and a bevel into a closed front and back surface.
+function cushion(root:T.Object3D,m:T.Material,center:[number,number],outline:number[][],z=.18,breadth=.86){
+  const n=outline.length
+  const sh=skin(root,m,n*5,12,(u,v)=>{
+    const i=Math.floor(u*n),t=u*n-i
+    const a=outline[(i+n-1)%n],b=outline[i%n],c=outline[(i+1)%n],d=outline[(i+2)%n]
+    const s=Math.sin(v*pi),rad=Math.pow(Math.max(0,s),.215)
+    const axis=(k:number)=>{
+       const value=b[k]+.5*t*(c[k]-a[k]+t*(2*a[k]-5*b[k]+4*c[k]-d[k]+t*(3*(b[k]-c[k])+d[k]-a[k])))
+       return center[k]+rad*(value-center[k])
+    }
+    return [axis(0),axis(1),z-breadth*(.5+.5*Math.cos(pi*v))]
+  })
+  return sh.refresh
+}
 function dispose(o:T.Object3D){
   o.traverse(a=>{
     if(a instanceof T.Mesh||a instanceof T.Points||a instanceof T.Line){
@@ -84,11 +100,11 @@ export type View='body'|'section'|'lips'|'profile'
 export class Sculpture{
   canvas:HTMLCanvasElement
   renderer:T.WebGLRenderer
-  camera=new T.PerspectiveCamera(28,2,.04,100)
+  camera=new T.PerspectiveCamera(16,2,.04,120)
   scene=new T.Scene()
   root=new T.Group()
   brass=metal(0xe6a64a)
-  steel=metal(0xe0e4e7,.22)
+  steel=metal(0xe6eaef,.166)
   dark=metal(0x333136,.39,.6)
   cavity=metal(0x856039,.48,.74)
   orange=metal(0xfb5d21,.52,.23)
@@ -96,6 +112,7 @@ export class Sculpture{
   buttons:T.Group[]=[]
   lipUpdates:(()=>void)[]=[]
   lipData=[0,0,0,0]
+  oral=[.5,0]
   cloud?:T.Points
   strip?:T.Line
   mode:View='body'
@@ -110,7 +127,7 @@ export class Sculpture{
     const r=this.renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,preserveDrawingBuffer:true,powerPreference:'high-performance'})
     r.setClearColor(0,0)
     r.setPixelRatio(Math.min(window.devicePixelRatio||1,2))
-    r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.1
+    r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=.88
     const env=lightTent()
     const pmrem=new T.PMREMGenerator(r)
     this.scene.environment=pmrem.fromEquirectangular(env).texture
@@ -154,10 +171,10 @@ export class Sculpture{
     this.mode=mode
     if(reset)this.zoom=1,this.tilt=0,this.yaw=0
     dispose(this.root)
-    this.brass=metal(copper?0xcd774a:0xe3aa50,.265)
-    this.steel=metal(0xe0e4e7,.22);this.dark=metal(0x353437,.4,.5)
-    this.highlight=metal(copper?0xffaf87:0xf6cb77,.22)
-    this.cavity=metal(0x815431,.49,.65);this.orange=metal(0xfa5517,.4,.2)
+    this.brass=metal(copper?0xcd774a:0xecaf5d,.185)
+    this.steel=metal(0xe6eaef,.166);this.dark=metal(0x353437,.4,.5)
+    this.highlight=metal(copper?0xffaf87:0xffca80,.18)
+    this.cavity=metal(0x342105,.63,.79);this.orange=metal(0xfa5517,.4,.2)
     this.buttons=[];this.lipUpdates=[];this.wave=[];this.cloud=undefined;this.strip=undefined
     if(mode==='lips') this.mouth()
     else if(body.horn>.5&&mode==='body')this.trumpet()
@@ -178,7 +195,7 @@ export class Sculpture{
   trumpet(){
     const g=this.root,m=this.brass,t=this.steel,h=this.highlight,d=this.dark
     const r=.074*clamp(this.body.radius/5.825,.7,1.65)
-    this.pose=[-.46,.29,.024,1]
+    this.pose=[-.564,.29,.023,1]
     this.mouthpiece(-3.96,.21,.365,.89)
     // Leadpipe, main slide and return.
     turned(g,[[-3.24,.087],[-3.24,.129],[-3.22,.138],[-3.03,.136],[-3,.128],[-2.93,.119],[-2.66,.101],[-2.63,r],[1.84,r],[1.84,.052],[-3.24,.087]],m,.21,.365)
@@ -199,7 +216,7 @@ export class Sculpture{
     const spline=new T.SplineCurve(outline.map(([x,y])=>new T.Vector2(x,y)))
     const path=spline.getPoints(132).map(v=>[v.x,Math.max(.03,v.y)])
     turned(g,path,m,.402,-.14)
-    turned(g,path.map(([x,y])=>[x,y-.011]),metal(0xb77b32,.325),.402,-.14)
+    turned(g,path.map(([x,y])=>[x,y-.011]),metal(0xb77b32,.355,.91),.402,-.14)
     ring(g,[3.702,.402,-.14],outline.at(-1)![1],.022,h)
     ring(g,[-1.43,.402,-.14],r,.008,h)
     // Three pistons with moving stems, caps, pads and articulated loops.
@@ -238,7 +255,7 @@ export class Sculpture{
     const tube=clamp(b.radius*.026,.084,.265)
     const a=-2.75,end=3.95,bell=b.horn>.5
     const face=cut?2.42:0
-    this.pose=[cut?-.16:-.48,cut?.135:.19,.095,0]
+    this.pose=[cut?-.11:-.57,cut?.11:.135,cut?.079:.127,0]
     this.mouthpiece(-4.025,0,0,1.34,cut)
     const nodes=positions(b)
     const coords=bell?nodes.map((s,i)=>[a+(end-a)*s/b.length,clamp(.044+b[shapeKeys[i]]*.013,.068,1.33)]):[[a,tube],[end,tube]]
@@ -282,7 +299,7 @@ export class Sculpture{
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.BufferAttribute(new Float32Array(n*3),3))
     g.setAttribute('color',new T.BufferAttribute(new Float32Array(n*3),3))
-    const mat=new T.PointsMaterial({size:.039,transparent:true,opacity:.85,vertexColors:true,depthWrite:false,blending:T.AdditiveBlending})
+    const mat=new T.PointsMaterial({size:.046,transparent:true,opacity:.77,vertexColors:true,depthWrite:false,blending:T.AdditiveBlending})
     this.cloud=new T.Points(g,mat);this.cloud.frustumCulled=false
     this.root.add(this.cloud)
     const a=new T.BufferGeometry()
@@ -293,41 +310,58 @@ export class Sculpture{
   }
   mouth(){
     const g=this.root
-    this.pose=[.016,.24,.02,2]
-    const r=.15
-    const flesh=new T.MeshStandardMaterial({color:0xcb644f,roughness:.56,metalness:.02,side:T.DoubleSide})
-    const tissue=new T.MeshStandardMaterial({color:0x963e37,roughness:.72,side:T.DoubleSide})
-    // Sagittal study. Reflect the local coordinates for the lower lip.
+    this.pose=[-.058,.123,.008,2]
+    const organic=(c:number)=>new T.MeshStandardMaterial({color:c,roughness:.68,metalness:.015,side:T.DoubleSide})
+    const vermilion=organic(0xaf4133),palate=organic(0x763832),enamel=organic(0xd6cbb4)
+    const tongue=organic(0xa84c41)
+    this.oral=[this.body.tongue,this.body.seal]
+    this.lipData=[this.body.lean,this.body.gap*.5,this.body.lean,this.body.gap*.5]
+    // The solver uses opposite local vertical coordinates for the two tips.
+    // A single contact plane removes overlap while preserving their midpoint.
     for(const sign of [1,-1]){
-      const top=sign>0,delta=top?0:2
-      const lip=skin(g,flesh,42,21,(u,v)=>{
-        const phi=(u-.5)*pi*2, depth=.83*(v-.84)
-        const gx=this.lipData[delta],gy=this.lipData[delta+1]
-        const cheek=1-.28*Math.pow(v-.96,2)
-        const offset=.5-.5*Math.cos(phi)
-        const xx=(-.62+.52*Math.cos(phi)+.045*Math.sin(2*phi)+gx*.112*(1-offset))*cheek
-        const yy=(.504+.403*Math.sin(phi)-.172*Math.cos(phi)
-          -.052*Math.cos(2*phi)+gy*.131*(1-offset)+.2*(1-cheek))
-        return [xx,sign*(yy-.082),depth]
+      const top=sign>0,j=top?0:2,offset=top?0:-.115
+      const coords=(a:number[][])=>a.map(([x,y])=>[x+offset,y*sign])
+      const contour=coords([[-.93,.88],[-.82,.992],[-.56,1.02],[-.315,.922],
+        [-.245,.751],[-.198,.62],[-.077,.554],[.05,.393],[.12,.195],[.063,.058],
+        [-.064,.002],[-.22,.006],[-.47,.084],[-.71,.215],[-.857,.387],[-.874,.633]])
+      const refresh=cushion(g,vermilion,[-.415,.46*sign],contour,.211,1.12)
+      this.lipUpdates.push(()=>{
+        const x=clamp(this.lipData[j]*.14-.195,-.44,.64)+offset*.44
+        const dc=Math.max(0,-this.lipData[1]-this.lipData[3])*.5
+        const y=clamp((this.lipData[j+1]+dc)*.217,-.22,.456)
+        contour[6]=[-.081+.13*x,sign*(.55+.26*y)]
+        contour[7]=[.046+.51*x,sign*(.395+.52*y)]
+        contour[8]=[.139+.86*x,sign*(.188+.787*y)]
+        contour[9]=[x+.119,sign*(y+.05)]
+        contour[10]=[x-.008,sign*y]
+        contour[11]=[x-.169,sign*(y+.008)]
+        contour[12]=[-.483+.422*x,sign*(.104+.655*y)]
+        contour[13]=[-.71+offset,sign*(.24+.28*y)]
+        refresh()
       })
-      this.lipUpdates.push(lip.refresh)
-      const fold=skin(g,tissue,32,14,(u,v)=>{
-        const x=-3.7+u*2.96
-        const bulge=top?.03:.36*this.body.tongue
-        const y=.77+.17*Math.sin(pi*u)-bulge*Math.pow(Math.sin(pi*u),2)
-        return [x,sign*(y+.22*Math.sin(v*2*pi)),.62*(v-1)]
-      })
-      fold.obj.rotation.y=-.02
-      const tooth=mesh(g,new T.CapsuleGeometry(.19,.5,9,16),metal(0xe7d7c3,.57,.05))
-      tooth.position.set(-1.1,sign*.665,-.09);tooth.rotation.z=-sign*.17
-      post(g,[-1.105,sign*.754,-.07],[-1.7,sign*.85,-.05],.114,tissue)
+      const teeth=coords([[-1.153,1.04],[-1.081,1.09],[-.993,.981],[-.88,.559],
+        [-.881,.255],[-.944,.208],[-1.029,.251],[-1.128,.58],[-1.18,.835]])
+      cushion(g,enamel,[-1.02+offset,sign*.58],teeth,.064,1.28)
+      const roof=coords([[-3.78,.48],[-3.46,.862],[-2.63,1.13],[-1.72,1.12],[-1.26,1.06],
+        [-1.118,.899],[-1.18,.648],[-1.48,.62],[-2.25,.812],[-3,.655],[-3.61,.35]])
+      cushion(g,palate,[-2.27,sign*.836],roof,.022,.934)
     }
+    const arch=[[-3.75,-.381],[-3.62,-.06],[-3.23,.08],[-2.72,.11],[-2.27,-.025],
+      [-1.88,-.153],[-1.55,-.119],[-1.29,-.14],[-1.307,-.344],
+      [-1.62,-.702],[-2.33,-.881],[-3.09,-.773],[-3.58,-.658]]
+    const dorsum=cushion(g,tongue,[-2.42,-.362],arch,.185,1.25)
+    this.lipUpdates.push(()=>{
+      const [k,s]=this.oral
+      arch[2][1]=.013+k*.252;arch[3][1]=-.08+k*.6
+      arch[4][1]=-.244+k*.706;arch[5][1]=-.288+k*.57+s*.102
+      arch[6][1]=-.2+.37*k+.33*s;arch[7][1]=-.18+.28*k+.468*s
+      arch[7][0]=-1.277+.218*s
+      dorsum()
+    })
     this.mouthpiece(-.226,0,0,3.24,true)
     const inner=.23
     turned(g,[[2.48,inner],[2.48,.34],[2.91,.36],[3.17,.308],[3.4,.3],[3.4,inner],[2.48,inner]],this.brass,0,0,2.82)
-    for(let j=0;j<128;j++){
-      this.wave.push([-.04+j*.0262,0,-.03])
-    }
+    for(let j=0;j<128;j++)this.wave.push([-.038+j*.0262,0,.033])
     this.field()
   }
   update(values?:Float32Array){
@@ -337,26 +371,28 @@ export class Sculpture{
     if(this.lipUpdates.length){
       const open=values?values[5]:Math.max(0,this.body.gap)
       for(let i=0;i<4;i++)this.lipData[i]=values?values[6+i]:(i%2?open/2:this.body.lean)
+      if(values)this.oral=[values[160+idx.tongue],values[31]]
       for(const fn of this.lipUpdates)fn()
     }
     if(this.cloud&&this.strip){
       const pos=this.cloud.geometry.attributes.position,col=this.cloud.geometry.attributes.color
       const wav=this.strip.geometry.attributes.position
-      const lips=this.mode==='lips',max=values?Math.max(650,values[13]):2000
+      const lips=this.mode==='lips',max=values?Math.max(60,values[13]*.75):2000
       for(let j=0;j<this.wave.length;j++){
         const [x,y,z]=this.wave[j]
-        const pressure=values?values[lips?4:32+j]:0
-        const f=clamp(pressure/max,-1,1)
-        const a=.008+.075*Math.abs(f)
-        wav.setXYZ(j,x,y+f*(lips?.018:.107),z+.031)
+        const pressure=values?values[lips?23:32+j]:0
+        const f=clamp(pressure/(lips?.34:max),-1,1)
+        const a=lips?.006+.138*Math.abs(f)*Math.min(1,.144+.89*Math.sin(j/36.)**2):.018+.082*Math.sqrt(Math.abs(f))
+        wav.setXYZ(j,x,y+f*(lips?.008:.087),z+.031)
         for(let k=0;k<14;k++){
           const id=j*14+k,ang=k*2.39996+j*.16
           const rad=Math.sqrt((k+.5)/14)*a
           pos.setXYZ(id,x+.004*Math.sin(id*4.75),y+Math.sin(ang)*rad,z+Math.cos(ang)*rad)
-          const amp=.042+Math.abs(f)*.96
+          const amp=.019+(lips?1.17:.88)*Math.abs(f)
           col.setXYZ(id,amp*(f>=0?1:.2),amp*(f>=0?.32:.79),amp*(f>=0?.065:1))
         }
       }
+      this.strip.visible=!lips
       pos.needsUpdate=col.needsUpdate=wav.needsUpdate=true
     }
     this.render()
@@ -364,11 +400,11 @@ export class Sculpture{
   render(){
     if(!this.width||!this.height)return
     const [a,b,c,mode]=this.pose
-    const h=mode===1?3.24:mode===2?3.14:2.14
+    const h=mode===1?3.03:mode===2?3.06:2.01
     const half=Math.max(h,9.25/this.camera.aspect)*.5
     this.root.rotation.set(b+this.tilt,a+this.yaw,c,'YXZ')
-    this.root.position.set(mode===1?-.14:mode===2?.18:0,mode===1?-.078:0,0)
-    this.camera.position.z=half/Math.tan(14*pi/180)/this.zoom+1.25
+    this.root.position.set(mode===2?.18:(mode===1?-.33:-.64)*Math.cos(this.yaw)*Math.min(1,this.camera.aspect/3)*(this.mode==='section'?.29:1),mode===1?-.108:0,0)
+    this.camera.position.z=half/Math.tan(8*pi/180)/this.zoom+1.49
     this.renderer.render(this.scene,this.camera)
   }
 }
