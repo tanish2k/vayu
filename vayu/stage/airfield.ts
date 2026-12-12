@@ -26,16 +26,25 @@ export class AirField{
       f[k]=s.tract[i];f[k+1]=s.speed[i];f[k+2]=s.areas[i]
       f[k+3]+=(Math.abs(f[k+1])-f[k+3])*clamp(dt*18)
    }
+   for(let i=0;i<17;i++){
+      const k=(83+i)*4
+      f[k]=s.bowl[i];f[k+2]=s.shank[i]
+      f[k+1]+=clamp(dt*14)*(Math.abs(f[k])-f[k+1])
+      f[k+3]+=clamp(dt*14)*(Math.abs(f[k+2])-f[k+3])
+   }
    for(let i=0;i<128;i++){
       const k=512+4*i
-      f[k]=s.wave[i]
+      f[k]=s.borePressure[i]
       f[k+1]+=clamp(dt*9)*(Math.abs(f[k])-f[k+1])
-      f[k+2]=s.wave[Math.min(127,i+1)]-s.wave[Math.max(0,i-1)]
-      f[k+3]=1
+      f[k+2]=s.boreFlow[i]
+      f[k+3]+=clamp(dt*11)*(Math.abs(f[k+2])-f[k+3])
    }
    for(let i=0;i<240;i++){
       const k=1024+i*4
       f[k]=s.branches[i]
+      const j=i%80,n=(i/80)|0
+      f[k+2]=j<32?s.branches[i+32]:j>=72?s.shortFlow[8*n+j-72]:j===65?s.portOut[2*n]+s.portOut[2*n+1]:0
+      f[k+3]+=clamp(dt*13)*(Math.abs(f[k+2])-f[k+3])
       f[k+1]+=clamp(dt*10)*(Math.abs(f[k])-f[k+1])
    }
    this.map.needsUpdate=true
@@ -45,7 +54,13 @@ export const flowShader=`
 uniform float at,lung,drive,jet,breath,slow,velocity,drift,pre,post;
 uniform sampler2D field;
 vec4 air(float i){return texture2D(field,vec2((clamp(i,0.,82.)+.5)/128.,.125));}
-vec4 bore(float x){return texture2D(field,vec2((clamp(x,0.,127.)+.5)/128.,.375));}
+vec4 interpolateFlow(float x){
+   int k=int(floor(x)),l=k+1;
+   return mix(texelFetch(field,ivec2(k%128,k/128),0),texelFetch(field,ivec2(l%128,l/128),0),fract(x));
+}
+vec4 bore(float x){return interpolateFlow(128.+clamp(x,0.,127.));}
+vec4 bowl(float x){return interpolateFlow(83.+clamp(x,0.,16.));}
+vec4 port(float j,float k){return interpolateFlow(256.+80.*j+k);}
 vec2 valve(float j,float k){
    float x=80.*j+k;
    return texture2D(field,vec2((mod(floor(x),128.)+.5)/128.,.625+floor(x/128.)*.25)).rg;
