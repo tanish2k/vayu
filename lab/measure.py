@@ -29,19 +29,23 @@ def pitch(a,df):
     peaks=find_peaks(a,height=.055*a[lo:].max(),distance=max(1,int(38/df)))[0]
     peaks=peaks[(peaks>=lo)&(peaks*df<6000)]
     if not len(peaks): return 0.
-    f=peaks*df
-    k=np.arange(1,11)
-    cands=(f[:,None]/k[:4]).ravel()
-    cands=cands[(cands>45)&(cands<2000)]
-    if len(cands)==0:return 0.
-    ix=np.minimum(np.rint(cands[:,None]*k/df).astype(int),len(a)-1)
-    f0=cands[np.argmax(np.sqrt(a[ix])@(1/k**.63))]
-    harmonics=np.round(f/f0)
-    close=(np.abs(f-harmonics*f0)<max(df*4,.025*f0))&(harmonics>0)
-    p=peaks[close]
-    logs=np.log(a[p[:,None]+[-1,0,1]]+1e-12)
+    logs=np.log(a[peaks[:,None]+[-1,0,1]]+1e-12)
     off=.5*(logs[:,0]-logs[:,2])/(logs[:,0]+logs[:,2]-2*logs[:,1]+1e-15)
-    return np.average((p+off)*df/harmonics[close],weights=a[p]**2) if len(p) else f0
+    f=(peaks+off)*df
+    # Vote using the full set of spectral peaks. With a strong even series,
+    # simply adding up the first few predicted harmonics can choose 2*f0.
+    # No prior from a note label, played pitch or fingering enters this test.
+    order=np.argsort(-a[peaks])[:18]
+    cands=(f[order,None]/np.arange(1,11)).ravel()
+    cands=cands[(cands>45)&(cands<2000)]
+    if not len(cands):return 0.
+    harm=np.maximum(1.,np.round(f[None,:]/cands[:,None]))
+    error=(f[None,:]-cands[:,None]*harm)/np.maximum(1.78*df,.025*cands[:,None]+.0025*f[None,:])
+    weight=a[peaks]**1.34
+    score=np.sum(np.maximum(0.,1.-.4*error**2)*weight[None,:]/harm**.19,axis=1)
+    j=np.argmax(score)
+    close=np.abs(error[j])<1.93
+    return np.average(f[close]/harm[j,close],weights=a[peaks[close]]**2) if np.any(close) else cands[j]
 def analyze(y,s,duration=.102,hop=.022):
     n=int(s*duration)
     for i in range(0,len(y)-n+1,int(hop*s)):

@@ -40,6 +40,7 @@ template<int N> struct Delay {
         return b+u*(d-b-(1-u)/6*((2-u)*(a-2*b+d)+(1+u)*(b-2*d+e)));
     }
 };
+#include "Steepen.h"
 struct Radiation {
     // Silva et al. (2009), Table 1. Bilinear transform of pressure reflection.
     double b0{},b1{},b2{},a1{},a2{},z1{},z2{};
@@ -78,39 +79,38 @@ struct Pipe {
     Loss fp,bp;
     Radiation rad;
     double delay{},z{},outFlow{},lastFlow{},incident{},returning{};
-    double targetDelay{},warp{},fBias{},bBias{};
+    double targetDelay{},warp{},extraLength{};
+    Progressive fWave,bWave;
     void set(const Body &b){
         flared=b.horn;
         if(flared)horn.set(b);
         targetDelay=fmax(.018,b.length-(flared?Horn::fixed:0))*rate/c;
         if(!delay)delay=targetDelay;
         warp=b.nonlinearity*1.2/bulk;
+        // Stretch distance to the radius of the main cylinder. This is an
+        // accumulated weak-wave approximation, separate from the linear mesh.
+        // Leff = integral radius / r(x) dx, including the open valve paths.
+        extraLength=0.;
+        if(flared){
+            extraLength=(horn.lead.dist+horn.flare.dist)*b.radius*rate/c+21.;
+            for(auto &v:horn.valves)extraLength+=v.pos*(v.len-Valve::direct);
+        }
         z=rho*c/area(b.radius);
         inletZ=flared?horn.entrance:z;
         fp.set(targetDelay*c/rate,b.radius,b.loss);bp.set(targetDelay*c/rate,b.radius,b.loss);
         rad.set(flared?horn.flare.last:b.radius);
     }
-    // First-order simple-wave speed, separately for each travelling wave.
-    // Trace the retarded time back twice, before applying the wall filter.
-    double advect(const Delay<2048> &line,double &bias){
-        double v=line.read(delay);
-        bias+=.00091*(v-bias);
-        if(warp==0.)return v;
-        double a=limit(warp*(v-bias),-.06,.06);
-        double w=line.read(delay*(1.-a));
-        double b=limit(warp*(w-bias),-.06,.06);
-        return line.read(delay*(1.-.25*a-.75*b));
-    }
     double input(){
         delay+=.012*(targetDelay-delay);
-        incident=fp.process(advect(forward,fBias));
+        double a=warp*(delay+extraLength);
+        incident=fp.process(fWave.read(forward,delay,a));
         double reflection;
         if(flared)reflection=horn.prepare(incident,rad,outFlow);
         else {
             reflection=rad.process(incident);
             outFlow=(incident-reflection)/z;
         }
-        straightBack=bp.process(advect(back,bBias));
+        straightBack=bp.process(bWave.read(back,delay,a));
         returning=flared?horn.returning:straightBack;
         back.write(reflection);
         return returning;
