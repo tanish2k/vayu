@@ -96,7 +96,7 @@ struct Experiment {
 };
 }
 extern "C" void assay(const double *cmd,int from,int before,int releaseBefore,int seed,
-                       const double *test,int n,int event,int ms,double f,float *out,const double* modify){
+                       const double *test,int n,int event,int ms,double f,float *out,const double* modify,double* activity){
     if(ms<1||ms>4200||before<0||before>6200||f<45.||f>2100.)return;
     auto main=std::make_unique<Voice>();
     auto v=std::make_unique<Voice>();
@@ -122,6 +122,52 @@ extern "C" void assay(const double *cmd,int from,int before,int releaseBefore,in
         if(event!=-999)v->touch(event);
         for(int j=0;j<ms+wing;j++)curve.stepMS(j,*v);
         curve.measure(ms,out);
+        if(activity){
+            const auto& f=v->phrasing.feel;
+            *activity++=f.tries;*activity++=f.side;*activity++=f.start;
+            *activity++=f.power;*activity++=f.distance;*activity++=f.confidence;
+        }
         out+=((ms+pad-wing+step-1)/step)*12;
     }
+}
+
+// Stop immediately after the tactile decision. Re-use this state to see
+// which small corrective efforts can change mode without stopping breath.
+extern "C" int retry(const double *first,int from,int before,int gap,int seed,const double* second,int to,
+                      double freq,int ms,const double* pattern,int n,float* out,double* readings){
+    auto init=std::make_unique<Voice>();
+    auto test=std::make_unique<Voice>();
+    auto& v=*init;
+    v.human.rng.seed=(unsigned)seed|1u;
+    for(int k=0;k<count;k++)v.target.set(k,first[k]);
+    v.touch(from);
+    Experiment temp(ms,freq);
+    for(int j=0;j<before+gap;j++){
+        if(j==before){v.target.set(pressure,0.);v.touch(0);}
+        temp.stepMS(-61,v);
+    }
+    for(int k=0;k<count;k++)v.target.set(k,second[k]);
+    v.target.set(reflex,1.);
+    if(gap)v.place(temp.peak);
+    v.touch(to);
+    for(int j=0;j<207;j++){
+        temp.stepMS(-61,v);
+        auto &f=v.phrasing.feel;
+        if(f.tries){
+            readings[0]=f.start;readings[1]=f.side;readings[2]=f.distance;
+            readings[3]=f.confidence;readings[4]=f.power;
+            break;
+        }
+        if(j==206)return 0;
+    }
+    for(int i=0;i<n;i++){
+        auto &w=*test;w=v;
+        w.phrasing.feel.pattern=pattern+8*i;
+        w.phrasing.feel.tries=2;
+        auto g=temp;
+        for(int j=0;j<ms+wing;j++)g.stepMS(j,w);
+        g.measure(ms,out);
+        out+=((ms+pad-wing+step-1)/step)*12;
+    }
+    return 1;
 }

@@ -3,7 +3,7 @@ at the end of a note, or in a slur or separation of two pitches."""
 from craft import *
 from ctypes import c_void_p,c_int,c_double,CDLL
 tape=CDLL('build/assay.dylib')
-tape.assay.argtypes=[c_void_p,c_int,c_int,c_int,c_int,c_void_p,c_int,c_int,c_int,c_double,c_void_p,c_void_p]
+tape.assay.argtypes=[c_void_p,c_int,c_int,c_int,c_int,c_void_p,c_int,c_int,c_int,c_double,c_void_p,c_void_p,c_void_p]
 tape.assay.restype=None
 from touch import feel
 blank=np.array(list(params.values()))
@@ -11,7 +11,7 @@ normal=dict(air=.935,motion=.61,vibrato=.082,distance=.914,room=.35,gain=.121)
 def pose(n,s,index=0,prefix='p',**opts):
     z=load(n,s,prefix)[0][index]
     return {**posture(n,s),**dict(zip(names,z)),**normal,**feel[s],**opts}
-def curve(p,rows,n,event,ms,seed=484,prior=-1,before=310,letgo=0,modify=None):
+def curve(p,rows,n,event,ms,seed=484,prior=-1,before=310,letgo=0,modify=None,sense=False):
     if modify is not None:
         modify=np.ascontiguousarray(modify,dtype=np.float64)
         assert modify.shape==(len(rows),8) and np.min(modify[:,1])>0
@@ -20,10 +20,11 @@ def curve(p,rows,n,event,ms,seed=484,prior=-1,before=310,letgo=0,modify=None):
         pre=table([p])
         data=table(rows)
         out=np.zeros((len(rows),len(t),12),np.float32)
+        sensor=np.zeros((len(rows),6))
         tape.assay(pre.ctypes.data,prior,before,letgo,seed,data.ctypes.data,len(data),
-            event,ms,hz_of(n),out.ctypes.data,None if modify is None else modify.ctypes.data)
+            event,ms,hz_of(n),out.ctypes.data,None if modify is None else modify.ctypes.data,sensor.ctypes.data)
         if not np.isfinite(out).all():raise ValueError('Nonfinite response')
-        return out.astype(float)
+        return (out.astype(float),sensor) if sense else out.astype(float)
     return t,capture(rows)
 def start(n,s,change=({},),ms=None,before=61,seed=4746,posture=None,**opts):
     p={**(posture or pose(n,s)),**opts}

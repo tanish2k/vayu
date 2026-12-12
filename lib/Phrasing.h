@@ -9,7 +9,9 @@ struct Phrasing {
     double previousP{},previousHz{},separation{};
     bool retrigger=false;
     #include "Crossing.inc"
+    #include "Feel.inc"
     void touch(int n,const Controls &current,double variety){
+        feel.active=false;
         if(n==-2){state=idle;last=0;return;}
         if(!n){
             if(state==idle||state==tail)return;
@@ -187,6 +189,7 @@ struct Phrasing {
         d[vibrato]*=1.-r*(1.-smooth((u-97.)/487.));
         if(player){
             if(u>0.)sustainedBrass(d,u,r);
+            if(feel.active)feel.response(d,t,state==joined);
             for(int k=0;k<count;k++)dest.set(k,d[k]);
         }
     }

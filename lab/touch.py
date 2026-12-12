@@ -34,3 +34,13 @@ def example(st=1,seq=None,name='move',**over):
 if __name__=='__main__':
     for i in range(3):example(i)
     if len(sys.argv)>1:run(int(sys.argv[1]),action,'build/live.json')
+def annotate(x,events,seed=45363):
+    lib.annotate.argtypes=[c_void_p,c_int,c_void_p,c_uint32,c_void_p]
+    lib.annotate.restype=None
+    x=np.ascontiguousarray(x,dtype=np.float64)
+    assert x.shape[1]==len(keys)
+    events=np.ascontiguousarray(events,dtype=np.int32)
+    assert len(events)==len(x)
+    out=np.empty_like(x)
+    lib.annotate(x.ctypes.data,len(x),events.ctypes.data,seed,out.ctypes.data)
+    return out

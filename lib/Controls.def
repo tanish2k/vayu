@@ -234,3 +234,5 @@ PARAM(receiver, 2.16, 0, 7.2, 43)
 PARAM(venturi, 4.64, 2.3, 16, 43)
 PARAM(leadQuarter, 5.02, 2.35, 17, 43)
 PARAM(leadTip, 5.69, 2.4, 18, 43)
+// Delayed response of the player to the felt cycle of the lip opening.
+PARAM(reflex, 0, 0, 1, 7)

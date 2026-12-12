@@ -206,6 +206,9 @@ struct Voice {
     void touch(int n){
         if(n&&n!=-2)phrasing.hand.init(human.rng.seed);
         phrasing.touch(n,current,human.motor[4].x);
+        if(n>0&&target.v[reflex]>.001&&target.v[lining]>.5&&target.v[horn]>.5&&
+           target.v[coordinate]>.5&&target.v[source]<.5&&target.v[tissue]>.5&&target.v[airway]>.5)
+            phrasing.feel.arm(n);
     }
     void place(double cupPeak){
         // With no remaining acoustic energy an idle player can prepare the
@@ -300,6 +303,7 @@ struct Voice {
         double c1=tract.cheek,n1=tract.throat;
         double b=human.push(s,v[air]);
         if(field)listenerWave=angular.tick(x,h.bell.observer);
+        if(phrasing.feel.active)phrasing.feel.observe(s.lips.gap);
         raw=decimate.tick(a,b);
         breathP=human.radiate(s,v[air]);
         double metal=s.pipe.flared?keys.tick(s.pipe.horn.valves)*v[hardware]:0.;

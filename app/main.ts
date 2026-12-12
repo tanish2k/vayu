@@ -79,6 +79,9 @@ function finger(a:Pose){
 }
 const applied=()=>{
  const a={...v}
+ // Manual commands and deliberate bends take priority over the learned
+ // correction. Returning to centre is a new choice on the next key.
+ if(handMode||Math.abs(bend)>.004)a.reflex=0
  finger(a)
  if(a.source===1){
    a.freeSpan=bound('freeSpan',a.freeSpan*(1.-.087*bend))
@@ -281,7 +284,7 @@ const labels:Record<string,string>={
  nasal:'Nasal intake',palate:'Palate leak',shear:'Jet noise',eddy:'Edge noise',bodySound:'Wall sound',
  axialMass:'Forward mass',roll:'Lip rotation',wet:'Film damping',recruit:'Strain stiffening',channelArea:'Channel volume',contraction:'Jet contraction',
  station:'Valve location',portSpan:'Stroke / bore',actionTime:'Travel time',hardware:'Mechanism',azimuth:'Position',aim:'Aim',sway:'Sway',space:'Width',decay:'Decay',
- leadIn:'Breath lead',letGo:'Relax lips',voiceOn:'First motion',attack:'Attack',release:'Release',tonguing:'Tonguing',shaping:'Phrasing',slurring:'Slur effort',support:'Lip support',taper:'Breath taper',
+ leadIn:'Breath lead',letGo:'Relax lips',voiceOn:'First motion',attack:'Attack',release:'Release',tonguing:'Tonguing',shaping:'Phrasing',slurring:'Slur effort',reflex:'Register feel',support:'Lip support',taper:'Breath taper',
  pressure:'Breath',hz:'Lip tension',gap:'Opening',tongue:'Tongue',air:'Air noise',motion:'Motion',vibrato:'Vibrato',room:'Room',
  lean:'Lip offset',thick:'Lip thickness',quality:'Lip Q',weight:'Moving mass',asym:'Asymmetry',depth:'Lip depth',width:'Lip width',
  glottis:'Glottal area',balance:'Compensation',recoil:'Chest elasticity',seal:'Tongue seal',capacity:'Lung capacity',mouth:'Oral volume',pulse:'Vibrato rate',length:'Length',radius:'Bore radius',cup:'Cup volume',
@@ -305,7 +308,7 @@ function configureControls(){
  makeDials()
 }
 const shapeSet=new Set([...extraLead,'curvature','receiver',...portKeys,'facing','rimRadius','rimWidth',...shapeKeys,'length','cup','throat','neck','horn','station','loop1','loop2','loop3'])
-const percent=['grip','tonguePlace','shear','eddy','bodySound','contraction','nasal',...holes.map(i=>'lift'+i),'tip','jaw','adhesion','vena','actionTime','hardware','station','letGo','voiceOn','balance','sway','tonguing','slurring','shaping','support','taper','tongue','seal','motion','air','vibrato','room','valve1','valve2','valve3']
+const percent=['reflex','grip','tonguePlace','shear','eddy','bodySound','contraction','nasal',...holes.map(i=>'lift'+i),'tip','jaw','adhesion','vena','actionTime','hardware','station','letGo','voiceOn','balance','sway','tonguing','slurring','shaping','support','taper','tongue','seal','motion','air','vibrato','room','valve1','valve2','valve3']
 const mm=[...extraLead,'receiver','rimRadius','rimWidth','padDepth','tractLength',...portKeys,'freeSpan','facing','gap','lean','thick','depth','width','arch','length','radius','throat','neck','loop1','loop2','loop3',...shapeKeys]
 const units=(k:string)=>k==='rimForce'?'N':k==='caneHz'?'Hz':k==='caneK'?'kPa/mm':['caneArea','glottis','drawArea','corner','intake','palate'].includes(k)?'mm²':k==='aim'||k==='azimuth'?'°':k==='decay'?'s':k==='space'?'m':k==='attack'||k==='release'||k==='leadIn'?'ms':k==='pressure'?'kPa':k==='hz'||k==='pulse'?'Hz':k==='mouth'||k==='cup'?'cm³':k==='capacity'?'L':k==='distance'?'m':percent.includes(k)?'%':mm.includes(k)?'mm':''
 const factor=(k:string)=>/^at\d+$/.test(k)?v.length*.01:k==='pressure'?.001:percent.includes(k)?100:1
@@ -416,7 +419,9 @@ function buildEditor(){
     '<p>Hand force presses the rim into the lips. Rim coupling sets how much compression changes tension, opening and leakage.</p>'+
     (!v.horn?selector('coordinate','Gesture','Classic','Breath arc'):'')+
     group('Tissue and jet',['axialMass','roll','wet','recruit','channelArea','contraction']):'')+
-    group('Live phrasing',['leadIn','attack','release','voiceOn','tonguing','shaping','slurring','support','letGo','taper']))+group('Expression',['motion','vibrato','pulse'])
+    group('Live phrasing',['leadIn','attack','release','voiceOn','tonguing','shaping','slurring','support','letGo','taper'])+
+    (v.horn&&v.lining&&v.tissue&&v.airway?
+      group('Touch',['reflex'])+'<p>In Keys, the player feels the lip cycle and can try to recover a missed register. Set this to zero for free exploration. Blowing by hand bypasses it.</p>':''))+group('Expression',['motion','vibrato','pulse'])
  const ports=v.holes?'<section class="holes"><div class="portSelect"><label for="holeNumber">Tone hole</label><select id="holeNumber">'+
    holes.map(i=>'<option value="'+i+'" '+(i===chosenPort?'selected':'')+'>'+(i===0?'Register vent':'Hole '+i)+'</option>').join('')+'</select></div>'+
    group('Dimensions',['at','vent','wall','lift'].map(k=>k+chosenPort))+
@@ -1022,7 +1027,10 @@ function paint(){
    const contact=(data?.[181+panel.length]??0)
    const force=data?.[170+panel.length]??p.rimForce
    const grip= !reed&&p.tissue>.5&&p.grip>0?'Rim '+force.toFixed(1)+' N  ·  ':''
-   text('legend', (reed?'Tip ':'Opening ')+opening.toFixed(2)+' mm  ·  '+(reed?'Contact '+contact.toFixed(2)+' N  ·  ':grip)+(data?.[161+panel.length]?'slow phase':data&&data[13]>5?'live':'at rest'))
+   const sensing=184+panel.length
+   const react=data&&!reed&&p.horn&&data[sensing+1]&&data[sensing+3]>=0&&data[sensing+3]<287
+   const tag=react?(data![sensing+2]>0?'tightening':'relaxing'):data?.[161+panel.length]?'slow phase':data&&data[13]>5?'live':'at rest'
+   text('legend', (reed?'Tip ':'Opening ')+opening.toFixed(2)+' mm  ·  '+(reed?'Contact '+contact.toFixed(2)+' N  ·  ':grip)+tag)
  }
 }
 function sceneDirty(home=false){

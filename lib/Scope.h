@@ -183,7 +183,13 @@ struct Scope {
         extra[6]=v.human.alveolar;extra[7]=v.s.tract.distributed?fmax(0.,v.human.inspiration):v.human.intakeRate;
         extra[8]=v.human.overload;extra[9]=v.human.demand;
         for(int j=0;j<14;j++)extra[10+j]=mix(a.blade[j],b.blade[j],w);
-        if(v.s.pipe.ported){
+        if(!v.s.pipe.ported){
+            const auto& h=v.phrasing.feel;
+            extra[24]=h.active?float(h.pulse):0.f;
+            extra[25]=float(h.tries);
+            extra[26]=float(h.side);
+            extra[27]=h.active?float(v.phrasing.elapsed-h.start):-1.f;
+        }else{
             for(int j=0;j<holesCount;j++){
                 auto &p=v.s.pipe.board.ports[j];
                 extra[24+j]=p.lift;

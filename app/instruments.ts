@@ -69,7 +69,7 @@ export const patches:Patch[]=[
     ...faces[11],pressure:2110,grip:.83,coordinate:1,room:.32,distance:.91,decay:.52,gain:2.31,air:.87,motion:.94,vibrato:.11,
     attack:116,release:578,tonguing:.29,beginGap:.134,beginHz:-.026,
     endHzA:.01,endHzB:-.032,endQ:.013,endStretch:.011,endLean:.034,endGapA:.067,endGapB:.126,taper:.63}},
-  {id:'bb',keyboard:[52,82],name:'B♭ trumpet',type:'LIP · THREE VALVES',phrase:'blue',color:'#e3b558',body:{...bb,...gesture(58,1)}},
+  {id:'bb',keyboard:[52,82],name:'B♭ trumpet',type:'LIP · THREE VALVES',phrase:'blue',color:'#e3b558',body:{...bb,...gesture(58,1),reflex:1}},
   {id:'willow',keyboard:[50,82],name:'Willow',type:'SINGLE REED · 19 HOLES',phrase:'leaf',color:'#715340',body:{
     ...reedBody,...reedPose(58,1,1),motion:.66,air:1.02,vibrato:.031,room:.35}},
 ]

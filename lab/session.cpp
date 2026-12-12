@@ -94,3 +94,29 @@ extern "C" void isolate(const double *p,int n,double *out,double *profile){
         }
     }
 }
+
+// Write just the motor commands produced by live interpretation, before
+// muscle smoothing. The document can be edited and performed on its own.
+extern "C" void annotate(const double* in,int n,const int* action,uint32_t seed,double* out){
+    auto v=std::make_unique<Voice>();
+    v->human.rng.seed=seed|1u;
+    double hp=0,peak=0;
+    bool held=false;
+    for(int i=0;i<n;i++){
+        for(int k=0;k<count;k++)v->target.set(k,*in++);
+        if(action[i]!=-999){
+            if(!held&&action[i]>0)v->place(peak);
+            v->touch(action[i]);held=action[i]>0;
+        }
+        auto phrasing=v->phrasing;
+        auto cmd=v->target;
+        phrasing.move(cmd);
+        for(double value:cmd.v)*out++=value;
+        for(int j=0;j<48;j++){
+            float pair[2];
+            v->tick(pair);
+            hp+=.008*(v->s.cup.pc-hp);
+            peak=fmax(peak*.9995,fabs(v->s.cup.pc-hp));
+        }
+    }
+}
