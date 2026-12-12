@@ -68,6 +68,10 @@
             static constexpr double rise[]={.16014,39.338,.01736,-.33864,.207,.22182,.03598,-.00671};
             static constexpr double drop[]={.06655,46.495,.03490,-.13306,-.00980,.1492,-.05738,.01977};
             static constexpr double close[]={.06188,40.292,-.04883,-.09025,.10553,.36794,.03794,-.01541};
+            // If the first attempt did not release the old mode, relax
+            // the jaw further and put more of the movement into the tongue.
+            static constexpr double second[]={.16162,40.1128,.05053,-.26251,-.02005,.40462,-.02192,-.01306};
+            if(tries>=2)return second;
             if(side>0)return rise;
             return high?close:drop;
         }
@@ -85,8 +89,8 @@
                 }else if(++hold==19)delay=27;
                 if(delay>0&&--delay==0){
                     side=direction;
-                    power=effort()[0];
                     tries++;start=int(t);
+                    power=effort()[0];
                     direction=hold=0;
                 }
             }

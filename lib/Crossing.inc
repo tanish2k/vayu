@@ -35,6 +35,24 @@
         const double v=limit((air-a.p[k])/fmax(1.,a.p[k+1]-a.p[k]),0.,1.);
         auto s=a.move[k][up],t=a.move[k+1][up];
         const double delta=.001*mix(mix(s[j],s[j+1],u),mix(t[j],t[j+1],u),v);
+        // In the first-valve tube the fifth, sixth and upper resonances
+        // compete for the same handful of lip positions. Coordinate a small
+        // tongue gesture, aperture and damping as well as resting tension.
+        if(up&&last==80){
+            constexpr double lead[]={.037,.096,.106,.084,.092};
+            double h=mix(lead[k],lead[k+1],v)*(.52+.48*limit((span-1.)*.214,0.,1.))+
+                .012*limit((span-10.)*.1,0.,1.);
+            return {h+.079798,35.391,.081118,-.272223,.08173,.277166,-.009858,-.015605};
+        }
+        if(up&&last==75){
+            constexpr double lead[]={.056,.152,.184,.193,.192};
+            double h=mix(lead[k],lead[k+1],v)*(.4+.6*limit((span-1.)*.5,0.,1.));
+            return {h+.056815,34.112,.112913,-.017296,-.108476,.555588,.034736,.000057};
+        }
+        if(!up&&last>=57&&last<=62&&span>=8){
+            double h=fmax(-.442,-.201-.0179*(span-6.));
+            return {h-.019411,44.217,-.091937,-.070539,-.100927,.111639,-.071226,.039429};
+        }
         return {delta,up?34.:44.,0.,0.,0.,0.,0.,0.};
     }
     void crossing(double *v,double t)const{
