@@ -63,6 +63,11 @@ The [research notes](lab/breath/README.md) cover the recordings, the physical mo
 
 After installing the [experiment dependencies](lab/breath/README.md#reproduce-the-experiment), use `npm run breath` and `npm run breath:serve`. Open [One breath](http://127.0.0.1:4181/vayu#breath) or choose **Playlist → One breath**. For the listening room, build the comparison clips separately with `npm run breath:listen -- --fetch`.
 
+## Usage on playtime.sh
+
+The hosted site measures visits, first notes, time spent playing and listening, and use of the guide.
+The standalone files run without analytics. See [measurement rules and the private report](docs/Usage.md).
+
 ## Run locally
 
 Open the included [Vayu.html](Vayu.html) or [Sotto.html](Sotto.html) from a local copy. Download the file before you open it. A source preview on GitHub cannot play the instrument. If local file restrictions interfere, use the server below.
