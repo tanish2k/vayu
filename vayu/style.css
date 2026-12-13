@@ -502,3 +502,57 @@ body:has(#programme[open]) #notice{visibility:hidden}
 @media(max-height:550px){
  #programme{inset:50% var(--right) auto auto;transform:translateY(-50%);max-height:94dvh}
 }
+
+/* The scene accepts a press through the guide. Only the close control intercepts it. */
+#firstNotes{
+ position:absolute;z-index:4;bottom:calc(var(--lower) + max(14px,2.6vh));left:50%;transform:translateX(-50%);
+ display:flex;align-items:center;gap:.88em;width:min(25.8em,calc(100% - 26px));padding:.95em 2.3em 1.15em 1.16em;
+ background:linear-gradient(118deg,#261b12d9,#110d0af2);border:1px solid #f8dbb54a;border-radius:1.05em;
+ box-shadow:inset 0 1px #fff3df0c,0 10px 38px #05030047;backdrop-filter:blur(17px);-webkit-backdrop-filter:blur(17px);
+ font-size:clamp(14px,1.17vw,20px);pointer-events:none
+}
+#dismissNotes{position:absolute;right:.1em;top:.08em;width:2.3em;height:2.3em;color:var(--pale)}
+#dismissNotes:hover{color:white}
+#dismissNotes .icon{width:1.1em}
+#firstNotes .instruction{display:grid;gap:.2em}
+#firstTitle{font-size:1.06em;line-height:1.3;font-weight:560}
+#firstDetail{color:#fff0dad4;font-size:.84em}
+#firstNotes .steps{display:flex;position:absolute;bottom:.58em;left:4.76em;gap:4px}
+#firstNotes .steps i{display:block;width:1.03em;height:2px;border-radius:2px;background:#ffedd83d;transition:background .34s}
+#firstNotes .steps i.done{background:var(--aqua);box-shadow:0 0 8px #1efaff44}
+.gestureDemo{flex:none;width:2.7em;color:var(--aqua);display:grid;place-items:center}
+.gestureDemo svg{display:block;width:100%;overflow:visible}
+.gestureDemo kbd,.gestureDemo .axis,.gestureDemo .complete,
+#firstNotes:not([data-step="0"]) .press,#firstNotes[data-step="3"] svg,#firstNotes[data-step="4"] .pulse{display:none}
+.gestureDemo .pulse{filter:drop-shadow(0 0 5px #00eafab3)}
+.gestureDemo .press{transform-origin:center}
+#firstNotes:is([data-step="1"],[data-step="2"]) .axis,#firstNotes[data-step="4"] .complete{display:block}
+#firstNotes[data-step="1"] svg{transform:rotate(-90deg)}
+#firstNotes[data-step="3"] kbd{display:block;border:1px solid #21f1f58a;border-bottom-width:2px;border-radius:5px;padding:.38em;font:400 .78em Plex,monospace}
+#restartNotes{color:var(--aqua);gap:.55em;font-size:.92em}
+@media(pointer:coarse){
+ #firstNotes[data-step="3"] kbd{display:none}
+ #firstNotes[data-step="3"] svg,#firstNotes[data-step="3"] .press{display:block}
+}
+@media(max-width:850px){
+ #firstNotes{font-size:13px;bottom:calc(var(--lower) + var(--foot))}
+}
+.compact #firstNotes{bottom:calc(var(--readings) + 5.7 * var(--body))}
+@media(max-height:570px) and (min-aspect-ratio:1.19){
+ #firstNotes{bottom:calc(var(--lower) + 5px);width:min(290px,calc(100vw - 340px));font-size:12px;padding:.68em 1.9em .98em .8em;gap:.51em}
+ #firstNotes .steps{left:3.41em;bottom:.43em}
+ #firstNotes .gestureDemo{width:2.1em}
+ #firstDetail{font-size:.78em}
+ #firstTitle{font-size:1em}
+}
+@media(max-width:610px) and (max-height:570px) and (min-aspect-ratio:1.19){
+ #firstNotes{bottom:calc(var(--lower) + var(--foot));width:245px}
+}
+@media(prefers-reduced-motion:no-preference){
+ #firstNotes{animation:firstReveal .5s ease-out}
+ .gestureDemo .press{animation:firstHold 2.2s ease-in-out infinite}
+ #firstNotes:is([data-step="1"],[data-step="2"]) .pulse{animation:firstGlide 2.6s ease-in-out infinite}
+}
+@keyframes firstReveal{from{opacity:0;translate:0 .55em}}
+@keyframes firstHold{0%,100%{opacity:.38;transform:scale(.72)}45%,68%{opacity:1;transform:scale(1)}}
+@keyframes firstGlide{0%,100%{transform:translateX(-10px)}50%{transform:translateX(10px)}}

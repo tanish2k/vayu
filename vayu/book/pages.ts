@@ -192,6 +192,7 @@ function credits(){
    <p>The brass shader samples red, green and blue wavelengths from M. R. Querry’s 1985 ${ext('https://refractiveindex.info/?shelf=3d&amp;book=metals&amp;page=brass','optical constants for brass')} (70% copper, 30% zinc).</p>
    <h3>Playback and privacy</h3>
    <p>VĀYU runs on your device. The instrument needs no microphone. Recorded gestures stay in this browser. Export a take before clearing site data.</p>
+   ${VAYU_PORTAL?'<p>On playtime.sh, Vercel Web Analytics counts visits, time spent playing and listening, and use of features. This browser remembers the last visit day to measure returns. We send no audio, gestures or key values. Enable Do Not Track or Global Privacy Control to opt out.</p>':''}
    <h3>Software, type and licences</h3>
    <p>Three.js draws the scene. WebAssembly and Web Audio run the instrument. Manrope and IBM Plex Mono set the text. The notices include tools we used to build and test the app.</p>
    ${notices.map(n=>`<details class="licence"><summary>${escape(n.name)} <small>${escape(n.version)}</small></summary><pre class="data">${escape(n.body)}</pre></details>`).join('')}

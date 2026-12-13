@@ -116,6 +116,7 @@ export class Replay{
     bind('saveScore',()=>{
        this.dismiss()
        save(new Blob([storeScore(this.take().score)],{type:'application/json'}),this.filename()+'.sotto.json')
+       window.vayuUsage?.action('Export gestures')
     })
     const input=el<HTMLInputElement>('readScore')
     bind('openScore',()=>{this.dismiss();input.click()})
@@ -131,6 +132,7 @@ export class Replay{
        }catch{this.show('Choose a B♭ trumpet gesture file')}
     }
     audio.onStop=()=>{
+       window.vayuUsage?.end()
        this.ended=true
        if(this.repeat)this.play(true)
        else if(this.both&&programme[1-this.current-studies.length])this.select(this.current-1,true,true)
@@ -186,6 +188,7 @@ export class Replay{
        while(this.mine.some(t=>t.score.title===score.title))score.title=name()
     }
     this.mine.unshift({id,score})
+    window.vayuUsage?.action(imported?'Imported take':'Saved take')
     this.list()
     // Finishing a recording is asynchronous. A newly chosen piece may
     // already be sounding when the worklet hands back the previous take.
@@ -217,8 +220,12 @@ export class Replay{
        txt(b,'0%')
        const wav=await a.print(this.take().score,v=>txt(b,v+'%'),c.signal)
        save(wav,name)
+       window.vayuUsage?.action('Export WAV')
        this.show('Stereo WAV · 48 kHz · 24 bit')
-    }catch(e){if(!c.signal.aborted)this.show(e instanceof Error?e.message:'Unable to export')}
+    }catch(e){if(!c.signal.aborted){
+       window.vayuUsage?.error('Export')
+       this.show(e instanceof Error?e.message:'Unable to export')
+    }}
     finally{
        this.controller=undefined
        b.innerHTML=icon('save')

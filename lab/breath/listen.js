@@ -75,6 +75,7 @@ async function excerpts(){
  }
 }
 function stop(){
+ window.vayuUsage?.comparison(false)
  generation++
  room.removeAttribute('aria-busy')
  cancelAnimationFrame(frame)
@@ -157,6 +158,7 @@ async function start(i,both=false){
    player.onended=()=>{
      if(generation!==ticket)return
      player.disconnect();source=null
+     window.vayuUsage?.comparison(false,true)
      listened[i]++
      stop();finished(i)
      if((both&&i===0)||repeating){
@@ -167,10 +169,12 @@ async function start(i,both=false){
    }
    if(edge)player.start(begin,from,until-from)
    else player.start()
+   window.vayuUsage?.comparison(level>0)
    draw()
  }catch(err){
    if(ticket!==generation)return
    stop()
+   window.vayuUsage?.error('Playback')
    const message=item.index===undefined?
      'The public demo could not load. Retry or open the linked recording at the time shown. You can still play VĀYU.':
      data.clips&&!buffers.has(item)?'The recording could not load. Check your connection and try again.':
@@ -195,6 +199,7 @@ function bindAudio(takes,onEnd=()=>{}){
  byId('both').onclick=()=>{if(playing===-1)start(0,true);else{stop();notice('')}}
  byId('gain').oninput=e=>{
    level=Number(e.target.value)/100
+   if(source)window.vayuUsage?.comparison(level>0)
    if(output)output.gain.setTargetAtTime(level,ac.currentTime,.015)
  }
 }

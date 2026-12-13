@@ -12,13 +12,15 @@ The first question was small. Could a breath, a pair of lips and a straight bras
 
 Use a desktop browser with hardware acceleration, WebGL 2, WebAssembly SIMD and Web Audio. Use headphones at a comfortable level.
 
-1. Open [VĀYU](https://playtime.sh/vayu). Click once to enable sound.
+1. Open [VĀYU](https://playtime.sh/vayu). Click and hold on the scene. Follow the guide to shape your first note.
 2. Hold **A**. Press **J**, **K** and **L** separately, then together.
 3. Try a short touch of **Space**. Release **A**. Hold **Shift** to inhale.
 4. Double-click the lungs. Observe their shape as you breathe. Double-click the bell and enable **Flow**.
 5. Press **T** to see the pressure cycle or a valve stroke at reduced speed. The sound keeps its tempo.
 6. Open **Replay**. Choose **Three feet away** for the film performance. You can inspect the player during playback.
 7. Open **Playlist** to choose a live piece or play the full ten-minute set.
+
+Press **?** and choose **Show first notes** to repeat the guide. On a touchscreen, hold **Breath** to inhale.
 
 | Control | Action |
 | --- | --- |

@@ -1,3 +1,4 @@
+import {FirstNotes} from './first-notes'
 import {Book} from '../book/book'
 import {install} from './markup'
 import {Gestures,type Shell} from './gestures'
@@ -14,6 +15,7 @@ import type {Engine} from '../../engine/audio'
 import {rate} from '../../engine/session'
 const tabs=['play','inspect','replay'] as const
 export class UI implements Shell{
+  first:FirstNotes
   pad:Gestures
   controls:Rack
   study:Study
@@ -32,6 +34,7 @@ export class UI implements Shell{
   private released=0
   constructor(public d:Director,public audio:Engine,public skip:()=>void){
      install()
+     this.first=new FirstNotes()
      this.hud=el('hud')
      this.manual=el<HTMLDialogElement>('manual')
      this.study=new Study(d,audio,()=>this.view())
@@ -57,13 +60,20 @@ export class UI implements Shell{
         void audio.unlock()
      },()=>this.replay.playlist.open())
      audio.onUpdate=()=>this.view()
-     audio.onError=why=>this.show(why)
+     audio.onError=why=>{window.vayuUsage?.error('Audio');this.show(why)}
      this.replay=new Replay(d,audio,this.pad,()=>this.view(),text=>this.show(text),()=>this.mode('replay'))
      bind('readProgramme',()=>this.book.show('study/recital'))
      bind('skip',()=>{this.skip();void audio.unlock()})
      tabs.forEach(k=>bind(k,()=>this.mode(k)))
      const buttons={controls:'KeyC',capture:'Record',help:'Slash',fullscreen:'KeyF',audio:'KeyM',home:'KeyR',speed:'KeyT',hint:'Slash'}
      for(const [id,code] of Object.entries(buttons))bind(id,()=>this.key(code))
+     bind('restartNotes',()=>{
+        this.manual.close()
+        this.mode('play')
+        this.d.hud=true
+        this.d.reset()
+        this.first.restart()
+     })
      bind('closeHelp',()=>this.manual.close())
      this.manual.onclick=e=>{
         if(e.target===this.manual&&!this.manual.matches(':hover'))this.manual.close()
@@ -189,7 +199,9 @@ export class UI implements Shell{
     if(!shown)return
     if(hud.inert&&d.visible)hud.inert=false
     hud.style.opacity=String(d.opacity)
-    el('hint').hidden=this.rack||d.mode==='replay'||d.studying||!d.studying&&(this.pad.played||a.recording||a.ready&&a.hands.effort>0)
+    const guide=d.entered&&d.mode==='play'&&!this.rack&&!a.recording&&!a.replay&&this.enabled()&&!!el('notice').hidden
+    this.first.paint(a,guide&&!el('room').inert,ms)
+    el('hint').hidden=!guide||!el('firstNotes').hidden||this.pad.played||a.ready&&a.hands.effort>0
     el('home').hidden=!d.detached
     txt(el('recordClock'),a.recording?duration(a.elapsed/rate):'')
     this.gauge.paint(this.rack)

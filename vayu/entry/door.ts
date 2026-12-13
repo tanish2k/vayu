@@ -57,6 +57,7 @@ function stage(value:number,label:string){
 function fail(message:string){
    if(!busy)return
    busy=false
+   window.vayuUsage?.error('Startup')
    deck.classList.add('fault')
    const b=get('#retry')
    b.hidden=false;b.onclick=()=>location.reload()

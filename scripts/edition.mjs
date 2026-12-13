@@ -25,9 +25,14 @@ export async function entrance(){
    const {engraving}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'))
    return fill(text('vayu/entry/threshold.html'),'HORN',engraving)
 }
+export async function usageTag(){
+   const code=await bundle('vayu/usage/client.ts')
+   const license=text('node_modules/@vercel/analytics/LICENSE')
+   return '<script>/*! @vercel/analytics\n'+license+'*/\n'+safe(code)+'</script>'
+}
 export async function frame(mark,styles,script='',plan=null){
    const front=await bundle('vayu/entry/door.ts',{PLAN:JSON.stringify(plan)})
-   const boot='<script>'+safe(front)+'</script>'
+   const boot=(plan?await usageTag():'')+'<script>'+safe(front)+'</script>'
    const extra=plan?' <link rel="preload" href="'+plan.code+'" as="script" integrity="'+plan.integrity+'" crossorigin="anonymous">':''
    let page=text('vayu/index.html').replace('/*STYLES*/',()=>styles+text('vayu/entry/threshold.css'))
    const badge=plan?base+'/mark.svg':'data:image/svg+xml;base64,'+readFileSync('vayu/public/mark.svg').toString('base64')

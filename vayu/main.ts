@@ -85,6 +85,7 @@ async function start(){
       clock+=dt
       render(clock,dt)
     }
+    window.vayuUsage?.frame(engine,d,ui)
     if(times.length>1440)times.shift()
     if(playing)requestAnimationFrame(frame)
  }
@@ -105,6 +106,7 @@ async function start(){
     await curtain.next()
  }
  await curtain.finish()
+ window.vayuUsage?.ready()
  ui.book.init()
  if(location.hash==='#playlist'){skip();ui.replay.playlist.open()}
  if(VAYU_BREATH&&((VAYU_PORTAL&&!location.hash)||/^#(?:breath|echo-(?:65|71|76)|fourths-(?:straight|cup|harmon))$/.test(location.hash))){

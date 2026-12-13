@@ -64,6 +64,22 @@ export function install(){
    <div id="tooltip" hidden></div>
    <div id="rack" hidden></div>
    <div id="takes" hidden></div>
+   <aside id="firstNotes" hidden aria-label="First notes">
+     <div class="gestureDemo" aria-hidden="true">
+       <svg viewBox="0 0 42 42" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+         <g class="press"><circle cx="21" cy="21" r="10"/><circle cx="21" cy="21" r="16" opacity=".32"/></g>
+         <path class="axis" d="M5 21h32M11 15l-6 6 6 6m20 0 6-6-6-6"/>
+         <circle class="pulse" cx="21" cy="21" r="4" fill="currentColor"/>
+         <path class="complete" d="M9 21l8 8 16-17" stroke-width="2"/>
+       </svg>
+       <kbd>Shift</kbd>
+     </div>
+     <div class="instruction" role="status" aria-atomic="true">
+       <strong id="firstTitle"></strong><span id="firstDetail"></span>
+     </div>
+     <span class="steps" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+     ${action('dismissNotes','close','Dismiss first notes')}
+   </aside>
    <footer>
      <div class="set left">
        <button type="button" id="controls" title="Controls · C" aria-expanded="false">${icon('adjust')}<span>Controls</span>${icon('chevron')}</button>
@@ -84,6 +100,7 @@ export function install(){
  <dialog id="manual" class="lens">
     ${action('closeHelp','close','Close guide')}
     <h2>Playing VĀYU</h2>
+    <button id="restartNotes" type="button">${icon('drag')} Show first notes</button>
     <p>Open Playlist to hear a live performance. Choose either piece or play both. Use Replay to pause, restart, repeat or save the take. You can inspect the player while the music continues.</p>
     <p>Click once for sound. Slide two fingers up or down to change breath pressure, and left or right to change lip tension. Pinch to adjust the lip aperture.</p>
     <p>You can also hold and drag with one finger or a mouse. Hover over the mouth or lungs for fine control. Double-click a part to move closer.</p>

@@ -4,6 +4,7 @@ import {readFileSync,writeFileSync,existsSync,mkdirSync,copyFileSync,readdirSync
 import {fileURLToPath} from 'node:url'
 import {dirname,join} from 'node:path'
 import {createHash} from 'node:crypto'
+import {usageTag} from './edition.mjs'
 import assert from 'node:assert/strict'
 process.chdir(join(dirname(fileURLToPath(import.meta.url)),'..'))
 const root='build/publish'
@@ -74,6 +75,11 @@ if(existsSync(root+'/vayu')){
 }
 mkdirSync(root+'/vayu/a',{recursive:true})
 for(const [f,source] of files)copyFileSync(source,join(root,'vayu',f))
+if(portal){
+  const listening=join(root,'vayu/listen.html')
+  const tag=await usageTag()
+  writeFileSync(listening,readFileSync(listening,'utf8').replace('</head>',()=>tag+'</head>'))
+}
 writeFileSync(root+'/vercel.json',JSON.stringify(config,null,2)+'\n')
 writeFileSync(root+'/.vercelignore','.env*\n.gitignore\nnode_modules\n')
 console.log(files.size,'public files,',totals,'bytes. Stage:',root)
