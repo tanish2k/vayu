@@ -19,6 +19,8 @@ export class Director{
   nose=0
   larynx=0
   meridian=0
+  extended=false
+  private clearance=0
   opening=0
   get oral(){return this.studying&&!!this.part&&oralParts.includes(this.part)}
   speed=1
@@ -121,12 +123,23 @@ export class Director{
     w.column.radiation.slice(this.meridian,s.slow)
     w.horn.flare.uniforms.section.value=this.meridian
     let b=k?inspect(w,k,this.mark):e.view
+    // Keep the outlet of the longer instrument in shot. Leave the
+    // release framing, unrelated inspection cameras and user orbits alone.
+    if(this.extended||this.clearance){
+       this.clearance=mix(this.clearance,+this.extended,a)
+       if(this.clearance<.0001)this.clearance=0
+       if(!k&&!this.custom){
+          b.target.x+=28*this.clearance
+          b.height*=1+.095*this.clearance
+          b.yaw+=4*this.clearance
+       }
+    }
     if(this.meridian>0&&k==='bell'){
        const ratio=w.view.aspect
        const tall=range(ratio,1.37,.70)
-       const h=Math.max(280+25*range(w.width,1258,860),370/ratio)
+       const h=Math.max(280+25*range(w.width,1258,860),(370+38*this.clearance)/ratio)
        const ref=526+43*range(w.width,1240,862)
-       const target=w.player.horn.at(V(mix(ref,473,tall),-3-h*.092*tall,-40))
+       const target=w.player.horn.at(V(mix(ref,473,tall)+19*this.clearance,-3-h*.092*tall,-40))
        b=between(b,{target,height:h,yaw:14,angle:6,fov:20},this.meridian)
     }
     if(this.custom){

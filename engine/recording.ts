@@ -1,4 +1,4 @@
-import {rate,type Move,type Reprise,keys} from './session'
+import {rate,type Move,type Reprise,keys,mutes} from './session'
 import type {Pose} from './sound'
 
 const format='sotto.wind.1'
@@ -45,6 +45,10 @@ export function readScore(data:string):Reprise{
   })
   const score:Reprise={title:q.title,seed:q.seed,base,duration:q.duration,moves,automatic:q.automatic!==false}
   if(q.recital===true)score.recital=true
+  if(q.mute!==undefined){
+    if(!mutes.includes(q.mute)||!score.recital||base.horn<.5||base.source!==0||!base.lining)fail()
+    score.mute=q.mute
+  }
   if(q.prism!==undefined){
     if(!Array.isArray(q.prism)||!q.prism.length||q.prism.length>1024||q.prism[0]?.[0]!==0)fail()
     let last=-1

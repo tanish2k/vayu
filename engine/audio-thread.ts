@@ -1,6 +1,6 @@
 // 48 kHz hardware-independent solver. Motor messages are timestamped at
 // the render boundary. Recordings contain motor actions and a seed only.
-import {Session,type Message,type Reprise,type Move,rate} from './session'
+import {Session,type Message,type Reprise,type Mute,type Move,rate} from './session'
 import type {FrameData} from './sensors'
 
 declare class AudioWorkletProcessor{port:MessagePort}
@@ -11,6 +11,7 @@ declare function registerProcessor(name:string,processor:unknown):void
 export type Note={
  type:'arm'
  seed:number
+ mute?:Mute
  values:Reprise['base']
 }|{type:'done'}|{type:'listen',value:boolean}
 class Musician extends AudioWorkletProcessor{
@@ -51,7 +52,8 @@ class Musician extends AudioWorkletProcessor{
         this.offset=0;this.capture=q.value
       }else if(q.type==='arm'){
         this.tape={base:q.values,title:'My performance',seed:q.seed,duration:0,moves:[],automatic:voice.automatic}
-        voice.send({type:'reset',seed:q.seed,values:{...q.values}})
+        if(q.mute){this.tape.mute=q.mute;this.tape.recital=true}
+        voice.send({type:'reset',seed:q.seed,values:{...q.values},mute:q.mute})
         if(!voice.v.holding)voice.v.fade=0
       }else if(q.type==='done')this.finish()
       else{
@@ -113,6 +115,8 @@ class Musician extends AudioWorkletProcessor{
      if(!v.v.holding){
        const sensors=v.read().slice()
        const packet:FrameData={epoch:this.epoch,sensors,frames:v.time,drops:this.drops,replay:!!v.score,end:v.ended,held:v.paused}
+       const ring=v.e.ringing?.()
+       if(ring)packet.ringing=new Float32Array(v.e.memory.buffer,ring,96).slice()
        const meters=v.measures()
        if(meters)packet.meters=meters
        this.port.postMessage(packet,meters?[sensors.buffer,meters.buffer]:[sensors.buffer])

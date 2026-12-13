@@ -4,6 +4,12 @@ import {fileURLToPath} from 'node:url'
 import {dirname,join} from 'node:path'
 const path=fileURLToPath(import.meta.url)
 const root=join(dirname(path),'..')
+// Only the listening experiment binds the longer, mute-capable solver.
+// The standard web build and original reference scores keep their module.
+export const breath=process.argv.includes('--breath')
+export const instruments=breath?[{name:'insert-player',setup(api){
+   api.onResolve({filter:/\/native\/recital\.wasm$/},()=>({path:join(root,'build/inserts/performer.wasm')}))
+}}]:[]
 export function params(){
  const parameters=Array.from(read(join(root,'lib/Controls.def'),'utf8').matchAll(/PARAM\((\w+), ([^,]+), ([^,]+), ([^,]+), ([^)]+)\)/g),([,name,v,lo,hi,ms])=>({name,init:+v,min:+lo,max:+hi,ms:+ms}))
  const json=JSON.stringify(parameters)
@@ -11,6 +17,7 @@ export function params(){
  return json
 }
 export const bundle=async(entry,define={},format='iife')=>(await build({
+   plugins:instruments,
    absWorkingDir:root,entryPoints:[entry],bundle:true,define,write:false,minify:true,charset:'utf8',format,platform:'browser',
    target:['chrome113','safari17'],loader:{'.gz':'base64','.wasm':'base64','.glsl':'text','.webp':'dataurl','.jpg':'dataurl'},legalComments:'none'
 })).outputFiles[0].text

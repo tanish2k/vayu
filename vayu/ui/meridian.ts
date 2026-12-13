@@ -81,6 +81,11 @@ export class MeridianControl{
    }
    paint(){
       const s=this.d.w.state
+      const far=this.field.far
+      if(+this.slider.max!==far){
+         this.slider.max=String(far)
+         this.x=Math.min(this.x,far)
+      }
       const t=this.field.history(s,this.x,this.radius)
       const axis=(this.x>.049?'+':'')+this.x.toFixed(1)+' mm'
       set(this.slider,this.x,axis)
@@ -93,7 +98,16 @@ export class MeridianControl{
       txt(el('rms'),t?units(v(t.pressure)):'—')
       txt(el('net'),t?speed(v(t.axial)):'—')
       txt(el('flowAmp'),t?speed(v(t.radial)):'—')
-      const p=t?.pressure??new Float32Array(577)
+      if(!t){
+         const wall=this.field.chamber?.solid(this.x,this.radius)
+         txt(el('trip'),wall?'Mute wall':'No reading')
+         svg('traceLevel').setAttribute('d','')
+         svg('probeRule').setAttribute('d','')
+         svg('probeBead').setAttribute('cx','-10')
+         el('oscillo').title=wall?'The probe is inside the mute. Move it into the air.':'No air sample at this position.'
+         return
+      }
+      const p=t.pressure
       // Trigger a single cycle on a measured rising crossing when
       // there is enough history. Do not wrap or synthesize a period.
       let first=0,last=p.length-1

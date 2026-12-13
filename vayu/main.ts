@@ -2,6 +2,7 @@ import {Director} from './stage/director'
 import {UI} from './ui/ui'
 import {Engine} from '../engine/audio'
 import {World,introLength,entry,framing} from './stage/world'
+import {Inserts} from './stage/inserts'
 import {V,clamp} from './stage/space'
 const canvas=document.querySelector<HTMLCanvasElement>('#stage')!
 const options=new URLSearchParams(location.search)
@@ -40,7 +41,7 @@ async function prepare(world:World){
 async function start(){
  curtain.stage(.62,'Preparing the breath')
  await curtain.next()
- const engine=new Engine()
+ const engine=new Engine(undefined,VAYU_BREATH)
  const state=engine.state
  const world=new World(canvas,state,test)
  const quiet=live?engine.standby():Promise.resolve()
@@ -63,10 +64,15 @@ async function start(){
  let clock=options.has('skip')||!test&&d.reduced?introLength:0
  const skip=()=>{clock=Math.max(clock,introLength)}
  const ui=new UI(d,engine,skip)
+ const inserts=VAYU_BREATH?new Inserts(horn,world.column,message=>ui.show(message)):undefined
  let now=0,playing=false
  const times:number[]=[]
  const render=(t:number,dt=.016)=>{
    engine.telemetry.settle(dt)
+   if(inserts){
+     inserts.seat(engine.bell,engine.takeEpoch)
+     d.extended=!!engine.bell
+   }
    d.advance(t,dt)
    ui.paint(dt)
    world.draw()
@@ -101,6 +107,9 @@ async function start(){
  await curtain.finish()
  ui.book.init()
  if(location.hash==='#playlist'){skip();ui.replay.playlist.open()}
+ if(VAYU_BREATH&&/^#(?:breath|echo-(?:65|71|76)|fourths-(?:straight|cup|harmon))$/.test(location.hash)){
+    skip();ui.replay.breath?.open(location.hash)
+ }
  if(live){
    if(test&&options.has('cue'))render(0,0)
    else play()

@@ -2,6 +2,7 @@ import {bytesOf} from '../bytes'
 import encoded from './field.gz'
 import accelerator from '../native/map.wasm'
 import type {State} from '../state'
+import type {Chamber} from './chamber'
 import {mix,clamp} from '../math'
 
 export type LocalSound={
@@ -20,7 +21,7 @@ export type LocalWave={
    radial:Float32Array
    pressure:Float32Array
 }
-type Drive=Pick<State,'incident'|'radiator'>
+export type Drive=Pick<State,'incident'|'radiator'>&{ringing?:Float32Array}
 let parsed:Promise<ArrayBuffer>|undefined
 let simd:Promise<WebAssembly.Module>|undefined
 interface Kernel{
@@ -59,6 +60,10 @@ export class RadiationMap{
        simd??=WebAssembly.compile(bytesOf(accelerator))])
     return new RadiationMap(bytes,1,module)
  }
+ static async insert(bytes:ArrayBuffer,id:number,chamber:Chamber){
+    const module=await (simd??=WebAssembly.compile(bytesOf(accelerator)))
+    return new RadiationMap(bytes,id,module,chamber)
+ }
  readonly up:number
  readonly down:number
  readonly radial:number
@@ -81,11 +86,11 @@ export class RadiationMap{
  private readonly knots:Float64Array
  private readonly accelerate?: (v:Float32Array)=>void
  valid=false
- constructor(buffer:ArrayBuffer,readonly id:number,projector?:WebAssembly.Module){
+ constructor(buffer:ArrayBuffer,readonly id:number,projector?:WebAssembly.Module,readonly chamber?:Chamber){
    const [version,up,down,rad,k,n]=new Uint32Array(buffer,0,6)
    const w=up+down+1,h=rad+1,l=w*h
-   if(version!==1||id<1||!Number.isInteger(id)||k%4||k===0||n!==448||up<1||down<1||rad<2||
-      buffer.byteLength!==40+4*(w+1+k*n+3*l)+6*l*k)throw Error('Invalid radiation observations')
+   if(version!==(chamber?2:1)||id<1||!Number.isInteger(id)||k%4||k===0||n!==(chamber?.samples??448)||up<1||down<1||rad<2||
+      buffer.byteLength!==40+4*(w+1+k*n+3*l)+6*l*k+(chamber?.extra??0))throw Error('Invalid radiation observations')
    const [zc,a,b,half]=new Float32Array(buffer,24,4)
    const z0=new Float32Array(buffer,40+w*4,1)[0]
    if(!(zc>0&&zc<2000&&a>0&&a<1&&b>0&&b<1&&half>0&&z0<0))throw Error('Invalid field coordinates')
@@ -98,7 +103,7 @@ export class RadiationMap{
    const start=40+4*(w+1)
    this.recent=new Float32Array(buffer,start,n*k)
    this.factor=new Float32Array(buffer,start+4*n*k,3*l)
-   this.spatial=new Int16Array(buffer,start+4*(n*k+3*l))
+   this.spatial=new Int16Array(buffer,start+4*(n*k+3*l),3*l*k)
    this.weight=new Float32Array(k)
    if(projector&&k%16===0&&n%16===0){
       const wasm=new WebAssembly.Instance(projector).exports as unknown as Kernel
@@ -142,17 +147,18 @@ export class RadiationMap{
    return mix(this.radii[k],this.radii[k+1],i-k)
  }
  update(m:Drive,delay=0){
-   if(m.radiator!==this.id||delay<0||!Number.isInteger(delay)||delay+448>m.incident.length){
+   if(m.radiator!==this.id||delay<0||!Number.isInteger(delay)||delay+448>m.incident.length||
+      this.chamber&&!this.chamber.ready(m)){
        if(this.valid)this.local.fill(0)
        return this.valid=false
    }
-   const input=m.incident.subarray(delay,delay+448)
+   const input=this.chamber?.at(m,delay)??m.incident.subarray(delay,delay+448)
    if(this.accelerate){
       this.accelerate(input)
       return this.valid=true
    }
    const {recent,weight,spatial,factor,local}=this
-   for(let i=0;i<weight.length;i++)weight[i]=dot(recent,i*448,input)
+   for(let i=0;i<weight.length;i++)weight[i]=dot(recent,i*input.length,input)
    const inv=1/this.densitySpeed
    for(let i=0,j=0;i<local.length;i++,j+=weight.length)
       local[i]=factor[i]*dot(spatial,j,weight)*(i<this.pressure.length?1:inv)
@@ -165,13 +171,17 @@ export class RadiationMap{
    const x=this.column(z),y=this.radial*inverse(r/R,this.radialBias)
    const i=Math.min(Math.floor(x),this.width-2),j=Math.min(Math.floor(y),this.radial-1)
    const a=j*this.width+i,b=a+this.width
-   return {a,b,f:x-i,g:y-j}
+   const f=x-i,g=y-j
+   const weights=this.chamber?.weights(this,z,r,i,j,f,g)
+   if(weights===null)return null
+   return {a,b,f,g,weights}
  }
  at(z:number,r:number):LocalSound|null{
    const q=this.patch(z,r)
    if(!this.valid||!q)return null
-   const {a,b,f,g}=q
-   const read=(h:Float32Array)=>mix(mix(h[a],h[a+1],f),mix(h[b],h[b+1],f),g)
+   const {a,b,f,g,weights:w}=q
+   const read=(h:Float32Array)=>w?w[0]*h[a]+w[1]*h[a+1]+w[2]*h[b]+w[3]*h[b+1]:
+      mix(mix(h[a],h[a+1],f),mix(h[b],h[b+1],f),g)
    return {pressure:read(this.pressure),axial:read(this.axial),radial:read(this.outward)}
  }
  // Collapse the four nodal impulse responses once. The coefficient
@@ -179,16 +189,19 @@ export class RadiationMap{
  // This returns a chronological record, with the present sample last.
  history(m:Drive,z:number,r:number):LocalWave|null{
    const q=this.patch(z,r),n=m.incident.length-448+1
-   if(m.radiator!==this.id||n<1||!q)return null
-   const {a,b,f,g}=q
+   if(m.radiator!==this.id||n<1||!q||this.chamber&&!this.chamber.ready(m))return null
+   const {a,b,f,g,weights:w}=q
    const k=this.weight.length,l=this.pressure.length
    const read=(offset:number,inv:number)=>{
-      const fir=new Float32Array(448)
+      const size=this.chamber?.samples??448
+      const fir=new Float32Array(size)
       const h=(index:number,j:number)=>this.spatial[(index+offset)*k+j]*this.factor[index+offset]
       for(let j=0;j<k;j++){
-         const t=inv*mix(mix(h(a,j),h(a+1,j),f),mix(h(b,j),h(b+1,j),f),g)
-         for(let i=0;i<448;i++)fir[i]+=t*this.recent[448*j+i]
+         const t=inv*(w?w[0]*h(a,j)+w[1]*h(a+1,j)+w[2]*h(b,j)+w[3]*h(b+1,j):
+            mix(mix(h(a,j),h(a+1,j),f),mix(h(b,j),h(b+1,j),f),g))
+         for(let i=0;i<size;i++)fir[i]+=t*this.recent[size*j+i]
       }
+      if(this.chamber)return this.chamber.history(m,fir)
       const samples=new Float32Array(n)
       for(let j=0;j<n;j++)samples[n-1-j]=dot(m.incident,j,fir)
       return samples
@@ -197,6 +210,9 @@ export class RadiationMap{
  }
  disk(i=this.up):DiskSound|null{
    if(!this.valid||!Number.isInteger(i)||i<0||i>=this.width)return null
+   // In a chamber, only the rim has an integrated weak traction. A
+   // circular disk elsewhere can cross multiple solid inner surfaces.
+   if(this.chamber)return i===this.up?this.chamber.disk(this):null
    const area=Math.PI*(this.radii[i]*.001)**2
    let pressure=0,flow=0,power=0
    for(let j=0;j<this.radial;j++){

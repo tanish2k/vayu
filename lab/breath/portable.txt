@@ -1,0 +1,77 @@
+VĀYU    /    ONE BREATH
+A private listening experiment
+
+Unzip the folder before opening the two pages. Keep them together. Use a
+desktop browser with WebGL 2 and Web Audio. Start with headphones at a
+comfortable volume.
+
+01   Listen blind
+
+Open listen/index.html first. Choose Open bell (16 pairs, about four
+minutes) or With mutes (8 pairs, about two minutes). Each pair has one
+real trumpet and one simulation. Press A or B to hear either take, or
+choose Play both. Listen to the end of both takes, pick the real player
+and optionally give your confidence. You can replay either take.
+
+The answer key appears when the set ends. Save results downloads a JSON
+file to your device. Choices stay in the tab and disappear on reload.
+There is no upload or microphone capture. For a first impression, finish
+the blind sets before opening the labelled comparisons.
+
+02   Compare recordings
+
+Choose Compare recordings. There are two short SWAM comparisons, a
+reconstruction of a real F4, three rising-fourth exercises, and all the
+blind pairs with labels. Choose Attack, Sustain or Release on a full note,
+or pick one step of a climb. Turn on Repeat and choose Play both to hear
+the same passage alternate. Press Escape to stop. The pitch and level
+charts follow playback. Open Read the measurements to compare pitch and
+level at the same moment in both takes. Play any reconstruction live in VĀYU.
+
+Four-comparisons.wav is a 40-second listening copy. Each pair starts
+with the human recording, followed by the same gesture rendered by VĀYU.
+
+                     Real player       VĀYU
+Iowa F4                 0.00 s         5.50 s
+Straight               12.00 s        16.50 s
+Cup                    21.50 s        26.00 s
+Stemless Harmon        31.50 s        35.75 s
+
+Only playback of the two SWAM reference excerpts needs internet access.
+It requests Audio Modeling’s published Ostinato Largo demo by S. Lucato
+from Audius. The demo is a mix. No SWAM software or audio is included.
+Links to further reading and source credits also need a connection.
+
+03   Play live
+
+Open Vayu.html and choose Playlist, then One breath. Choose a concert
+pitch and a phrasing. Try F4 with Soft tongue, then Air first. Under
+From recordings, F4, B4 and E5 open the three matched studies. Fit a
+straight, cup or Harmon mute. Turn off Let the player adjust to keep the
+player’s movements identical as you change the bell. With a mute fitted,
+Hear rising fourths plays the seven-note exercise.
+
+Play it yourself returns to the instrument with your selected bell. Hold
+and drag, or play with A and use J, K and L for the valves. Record saves
+gestures and the chosen mute. Use the three-dot menu in Replay to download
+the gestures. This edition has its own take library. Open saved gesture
+files here to bring in existing performances. Reopen muted takes in this
+edition. Downloads remain available even if you clear browser data.
+
+Choose Inspect, then Bell and Flow. Drag the probe along the instrument
+or into a mute to see the air move. T toggles slow motion, with arrows
+showing the direction of the air in the section.
+
+The stage synthesises the sound from the player’s movements. The listening
+room uses level-matched clips so the source stays hidden. The two original
+compositions and four studies retain their release gestures and audio.
+
+Credits and method
+
+Recordings & method in the listening room identifies the players, source
+files, licences and edits. Its three adapted interval excerpts by Ovinus
+Real remain under CC BY-SA 4.0. The untransposed TinySOL comparison clips
+are under CC BY 4.0. The other comparison sets come from the University of
+Iowa Musical Instrument Samples and VSCO 2 Community Edition. The stage
+notebook includes the original VĀYU credits and asset notices. See the
+Licences folder for the included library and font notices.

@@ -1,0 +1,119 @@
+{
+  "seeds": [
+    32748,
+    213027,
+    84043
+  ],
+  "median": {
+    "real-iowa": {
+      "n": 31,
+      "attack": 32.0,
+      "release": 310.0,
+      "slowPitch": 1.9279,
+      "slowLevel": 0.3455,
+      "slowColour": 0.088,
+      "midPitch": 0.7913,
+      "midLevel": 0.0999,
+      "centroid": 1217.6855
+    },
+    "real-sol": {
+      "n": 28,
+      "attack": 86.5,
+      "release": 304.0,
+      "slowPitch": 1.6639,
+      "slowLevel": 0.3165,
+      "slowColour": 0.242,
+      "midPitch": 0.5048,
+      "midLevel": 0.0702,
+      "centroid": 836.2377
+    },
+    "before": {
+      "n": 93,
+      "attack": 64.0,
+      "release": 198.0,
+      "slowPitch": 1.7248,
+      "slowLevel": 0.2658,
+      "slowColour": 0.1226,
+      "midPitch": 0.4802,
+      "midLevel": 0.0839,
+      "centroid": 798.5383
+    },
+    "after": {
+      "n": 93,
+      "attack": 47.0,
+      "release": 344.0,
+      "slowPitch": 2.0614,
+      "slowLevel": 0.3432,
+      "slowColour": 0.1678,
+      "midPitch": 0.5811,
+      "midLevel": 0.0969,
+      "centroid": 799.7606
+    }
+  },
+  "paired": {
+    "iowa": {
+      "notes": 31,
+      "before": {
+        "attack": 41.0,
+        "release": 107.0,
+        "slowPitch": 0.6548,
+        "slowLevel": 0.0981,
+        "slowColour": 0.0842,
+        "midPitch": 0.3808,
+        "midLevel": 0.0327,
+        "centroid": 430.4511
+      },
+      "after": {
+        "attack": 23.0,
+        "release": 76.0,
+        "slowPitch": 0.6811,
+        "slowLevel": 0.1123,
+        "slowColour": 0.0981,
+        "midPitch": 0.3091,
+        "midLevel": 0.0324,
+        "centroid": 429.2152
+      }
+    },
+    "sol": {
+      "notes": 28,
+      "before": {
+        "attack": 48.0,
+        "release": 105.5,
+        "slowPitch": 0.8275,
+        "slowLevel": 0.1342,
+        "slowColour": 0.1445,
+        "midPitch": 0.1678,
+        "midLevel": 0.0298,
+        "centroid": 55.9545
+      },
+      "after": {
+        "attack": 60.5,
+        "release": 75.5,
+        "slowPitch": 0.8439,
+        "slowLevel": 0.1196,
+        "slowColour": 0.141,
+        "midPitch": 0.1497,
+        "midLevel": 0.0242,
+        "centroid": 57.3468
+      }
+    }
+  },
+  "muted": {
+    "straight": {
+      "notes": 8,
+      "cents": 0.4094,
+      "centroid": 361.5374,
+      "h2": 4.3637,
+      "h3": 3.3811,
+      "slowLevel": 0.651
+    },
+    "harmon": {
+      "notes": 8,
+      "cents": 3.0492,
+      "centroid": 335.8613,
+      "h2": 6.2913,
+      "h3": 11.5222,
+      "slowLevel": 0.3878
+    }
+  }
+}

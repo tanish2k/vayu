@@ -3,13 +3,19 @@ import {defaults} from './hands'
 import {Prism,type Sends} from './prism'
 
 export type Move=Extract<Event,{type:'pose'}>&{ventilate?:boolean}
+export const mutes=['straight','cup','harmon'] as const
+export type Mute=typeof mutes[number]
 export type Reprise={
+ mute?:Mute
  title:string,seed:number,base:Pose,duration:number,moves:[number,Move][],automatic?:boolean,prism?:Sends,recital?:boolean
 }
-export type Message=Move|Extract<Event,{type:'reset'|'volume'}>|
+type Reset=Extract<Event,{type:'reset'}>&{mute?:Mute}
+export type Message=Move|Reset|Extract<Event,{type:'volume'}>|
   {type:'view',value:boolean}|{type:'monitor',value:boolean}|{type:'play',score:Reprise}|
   {type:'pause',value:boolean}|{type:'breathe',value:boolean}|{type:'solo',value:boolean}
 export interface Sensor extends WasmVoice{
+ mute?(model:number):number
+ ringing?():number
  recital(active:number):void
  both(active:number):void
  sensorCount():number
@@ -58,6 +64,7 @@ export class Session{
   private insert?:Prism
   private nextInsert?:Prism
   private prepareRecital=false
+  private prepareMute=0
   constructor(module:WebAssembly.Module){
     this.v=new Performer(module,keys)
     this.e=this.v.e as Sensor
@@ -75,11 +82,11 @@ export class Session{
   send(m:Message){
     if(m.type==='play'){
        const b=m.score
-       this.send({type:'reset',values:{...b.base},seed:b.seed})
+       this.send({type:'reset',values:{...b.base},seed:b.seed,mute:b.mute})
        if(!this.v.holding)this.v.fade=0
        this.scriptedBreath=b.automatic
        this.score=b
-       this.prepareRecital=!!b.recital
+       this.prepareRecital=!!b.recital||!!b.mute
        this.nextInsert=b.prism?.length?new Prism(b.prism):undefined
        this.stopAt=b.duration
     }else if(m.type==='solo')this.nextInsert?.isolate(m.value)
@@ -94,9 +101,12 @@ export class Session{
     }else if(m.type==='pause'){
        this.paused=m.value;this.target=m.value?0:1
     }else if(m.type==='reset'){
+       const insert=m.mute===undefined?0:1+mutes.indexOf(m.mute)
+       if(m.mute!==undefined&&(!insert||!this.e.mute))throw Error('This take needs a compatible bell insert')
        this.scriptedBreath=undefined
        this.nextInsert=undefined
-       this.prepareRecital=false
+       this.prepareRecital=!!insert
+       this.prepareMute=insert
        this.score=undefined;this.move=0;this.paused=false;this.target=1;this.pending.length=0
        this.resting=!m.values.pressure&&!m.values.inhale&&!m.values.seal;this.idle=false;this.relax=-1.03*rate;this.nextBreath=0
        this.period=0
@@ -163,6 +173,10 @@ export class Session{
          // The old take may still have 480 samples of fade left at the
          // time of the request. Enable this only after the native reset.
          if(this.prepareRecital){this.e.recital(1);this.prepareRecital=false}
+         if(this.prepareMute){
+            this.e.mute!(this.prepareMute)
+            this.prepareMute=0
+         }
          this.insert=this.nextInsert
          if(this.pending.length){
            for(const action of this.pending)this.arm(action)

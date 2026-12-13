@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#120e0c">
+<meta name="referrer" content="no-referrer">
+<title>Listening room · VĀYU</title>
+<link rel="icon" href="data:,">
+<style>/*STYLES*/</style>
+</head>
+<body>
+<header>
+  <a class="stage" id="stage" href="/vayu#breath"><span class="mark">VĀYU</span><span>Back to the stage</span></a>
+  <nav aria-label="Listening room">
+    <a id="blindLink" href="#blind">Blind test</a>
+    <a id="compareLink" href="#compare">Compare recordings</a>
+  </nav>
+</header>
+<main id="room" tabindex="-1"></main>
+<p role="status" id="notice"></p>
+<footer>
+  <div class="footline">
+    <span class="mono">VĀYU &nbsp; / &nbsp; Listening room</span>
+    <button type="button" id="sources">Recordings &amp; method</button>
+  </div>
+  <dialog id="credits" aria-labelledby="methodHeading">
+    <form method="dialog"><button aria-label="Close notes">×</button></form>
+    <h2 id="methodHeading">Recordings &amp; method</h2>
+    <p>Each blind pair has one recording of a person playing a trumpet and one render from VĀYU’s physical model. The model receives gestures only. These listening clips are rendered ahead of time to hide the source, match the loudness and keep replay instant. On stage, VĀYU plays the gestures live.</p>
+    <h3>Open trumpet</h3>
+    <p>The complete B♭ trumpet notes are from the <a href="https://theremin.music.uiowa.edu/MISBbtrumpet.html">University of Iowa Musical Instrument Samples</a>, created by Lawrence Fritts. Aren Van Houzen played a Bach 180S37 in the anechoic chamber, recorded by Jean-Paul Perrotte on May 16, 2003. We use the non-vibrato pianissimo scales, with the microphone five feet away.</p>
+    <p>The sustained C trumpet notes are untransposed pianissimo excerpts from <a href="https://doi.org/10.5281/zenodo.3685367">TinySOL</a> by Carmine-Emanuele Cella, Daniele Ghisi, Vincent Lostanlen, Fabien Lévy, Joshua Fineberg and Yan Maresz, 2020, under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. The model always plays a B♭ trumpet at the same concert pitch.</p>
+    <h3>Muted trumpet</h3>
+    <p>The straight and Harmon sustains in the blind test come from <a href="https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e/Brass/Trumpet">Versilian Studios Chamber Orchestra 2, Community Edition</a>, sustain layer 1, round robin 1, under <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a>.</p>
+    <p>In the labelled comparisons, Ovinus Real plays rising fourths on B♭ trumpet with a <a href="https://commons.wikimedia.org/wiki/File:Straight_mute_trumpet_demo.ogg">straight mute</a>, a <a href="https://commons.wikimedia.org/wiki/File:Cup_mute_trumpet_demo.ogg">cup mute</a> and a <a href="https://commons.wikimedia.org/wiki/File:Harmon_no_stem_trumpet_demo.ogg">stemless Harmon</a>. The three excerpts, recorded in 2020, are trimmed, high-pass filtered, resampled, faded and level matched. These adapted excerpts retain the <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> licence. We use eight short windows inside each note to measure pitch and harmonic centre.</p>
+    <h3>How we compare</h3>
+    <p>Both sides use mono at 48 kHz, the same 45 Hz high-pass, the same short fades and a fixed gain per clip to −24 LUFS. No pitch correction, time stretching, compression or added noise. Full notes are aligned at 24 dB below the body. The other pairs use the middle 2.8 seconds. Instrument, player, room and microphone differences can all be audible.</p>
+    <p>The open test balances the original and experimental gestures within each library. Every group of four has the human twice in A and twice in B. The muted test uses the new player only. Choices stay in this tab until you explicitly export them. A short session describes one listener’s choices, without establishing equivalence or superiority.</p>
+    <h3>Reconstructing the recordings</h3>
+    <p>The fitted Iowa F4 is an additional labelled example. Its slide position, lip movement and breath follow the recording. The blind test uses the standard note settings.</p>
+    <p>Two short passages from Audio Modeling’s <a href="https://audius.co/audiomodeling/swam-trumpets-ostinato-largo-2025-demo-by-s-lucato">SWAM Trumpets · Ostinato Largo, 2025</a> by S. Lucato are available on demand via Audius. This is a published mix. It may contain other instruments and processing. VĀYU recreates the dominant note with its own trumpet and a virtual listener. The demo is excluded from the blind test and is never bundled here.</p>
+    <p>We measure the fundamental near the intended pitch and power in harmonic bands up to 7.8 kHz. Values describe the middle two seconds of the real-trumpet pairs or the central portion of a short demo gesture. The harmonic plots show level relative to the fundamental. A close match on these measures can still sound quite different.</p>
+    <form method="dialog"><button class="outline">Done</button></form>
+  </dialog>
+</footer>
+<!--PCM-->
+<script type="module">
+const data=/*DATA*/
+/*LOGIC*/
+</script>
+</body>
+</html>

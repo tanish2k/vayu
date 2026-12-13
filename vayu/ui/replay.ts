@@ -4,6 +4,7 @@ import {Takes,type Take} from './takes'
 import {studies} from '../etudes'
 import {programme,performanceScore} from '../performance/programme'
 import {Playlist} from './playlist'
+import {BreathPanel} from './breath'
 import {rate,type Reprise} from '../../engine/session'
 import {readScore,storeScore} from '../../engine/recording'
 import type {Engine} from '../../engine/audio'
@@ -42,6 +43,8 @@ function save(data:Blob,name:string){
 }
 export class Replay{
  playlist:Playlist
+ breath?:BreathPanel
+ private study?:Take
  private both=false
  store=new Takes()
  private builtins:Take[]=[]
@@ -64,6 +67,17 @@ export class Replay{
        this.select(-studies.length-index,true,both)
     },()=>{
        this.dismiss();this.pad.release()
+    })
+    if(VAYU_BREATH)this.breath=new BreathPanel(this.playlist,score=>{
+       enter()
+       this.repeat=false
+       this.study={id:-studies.length-programme.length,score}
+       this.list()
+       this.select(this.study.id,true)
+    },mute=>{
+       if(!audio.fit(mute)){this.show('Stop recording to change the bell');return}
+       pad.ui.mode('play')
+       this.show('Hold and drag to play · J K L for the valves')
     })
     el('more').setAttribute('aria-controls','options')
     this.choice.onchange=()=>{
@@ -105,6 +119,7 @@ export class Replay{
           if(file.size>32*1024*1024)throw Error()
           const q=readScore(await file.text())
           if(q.base.horn<.5||q.base.source!==0||!q.base.lining)throw Error()
+          if(q.mute&&!VAYU_BREATH){this.show('Open muted takes in the breath study');return}
           await this.keep(q,true)
        }catch{this.show('Choose a B♭ trumpet gesture file')}
     }
@@ -116,7 +131,8 @@ export class Replay{
     }
     audio.onSave=score=>void this.keep(score)
     this.store.list().then(rows=>{
-       this.mine=[...this.mine,...rows.filter(row=>!this.mine.some(q=>q.id===row.id))].sort((x,y)=>y.id-x.id)
+       const usable=rows.filter(row=>(VAYU_BREATH||!row.score.mute)&&!this.mine.some(q=>q.id===row.id))
+       this.mine=[...this.mine,...usable].sort((x,y)=>y.id-x.id)
        this.recording=this.mine.length
        this.list()
     }).catch(()=>{})
@@ -127,6 +143,7 @@ export class Replay{
        this.list()
     }
     const index=-this.current-studies.length
+    if(this.study?.id===this.current)return this.study
     if(programme[index])return {id:this.current,score:performanceScore(index)}
     return this.mine.find(q=>q.id===this.current)??this.builtins[-this.current]??this.builtins[0]
  }
@@ -142,6 +159,7 @@ export class Replay{
    pieces.label='Playlist'
    programme.forEach((w,i)=>pieces.appendChild(new Option(w.title+'　'+duration(w.seconds),String(-studies.length-i))))
    o.appendChild(pieces)
+   if(this.study)o.appendChild(new Option(this.study.score.title,String(this.study.id)))
    for(const group of [this.builtins,this.mine]){
       if(!group.length)continue
       const g=document.createElement('optgroup')
@@ -234,6 +252,7 @@ export class Replay{
     txt(el('solo'),a.solo?'Restore live harmonies':'Hear trumpet alone')
     this.cue.hidden=this.d.mode!=='replay'
     el('chapter').hidden=true
+    if(this.d.mode==='play'&&a.bell)this.breath?.manual(a.bell)
     if(this.cue.hidden)this.dismiss()
     el('inspectPlay').hidden=!this.d.studying||!a.replay&&!this.ended
     active(el('again'),this.repeat)
@@ -252,6 +271,7 @@ export class Replay{
     const a=this.audio,score=this.take().score
     const at=this.ended?score.duration:a.replay&&a.telemetry.data?.replay?Math.min(score.duration,a.elapsed):0
     this.playlist.show(a.replay?-this.current-studies.length:-1,at/rate,a.paused,this.both&&!this.repeat,a.solo)
+    this.breath?.caption(this.study?.id===this.current?score:undefined)
     const p=el('progress')
     p.style.setProperty('--played',(at/score.duration*100).toFixed(2)+'%')
     p.setAttribute('aria-valuenow',String(Math.round(at/score.duration*100)))

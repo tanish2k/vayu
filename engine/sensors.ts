@@ -5,6 +5,7 @@ import {brass} from './brass/trumpet'
 
 export interface FrameData{
  sensors:Float32Array
+ ringing?:Float32Array
  frames:number
  drops:number
  epoch?:number
@@ -73,6 +74,7 @@ export class Telemetry{
     s.locked=m[e+1]>.5&&!s.transient
     s.bellPressure=m[gauges.aperture];s.cupPhase=m[e+2];s.mouthPhase=m[e+3]
     s.radiator=m[gauges.beam]
+    s.ringing=packet.ringing
     s.incident.set(m.subarray(gauges.beam+1,gauges.count))
     s.collision=m[e+20];s.power=m[e+22]
     s.delay=m[taps+240];s.post=m[taps+241]
@@ -134,6 +136,7 @@ export class Telemetry{
     for(const k of instant)to[k]=s[k]
     for(let j=0;j<3;j++)to.press[j]=s.press[j]
     to.meters=s.meters
+    to.ringing=s.ringing
     to.locked=s.locked;to.instrument=s.instrument;to.radiator=s.radiator;to.incident.set(s.incident);to.boreFluxSites=s.boreFluxSites
     to.nostrils[0]=s.nostrils[0];to.nostrils[1]=s.nostrils[1]
     to.borePressure.set(s.borePressure);to.boreFlow.set(s.boreFlow)

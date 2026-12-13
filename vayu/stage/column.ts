@@ -212,7 +212,7 @@ export class Column{
    this.mat.uniforms.probe.value=+trace
    this.mat.uniforms.strength.value=light
    this.mat.uniforms.slide.value=s.slide
-   this.mat.uniforms.flared.value=+(s.radiator===1)
+   this.mat.uniforms.flared.value=+(s.radiator===1||!!this.radiation?.field.chamber)
    this.radiation?.light(light,trace,s.slow)
  }
 }

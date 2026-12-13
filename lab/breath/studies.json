@@ -1,0 +1,339 @@
+{
+  "echo-71": {
+    "source": {
+      "start": 0.456,
+      "end": 1.68,
+      "cents": 4.46,
+      "spread": 11.69,
+      "centroid": 728.4,
+      "levelSD": 2.45,
+      "fraction": 0.98,
+      "partials": [
+        -3.91,
+        -12.87,
+        -17.76,
+        -26.75,
+        -32.87
+      ]
+    },
+    "vayu": {
+      "cents": 4.24,
+      "spread": 10.38,
+      "centroid": 722.7,
+      "levelSD": 2.16,
+      "fraction": 0.997,
+      "partials": [
+        -3.24,
+        -12.03,
+        -17.58,
+        -23.41,
+        -32.33
+      ],
+      "tracking": {
+        "used": 36,
+        "total": 39,
+        "step": 30,
+        "cents": {
+          "median": 4.0,
+          "p90": 9.4
+        },
+        "dB": {
+          "median": 1.0,
+          "p90": 2.3
+        }
+      }
+    }
+  },
+  "echo-76": {
+    "source": {
+      "start": 207.425,
+      "end": 208.825,
+      "cents": -4.83,
+      "spread": 3.28,
+      "centroid": 1639.9,
+      "levelSD": 1.22,
+      "fraction": 0.987,
+      "partials": [
+        -2.13,
+        4.58,
+        -7.58,
+        -16.7,
+        -19.99
+      ]
+    },
+    "vayu": {
+      "cents": -4.69,
+      "spread": 3.3,
+      "centroid": 1624.3,
+      "levelSD": 1.03,
+      "fraction": 0.997,
+      "partials": [
+        -1.3,
+        1.39,
+        -2.99,
+        -11.75,
+        -19.94
+      ],
+      "tracking": {
+        "used": 44,
+        "total": 45,
+        "step": 30,
+        "cents": {
+          "median": 0.5,
+          "p90": 1.2
+        },
+        "dB": {
+          "median": 0.55,
+          "p90": 1.6
+        }
+      }
+    }
+  },
+  "echo-65": {
+    "source": {
+      "attack": 42,
+      "release": 389,
+      "sounding": 4433,
+      "cents": -18.63,
+      "spread": 2.99,
+      "centroid": 1342.0,
+      "levelSD": 0.28,
+      "fraction": 0.999,
+      "partials": [
+        5.82,
+        11.68,
+        15.66,
+        11.61,
+        -0.23
+      ]
+    },
+    "vayu": {
+      "attack": 43,
+      "release": 389,
+      "sounding": 4433,
+      "cents": -18.64,
+      "spread": 2.77,
+      "centroid": 1342.7,
+      "levelSD": 0.26,
+      "fraction": 0.999,
+      "partials": [
+        2.99,
+        10.26,
+        13.14,
+        9.49,
+        0.71
+      ],
+      "tracking": {
+        "used": 88,
+        "total": 96,
+        "step": 50,
+        "cents": {
+          "median": 1.5,
+          "p90": 3.9
+        },
+        "dB": {
+          "median": 0.1,
+          "p90": 0.7
+        }
+      }
+    }
+  },
+  "fourths-straight": {
+    "source": {
+      "notes": [
+        {
+          "cents": 18.67,
+          "centroid": 2118.3
+        },
+        {
+          "cents": 33.65,
+          "centroid": 2809.9
+        },
+        {
+          "cents": 19.42,
+          "centroid": 3140.7
+        },
+        {
+          "cents": 23.31,
+          "centroid": 2515.0
+        },
+        {
+          "cents": 29.24,
+          "centroid": 1222.5
+        },
+        {
+          "cents": 27.27,
+          "centroid": 2807.6
+        },
+        {
+          "cents": 8.6,
+          "centroid": 2507.3
+        }
+      ]
+    },
+    "vayu": {
+      "notes": [
+        {
+          "cents": 17.9,
+          "centroid": 2057.8
+        },
+        {
+          "cents": 34.33,
+          "centroid": 2271.6
+        },
+        {
+          "cents": 18.53,
+          "centroid": 2876.0
+        },
+        {
+          "cents": 23.81,
+          "centroid": 2514.2
+        },
+        {
+          "cents": 28.6,
+          "centroid": 1241.9
+        },
+        {
+          "cents": 26.8,
+          "centroid": 2334.1
+        },
+        {
+          "cents": 8.87,
+          "centroid": 2446.7
+        }
+      ]
+    }
+  },
+  "fourths-cup": {
+    "source": {
+      "notes": [
+        {
+          "cents": 23.77,
+          "centroid": 1095.8
+        },
+        {
+          "cents": 39.41,
+          "centroid": 1188.9
+        },
+        {
+          "cents": 24.83,
+          "centroid": 1202.7
+        },
+        {
+          "cents": 24.8,
+          "centroid": 915.0
+        },
+        {
+          "cents": 6.44,
+          "centroid": 1151.4
+        },
+        {
+          "cents": 11.48,
+          "centroid": 2135.8
+        },
+        {
+          "cents": 12.49,
+          "centroid": 1902.4
+        }
+      ]
+    },
+    "vayu": {
+      "notes": [
+        {
+          "cents": 23.63,
+          "centroid": 1095.6
+        },
+        {
+          "cents": 39.92,
+          "centroid": 1177.7
+        },
+        {
+          "cents": 23.36,
+          "centroid": 1013.4
+        },
+        {
+          "cents": 24.23,
+          "centroid": 934.3
+        },
+        {
+          "cents": 5.88,
+          "centroid": 1082.2
+        },
+        {
+          "cents": 12.2,
+          "centroid": 2100.2
+        },
+        {
+          "cents": 11.98,
+          "centroid": 1870.6
+        }
+      ]
+    }
+  },
+  "fourths-harmon": {
+    "source": {
+      "notes": [
+        {
+          "cents": 18.83,
+          "centroid": 650.6
+        },
+        {
+          "cents": 32.97,
+          "centroid": 744.8
+        },
+        {
+          "cents": 34.24,
+          "centroid": 2585.2
+        },
+        {
+          "cents": 14.46,
+          "centroid": 4089.1
+        },
+        {
+          "cents": 16.41,
+          "centroid": 4456.6
+        },
+        {
+          "cents": 4.56,
+          "centroid": 5532.4
+        },
+        {
+          "cents": 26.61,
+          "centroid": 5050.6
+        }
+      ]
+    },
+    "vayu": {
+      "notes": [
+        {
+          "cents": 16.91,
+          "centroid": 252.8
+        },
+        {
+          "cents": 9.53,
+          "centroid": 662.9
+        },
+        {
+          "cents": 12.47,
+          "centroid": 2624.4
+        },
+        {
+          "cents": 13.78,
+          "centroid": 4085.9
+        },
+        {
+          "cents": 0.61,
+          "centroid": 3825.0
+        },
+        {
+          "cents": 3.72,
+          "centroid": 5213.1
+        },
+        {
+          "cents": 28.93,
+          "centroid": 4491.0
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,76 @@
+/* The panel lives inside the existing playlist dialog. */
+#programme.breath-open{
+ width:min(28.8em,100vw - var(--left) - var(--right));
+ max-height:calc(100dvh - var(--upper) - var(--lower) - 6.2em);
+ top:calc(var(--upper) + 4.72em);
+ transform:none;
+ padding:1.18em 1.52em 1.23em;
+ background:linear-gradient(131deg,#30231afa,#100e0dfc 89%)
+}
+#programme.breath-open>:not(#breathPanel){display:none}
+#breathPanel.echo :is(#bellChoices,#bellDescription,#breathControls,#playerAdjusts){display:none}
+#echoInfo{grid-column:2;font-size:.93em}
+#editBreath{display:flex;align-items:center;gap:.3em;color:var(--aqua);margin:1.15em 0}
+#editBreath .icon{width:1em;height:1em}
+#toBreath{display:flex;width:100%;border-top:1px solid #ffe1ba42;margin-top:1.25em;padding:.96em 0 0;justify-content:space-between}
+#toBreath span,#toSongs,#changeBreath,.lab-links a{display:flex;align-items:center;gap:.28em;color:var(--light);font-size:.86em}
+#toBreath span{color:var(--aqua)}
+:is(#toBreath,#toSongs,#changeBreath,.lab-links) .icon{width:1.04em;height:1.04em}
+#changeBreath{width:max-content;pointer-events:auto!important;min-height:2.2em;padding:0 .8em;border:1px solid #ffefcf66;border-radius:2em;background:#180f0ba1}
+#leaveBreath{width:2.25em;height:2.25em;border-radius:50%;margin-right:-.5em}
+#leaveBreath:hover{background:#fdf7e91a}
+#programme #breathTitle{font:480 1.86em/1.16 Manrope,sans-serif;margin:.22em 0 .24em;letter-spacing:-.041em}
+#crossSection{position:relative;display:flex;justify-content:center;margin:0 auto .74em;background:radial-gradient(ellipse at center,#513d282b,transparent 68%)}
+#crossSection svg{height:clamp(74px,14vh,150px);max-width:100%;fill:#f6c879;overflow:visible}
+#crossSection .axis{stroke:#e1c49a54;stroke-dasharray:3 5;stroke-width:1}
+#crossSection .brass{fill:none;stroke:#f7c781;stroke-width:2.3;stroke-linecap:round}
+#crossSection .alloy{stroke:var(--aqua);fill:#31e4e2;stroke-width:.76;stroke-linejoin:round}
+#crossSection .seal{fill:#b69874}
+#bellChoices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:3px;border-radius:.73em;background:#0004;border:1px solid #fff2cf34}
+#bellChoices button{font-size:.88em;line-height:2.72;border-radius:.6em;color:#ffefdaaa;font-weight:550}
+#bellChoices button:hover{color:var(--milk);background:#fff3d011}
+#bellChoices button[aria-pressed=true]{color:var(--light);background:#72e2df21;box-shadow:inset 0 0 0 1px #75efeb63}
+#breathPanel #bellDescription{margin:.64em 0 .9em;font-size:.89em;line-height:1.43;min-height:2.9em}
+#toFourths{display:flex;align-items:center;gap:.25em;color:var(--aqua);font-size:.86em;margin:-.35em 0 .8em;padding:.32em 0}
+#toFourths .icon{width:1.1em;height:1.1em}
+#breathControls{display:grid;grid-template-columns:1fr 1.25fr;gap:.9em}
+#breathControls label{color:var(--pale);font-size:.83em}
+#breathControls span{position:relative;display:block;margin-top:.36em;font-size:1.15em;color:var(--milk)}
+#breathControls select{display:block;background:#fffbec08;padding:.55em .8em;width:100%;border:1px solid #fff0d347;border-radius:.57em}
+#breathControls .icon{position:absolute;right:.81em;top:calc(50% - .55em);transform:rotate(180deg);width:1.05em;height:1.05em}
+#breathControls option{background:var(--ink)}
+#echoNotes{display:flex;align-items:center;gap:.47em;margin:1.05em 0 1.12em;font-size:.89em}
+#echoNotes span{color:var(--pale);margin-right:auto}
+#echoNotes button{min-width:3.25em;height:2.68em;border:1px solid #a8fffa42;border-radius:2em;color:var(--aqua)}
+#echoNotes button:hover{background:#74efee16;border-color:var(--aqua)}
+#playerAdjusts{display:flex;align-items:center;gap:.85em;margin:1.01em 0;cursor:pointer;font-size:.92em}
+#playerAdjusts input{appearance:auto;width:1.16em;height:1.16em;accent-color:var(--aqua);cursor:pointer}
+#playerAdjusts small{display:block;font-size:.89em;color:var(--pale);margin-top:.2em}
+#playerAdjusts:has(input:disabled){opacity:.65;cursor:default}
+#playBreath{background:var(--milk);width:100%;border-radius:2em;padding:.75em;font-weight:670;color:#201507;text-shadow:none;gap:.52em}
+#playBreath .icon{width:1em;height:1em;stroke:none;fill:currentColor}
+#playBreath:hover{background:var(--light)}
+.breath-actions{display:flex;align-items:stretch;gap:.58em;font-size:.92em}
+#fitBell{white-space:nowrap;padding:.62em 1em;border:1px solid #ffefcf5e;border-radius:2em}
+#fitBell:hover{color:var(--aqua);border-color:var(--aqua)}
+#breathPanel.echo #fitBell{display:none}
+.lab-links{display:flex;gap:.35em;align-items:center;justify-content:space-between;padding-top:.82em}
+.lab-links a{text-decoration:none;padding:.3em 0}
+.lab-links a:hover,#toSongs:hover,#changeBreath:hover{color:var(--aqua)}
+.lab-links a:focus-visible{outline:1px solid var(--aqua);outline-offset:2px}
+@media(max-height:735px),(max-width:490px){
+ #programme.breath-open{font-size:14px;top:calc(var(--upper) + .85em);max-height:calc(100dvh - var(--upper) - var(--lower) - 1.7em);padding:1em 1.18em}
+ #breathPanel #bellDescription{margin-bottom:.65em}
+ #crossSection svg{height:min(12vh,100px)}
+}
+@media(max-height:520px) and (min-width:610px){
+ #programme.breath-open{width:min(47em,100vw - 2 * var(--gap))}
+ #breathPanel{display:grid;grid-template-columns:1fr 1fr;column-gap:1.8em;align-items:center}
+ #breathPanel .programme-head,#breathTitle{grid-column:1/-1}
+ #crossSection{grid-area:3/1/5/2}
+ #crossSection svg{height:95px}
+ #bellChoices{grid-area:5/1}
+ #breathPanel #bellDescription{grid-area:6/1}
+ #toFourths{grid-area:7/1}
+ #breathControls,#playerAdjusts,#echoNotes,.breath-actions,.lab-links{grid-column:2}
+}

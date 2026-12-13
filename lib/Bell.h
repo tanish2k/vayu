@@ -87,6 +87,9 @@ struct Bell {
         return s;
         #endif
     }
+#ifdef SOTTO_CAVITY
+    #include "Cavity.inc"
+#endif
     double sample(int j)const{
 #ifdef SOTTO_FLUX
         // A direct wave at the inlet needs a causal response.
@@ -96,6 +99,9 @@ struct Bell {
         const float *x=input+head;
         double p=dot<len>(x,now+at);
         if(portion<1.)p=mix(dot<len>(x,old+at),p,smooth(portion));
+#ifdef SOTTO_CAVITY
+        if(cavity.weights)p+=cavity.pressure(j+1);
+#endif
         return p;
     }
     double send(double v){
@@ -104,6 +110,12 @@ struct Bell {
         if(portion<1.)portion=fmin(1.,portion+dt/.031);
         double r=dot<tail>(input+head,now);
         if(portion<1.)r=mix(dot<tail>(input+head,old),r,smooth(portion));
+#ifdef SOTTO_CAVITY
+        if(cavity.weights){
+            cavity.tick(input[head+Cavity::delay]);
+            r+=cavity.pressure(0);
+        }
+#endif
         axial=sample(0);
         degree+=.0021*(sight-degree);
         int j=degree>=views-1?views-2:int(degree);

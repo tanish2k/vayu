@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto'
 import {gzipSync} from 'node:zlib'
 import {readFileSync,writeFileSync,mkdirSync,cpSync,existsSync} from 'node:fs'
 import {join,basename} from 'node:path'
-import {bundle} from './engine.mjs'
+import {bundle,breath,instruments} from './engine.mjs'
 
 const text=path=>readFileSync(path,'utf8')
 const fill=(source,name,data)=>source.replace('<!--'+name+'-->',()=>data)
@@ -12,7 +12,7 @@ const base='/vayu'
 const digest=(data)=>createHash('sha256').update(data)
 const id=data=>digest(data).digest('hex').slice(0,16)
 const hash=data=>'sha256-'+digest(data).digest('base64')
-const dir='build/web'+base
+const dir=(breath?'build/breath':'build/web')+base
 const file='a'
 const path=name=>join(dir,file,name)
 const url=name=>base+'/'+file+'/'+name
@@ -35,6 +35,16 @@ export async function frame(mark,styles,script='',plan=null){
 export async function hosted(mark,styles,define){
    mkdirSync(join(dir,file),{recursive:true})
    const assets=[]
+   // The optional observations have no role at startup or in making sound.
+   // A hosted performance only requests the field for a fitted mute.
+   const fields={},optional=[]
+   if(breath)for(const kind of ['straight','cup','harmon']){
+      const data=readFileSync('engine/bell/mutes/'+kind+'.gz')
+      const name='field-'+kind+'-'+id(data)+'.bin'
+      writeFileSync(path(name),data)
+      optional.push(name)
+      fields[kind]={url:url(name),integrity:hash(data)}
+   }
    // Preserve the original textures for local renders. Keep the web
    // resolution, and retain 4:4:4 sampling on both tangent-space normals.
    const {default:sharp}=await import('sharp')
@@ -61,7 +71,8 @@ export async function hosted(mark,styles,define){
          })
       }
    }
-   const mod=(await build({entryPoints:['vayu/main.ts'],plugins:[plugin],bundle:true,define,
+   const mod=(await build({entryPoints:['vayu/main.ts'],plugins:[...instruments,plugin],bundle:true,
+      define:{...define,VAYU_FIELDS:JSON.stringify(fields)},
       write:false,minify:true,charset:'utf8',format:'iife',platform:'browser',target:['chrome113','safari17'],
       loader:{'.glsl':'text'},legalComments:'none'})).outputFiles[0].contents
    const name='play-'+id(mod)+'.js'
@@ -69,12 +80,12 @@ export async function hosted(mark,styles,define){
    assets.sort((p,q)=>q.size-p.size||p.id.localeCompare(q.id))
    const plan={assets,code:url(name),integrity:hash(mod)}
    const html=await frame(mark,styles,'',plan)
-   const live=[name,...assets.map(a=>basename(a.url))]
+   const live=[name,...assets.map(a=>basename(a.url)),...optional]
    writeFileSync(join(dir,'index.html'),html)
-   writeFileSync('build/web-manifest.json',JSON.stringify(live,null,2))
+   writeFileSync(breath?'build/breath/manifest.json':'build/web-manifest.json',JSON.stringify(live,null,2))
    for(const k of ['share.jpg','mark.svg','poster.jpg']){
       if(existsSync('vayu/public/'+k))cpSync('vayu/public/'+k,join(dir,k))
    }
-   cpSync('vayu/vercel.json','build/web/vercel.json')
+   if(!breath)cpSync('vayu/vercel.json','build/web/vercel.json')
    console.log('Web edition',Math.round(Buffer.byteLength(html)/1024),'KiB entry,',Math.round(mod.length/1024),'KiB script,',assets.length,'parts,',Math.round(assets.reduce((n,a)=>n+a.size,0)/1024),'KiB assets')
 }

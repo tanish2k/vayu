@@ -1,6 +1,6 @@
 import {bytesOf} from './bytes'
 import {PlayerControls,trumpet,type Strategy} from './hands'
-import type {Message,Reprise} from './session'
+import type {Message,Reprise,Mute} from './session'
 import type {Note} from './audio-thread'
 import {Telemetry,type FrameData} from './sensors'
 import image from './native/recital.wasm'
@@ -40,13 +40,16 @@ export class Engine{
   onSave=(score:Reprise)=>{}
   timing:{underrun:number,at:number,expected:number,frame:number}[]=[]
   onSamples?:(data:Float32Array)=>void
-  constructor(strategy:Strategy=trumpet){
+  private handBell?:Mute
+  constructor(strategy:Strategy=trumpet,private readonly inserts=false){
     this.telemetry.referenceLength=strategy.base.length
     this.controls=new PlayerControls(e=>this.send(e as Message),strategy)
     const bytes=bytesOf(image)
     this.wasm=WebAssembly.compile(bytes)
   }
   get hands(){return this.controls.h}
+  get bell(){return this.replay?this.replay.mute:this.handBell}
+  get takeEpoch(){return this.epoch}
   get paused(){return this.onHold}
   get state(){return this.telemetry.state}
   get elapsed(){
@@ -158,6 +161,7 @@ export class Engine{
     return this.loading
   }
   send(m:Message|Note){
+    if(this.handBell&&(m.type==='reset'||m.type==='arm'))m={...m,mute:this.handBell}
     const transport=m.type==='reset'||m.type==='play'||m.type==='arm'
     const data=transport?{...m,epoch:++this.epoch}:m
     if(this.node){this.node.port.postMessage(data);return}
@@ -198,6 +202,7 @@ export class Engine{
     this.onUpdate()
   }
   play(score:Reprise){
+    if(score.mute&&!this.inserts)throw Error('This take needs a compatible bell insert')
     void this.unlock()
     if(this.recording)this.record()
     this.replay=score
@@ -226,6 +231,20 @@ export class Engine{
     this.onHold=false
     this.controls.reset(seed())
     this.onUpdate()
+  }
+  // Fit between takes. A recording has one physical geometry throughout.
+  // The regular transport reset drains the old wave before seating it.
+  fit(mute?:Mute){
+    if(!this.inserts||this.recording)return false
+    void this.unlock()
+    this.handBell=mute
+    if(this.replay)this.live()
+    else{
+       this.controls.reset(seed())
+       this.controls.update()
+       this.onUpdate()
+    }
+    return true
   }
   start(){
     void this.unlock()

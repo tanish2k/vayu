@@ -53,6 +53,7 @@ export function velocity(field:RadiationMap,material:ShaderMaterial){
       for(let j=-7;j<=7;j++){
          const y=j*9.6
          if(Math.abs(y)>R-3.65)continue
+         if(field.chamber&&!field.chamber.clear(z,Math.abs(y),3.4))continue
          const q=Math.abs(y)/R,a=field.radialBias
          const c=2*q/(1+a+Math.sqrt((1+a)**2-4*a*q))
          const v=(clamp(c)*field.radial+.5)/(h+1)

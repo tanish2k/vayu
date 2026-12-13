@@ -14,7 +14,12 @@ struct Branches {
     static constexpr int stride=80, bins=32, summary=3*stride, bores=summary+8;
     static constexpr int streams=bores+128, cup=streams+128, shortFlow=cup+34;
     static constexpr int edges=shortFlow+24, physiology=edges+6, common=physiology+16, walls=common+6;
-    static constexpr int sinus=walls+Airway::N+Airway::Nose::common+2*Airway::Nose::paired, lung=sinus+8, chrono=lung+18, aperture=chrono+2, beam=aperture+1, history=1024, size=beam+1+history;
+    static constexpr int sinus=walls+Airway::N+Airway::Nose::common+2*Airway::Nose::paired, lung=sinus+8, chrono=lung+18, aperture=chrono+2, beam=aperture+1, history=1024, regular=beam+1+history;
+#ifdef SOTTO_CAVITY
+    static constexpr int size=regular+2*Bell::Cavity::modes;
+#else
+    static constexpr int size=regular;
+#endif
     // One time coordinate for a moving valve, tongue, duct and lip.
     // The fast part of a strike lasts about 10 ms. Read its measured
     // history at 1/8 speed. Rejoin the live view once it has settled.
@@ -88,11 +93,21 @@ struct Branches {
         // The view can reconstruct any point from its radiation kernel
         // without sampling this instrument again or executing on this thread.
         x[beam]=0;
+#ifdef SOTTO_CAVITY
+        __builtin_memset(x+regular,0,(size-regular)*sizeof(float));
+#endif
         if(p.flared&&h.exterior&&h.bell.portion>=1.){
             const Bell &bell=h.bell;
             x[beam]=bell.now==Bell::concert?2:bell.now==Bell::standard?3:4;
 #ifdef SOTTO_TURNED
             if(bell.now==Bell::spun)x[beam]=1;
+#endif
+#ifdef SOTTO_CAVITY
+            const auto &m=bell.cavity;
+            if(m.weights){
+                x[beam]=float(4+m.which);
+                __builtin_memcpy(x+regular,m.film[m.cursor],sizeof(m.film[0]));
+            }
 #endif
             __builtin_memcpy(x+beam+1,bell.input+bell.head,history*sizeof(float));
         }else __builtin_memset(x+beam+1,0,history*sizeof(float));
@@ -233,6 +248,28 @@ struct Branches {
 #define SOTTO_OBSERVER Branches
 #include "Bridge.cpp"
 #ifdef SOTTO_RECITAL
+#ifdef SOTTO_CAVITY
+// Immutable geometry responses. init() builds a new Voice with no mute
+// and no ringing state. A score may seat an insert before its first tick.
+namespace {
+#include "Inserts.inc"
+}
+EXPORT(mute) const float *mute(int which){
+    if(which<1||which>3)return nullptr;
+    auto &bell=player.s.pipe.horn.bell;
+    auto h=inserts[which-1];
+    bell.install(h);
+    bell.portion=1.;
+    bell.cavity.weights=h+Bell::size;
+    bell.cavity.which=which;
+    return h;
+}
+// Separate optional payload. The normal snapshot layout is unchanged.
+EXPORT(ringing) const float *ringing(){
+    const float *x=meter+222+count+Scope::airValues;
+    return x[Branches::beam]>4?x+Branches::regular:nullptr;
+}
+#endif
 // A fresh Voice defaults to the released instrument. The new musician
 // and listener are requested only by scores that carry the new setting.
 EXPORT(recital) void recital(int active){
@@ -259,5 +296,5 @@ EXPORT(measure) float *measure(){
     return levels;
 }
 EXPORT(sensorCount) int sensorCount(){
-    return 222+count+Scope::airValues+Branches::size;
+    return 222+count+Scope::airValues+Branches::regular;
 }

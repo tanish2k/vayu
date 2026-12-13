@@ -1,4 +1,4 @@
-import {readFileSync as read,writeFileSync as write,mkdirSync} from 'node:fs'
+import {readFileSync as read,writeFileSync as write,mkdirSync,existsSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {dirname,join} from 'node:path'
 import {build} from 'esbuild'
@@ -7,7 +7,7 @@ const text=path=>read(path,'utf8')
 const b64=path=>read(path).toString('base64')
 mkdirSync('app/generated',{recursive:true})
 mkdirSync('build/vayu',{recursive:true})
-import {bundle,processors,params} from './engine.mjs'
+import {bundle,processors,params,breath} from './engine.mjs'
 write('app/generated/controls.json',params())
 const worklet=await bundle('app/worklet.ts')
 const solver=await bundle('app/calculate.ts',{FIELD64:JSON.stringify(b64('data/exterior.wasm'))})
@@ -20,11 +20,16 @@ import {journal} from './journal.mjs'
 import {entrance,frame,hosted} from './edition.mjs'
 const [mark,paramsUI]=await Promise.all([entrance(),processors()])
 paramsUI.VAYU_BOOK=JSON.stringify(journal())
-const styles=fonts+extent+mono+text('vayu/style.css')+text('vayu/book/book.css')
+paramsUI.VAYU_BREATH=String(breath)
+paramsUI.VAYU_LISTEN=String(breath&&existsSync('build/breath/listen/index.html'))
+if(breath)mkdirSync('build/breath',{recursive:true})
+const styles=fonts+extent+mono+text('vayu/style.css')+text('vayu/book/book.css')+(breath?text('vayu/breath.css'):'')
 if(!process.argv.includes('--hosted')){
-  const js=await bundle('vayu/main.ts',paramsUI)
+  const fields=breath?Object.fromEntries(['straight','cup','harmon'].map(kind=>[kind,b64('engine/bell/mutes/'+kind+'.gz')])):{}
+  const js=await bundle('vayu/main.ts',{...paramsUI,VAYU_FIELDS:JSON.stringify(fields)})
   const html=await frame(mark,styles,js)
-  write('Vayu.html',html)
-  console.log('Built Vayu.html',Math.round(Buffer.byteLength(html)/1024),'KiB')
+  const path=breath?'build/breath/Vayu.html':'Vayu.html'
+  write(path,html)
+  console.log('Built',path,Math.round(Buffer.byteLength(html)/1024),'KiB')
 }
 if(process.argv.includes('--hosted')||process.argv.includes('--all'))await hosted(mark,styles,paramsUI)

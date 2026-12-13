@@ -3,7 +3,7 @@ import type {Pose} from './sound'
 // Independent, gently changing motor intentions on top of the faster
 // native tremor. Interpolate seeded targets in *time*, so neither the
 // callback size nor the number of intervening notes changes the player.
-function drift(seed:number,t:number,period:number){
+export function drift(seed:number,t:number,period:number){
   const x=t/period,i=Math.floor(x),u=x-i
   function point(k:number){
     let a=(seed+Math.imul(k,0x9e3779b9))|0

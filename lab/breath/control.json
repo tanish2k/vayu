@@ -1,0 +1,32 @@
+{
+  "First breath": {
+    "frames": 366720,
+    "gestures": "7793c6c4cfe6e8de369e102a071c5b93abe64f9c39724a6fe0f90bf7f50ab743",
+    "samples": "0f41364d2d4106d998aeec2c7bab8a18452d6e3688d20ec7483f377bf5ae8225"
+  },
+  "After hours": {
+    "frames": 658560,
+    "gestures": "86068665c474888f723bbe508a683a42b300534d2681663ab1d4b627efb157a6",
+    "samples": "a152c8d598e41060da5a70dc70631a32c44e76042b2bbec1a2f52ef8ed7b091d"
+  },
+  "Eight paths": {
+    "frames": 496560,
+    "gestures": "98d1366e7418d319414dc17d7115cea5269a4f0935d59a97aae6a81d14b2b63a",
+    "samples": "80e456702aa999265bd97e4a5b0156b8a200ca69d670347a51dc4daa25c2fb26"
+  },
+  "Three feet away": {
+    "frames": 4224000,
+    "gestures": "bde7ac05842fcf302322475abf35febb416adafb66c326a504d64405244801cb",
+    "samples": "7fc28686d8ff1e1a1cdce5e53621666175859b2dace662ce6ab87f3a6f0b0c80"
+  },
+  "The Light Upstairs": {
+    "frames": 13536000,
+    "gestures": "4b8b2664c2b53a6102bc47848d1ec282c104634aee4dea2655bb3e7e7a38c07c",
+    "samples": "5cb678f39904a03a2e41c62a2db7e6cb8a69d70565eb1c5dba910ba3a7d61fba"
+  },
+  "Salt Meridian": {
+    "frames": 15264000,
+    "gestures": "8b9f25d350e6fb1891d15290b8a9764be0de7787e18f5de19174f3c3ec43f756",
+    "samples": "ee6723f613f21956e0d8a351a09451d74b34ecf5b0c771cebff9e5dd022bb098"
+  }
+}
