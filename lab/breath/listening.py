@@ -1,4 +1,4 @@
-"""Pack a self-contained listening room, separate from the playable instrument.
+"""Pack portable and on-demand editions of the same listening room.
 
 Run locally after render.mjs. The listening page and optional sampler are
 kept under build/breath/. No labels or levels vary with A/B order.
@@ -138,6 +138,49 @@ def font(name):
     return base64.b64encode((Path('node_modules')/name).read_bytes()).decode()
 
 
+def page(template, data):
+    payload = json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('</', r'<\/')
+    return template.replace('/*DATA*/', payload)
+
+
+def hosted(template, data):
+    # Bundle every local version of a note together. A, B, both, and the
+    # two player settings all make the same request. The public demo
+    # has no local bytes. Its bundle contains only our own simulation.
+    root = Path('build/site/listen')
+    (root/'a').mkdir(parents=True, exist_ok=True)
+    clips, files, groups = {}, [], {}
+    for item in data['pairs'] + data['examples']:
+        # The Iowa F4 and its fitted study share the same reference.
+        # Keep all four versions in one group, including the original.
+        takes = [t for t in item['takes'] if 'index' in t]
+        assert len(takes) == len(item['takes']) - int(item['source'] == 'demo')
+        group = groups.setdefault(takes[0]['index'], {})
+        for take in takes:
+            group[take['index']] = take['samples']
+    for group in groups.values():
+        pcm, offsets = bytearray(), {}
+        for index, samples in group.items():
+            assert index not in clips
+            raw = base64.b64decode(AUDIO[index], validate=True)
+            assert len(raw) == 2*samples
+            offsets[index] = len(pcm)
+            pcm.extend(raw)
+        digest = hashlib.sha256(pcm)
+        name = 'pair-' + digest.hexdigest()[:16] + '.bin'
+        integrity = 'sha256-' + base64.b64encode(digest.digest()).decode()
+        (root/'a'/name).write_bytes(pcm)
+        files.append(name)
+        for index, offset in offsets.items():
+            clips[index] = dict(url='/vayu/a/'+name, integrity=integrity, offset=offset)
+    assert set(clips) == set(range(len(AUDIO)))
+    html = page(template, dict(data, clips=clips)).replace('<!--PCM-->', '')
+    html = html.replace('<!--WEB-->', '<link rel="canonical" href="https://www.playtime.sh/vayu/listen">')
+    (root/'index.html').write_text(html)
+    (root/'manifest.json').write_text(json.dumps(files, indent=2))
+    print('Hosted listening room', len(html.encode()), 'bytes before playback,', len(files), 'groups')
+
+
 def build():
     human = pairs()
     # Keep the same identifier while fitting new labelled examples.
@@ -174,8 +217,8 @@ def build():
     html = (HERE/'listen.html').read_text()
     audio = ''.join(f'<script type="application/octet-stream" id="pcm{i}">{s}</script>' for i,s in enumerate(AUDIO))
     html = html.replace('/*STYLES*/', css).replace('/*LOGIC*/', js)
-    html = html.replace('/*DATA*/', json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('</', r'<\/'))
-    html = html.replace('<!--PCM-->', audio)
+    hosted(html, data)
+    html = page(html, data).replace('<!--PCM-->', audio)
     OUT.mkdir(parents=True, exist_ok=True)
     sampler(OUT.parent, examples, AUDIO, FS)
     (OUT/'index.html').write_text(html)

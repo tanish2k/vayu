@@ -12,7 +12,11 @@ const base='/vayu'
 const digest=(data)=>createHash('sha256').update(data)
 const id=data=>digest(data).digest('hex').slice(0,16)
 const hash=data=>'sha256-'+digest(data).digest('base64')
-const dir=(breath?'build/breath':'build/web')+base
+// The combined site must not replace the local experiment or the plain stage.
+export const portal=process.argv.includes('--portal')
+const edition=breath?'breath':'web'
+const root=(portal?'build/site/':'build/')+edition
+const dir=root+base
 const file='a'
 const path=name=>join(dir,file,name)
 const url=name=>base+'/'+file+'/'+name
@@ -28,7 +32,16 @@ export async function frame(mark,styles,script='',plan=null){
    let page=text('vayu/index.html').replace('/*STYLES*/',()=>styles+text('vayu/entry/threshold.css'))
    const badge=plan?base+'/mark.svg':'data:image/svg+xml;base64,'+readFileSync('vayu/public/mark.svg').toString('base64')
    page=fill(page,'MARK','<link rel="icon" type="image/svg+xml" href="'+badge+'">')
-   page=fill(page,'META',(plan?'<link rel="canonical" href="https://www.playtime.sh/vayu">':'')+extra)
+   const route=portal&&breath?base+'/breath':base
+   if(portal&&breath){
+      const title='One breath · VĀYU'
+      const description='Shape a single note on a live B♭ trumpet. Try three mutes and compare the sound with real players.'
+      page=page.replace(/<title>.*?<\/title>/,'<title>'+title+'</title>')
+         .replace(/((?:og|twitter):title" content=")[^"]*/g,'$1'+title)
+         .replace(/(description" content=")[^"]*/g,'$1'+description)
+         .replace('property="og:url" content="https://playtime.sh/vayu"','property="og:url" content="https://www.playtime.sh'+route+'"')
+   }
+   page=fill(page,'META',(plan?'<link rel="canonical" href="https://www.playtime.sh'+route+'">':'')+extra)
    page=fill(page,'BOOT',mark+boot)
    return fill(page,'APP',script?'<script>'+safe(script)+'</script>':'')
 }
@@ -82,10 +95,10 @@ export async function hosted(mark,styles,define){
    const html=await frame(mark,styles,'',plan)
    const live=[name,...assets.map(a=>basename(a.url)),...optional]
    writeFileSync(join(dir,'index.html'),html)
-   writeFileSync(breath?'build/breath/manifest.json':'build/web-manifest.json',JSON.stringify(live,null,2))
+   writeFileSync(portal||breath?root+'/manifest.json':'build/web-manifest.json',JSON.stringify(live,null,2))
    for(const k of ['share.jpg','mark.svg','poster.jpg']){
       if(existsSync('vayu/public/'+k))cpSync('vayu/public/'+k,join(dir,k))
    }
-   if(!breath)cpSync('vayu/vercel.json','build/web/vercel.json')
+   if(!breath)cpSync('vayu/vercel.json',root+'/vercel.json')
    console.log('Web edition',Math.round(Buffer.byteLength(html)/1024),'KiB entry,',Math.round(mod.length/1024),'KiB script,',assets.length,'parts,',Math.round(assets.reduce((n,a)=>n+a.size,0)/1024),'KiB assets')
 }

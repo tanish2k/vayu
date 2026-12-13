@@ -2,19 +2,19 @@
 
 This edition asks what happens when the player has a single exposed note, with no arrangement to hide behind. It also lets you fit three mutes, follow the air through them and compare the results against real performances.
 
-The starting point is [VĀYU at a5b39c7](https://github.com/tanish2k/vayu/commit/a5b39c727484d5ebd026c1c9b94651a31e945775). The normal release keeps its original solver and scores. All the experiment outputs live below `build/breath/`.
+The starting point is [VĀYU at a5b39c7](https://github.com/tanish2k/vayu/commit/a5b39c727484d5ebd026c1c9b94651a31e945775). The [original stage](https://playtime.sh/vayu#playlist) keeps its solver, scores and take library. Choose **One breath** in its playlist to open the second stage.
 
 ## A first listen
 
-If you want to listen blind, [start with the unlabelled pairs](http://127.0.0.1:4181/listen/). Open the comparisons only after your first run. Use a comfortable headphone volume. The local links on this page assume the server in [Reproduce the experiment](#reproduce-the-experiment) is running.
+If you want to listen blind, [start with the unlabelled pairs](https://playtime.sh/vayu/listen). Open the comparisons only after your first run. Use a comfortable headphone volume. Answers stay in the tab until you save a copy to your device.
 
-On [the stage](http://127.0.0.1:4181/vayu#breath), try **F4 · Soft tongue**, then **Air first**. Listen to how long it takes for the buzz to settle and how the last pulse gives way to air. **Late swell** gives the note an arc, with delayed vibrato. **Let the player adjust** changes effort and tuning for each mute. Turn it off to compare identical movements and seed through four different bells.
+On [the stage](https://playtime.sh/vayu/breath), try **F4 · Soft tongue**, then **Air first**. Listen to how long it takes for the buzz to settle and how the last pulse gives way to air. **Late swell** gives the note an arc, with delayed vibrato. **Let the player adjust** changes effort and tuning for each mute. Turn it off to compare identical movements and seed through four different bells.
 
 * **Play it yourself** keeps the chosen bell under your hands. Use the pad or keyboard, record a take and reopen its `.sotto.json` file in this edition. The experiment uses its own local library, even offline. You can import gesture files from the release. A muted take carries its mute type. The release cannot reproduce that load.
 * In **Inspect → Bell → Flow**, place the probe in the neck, inside a mute or beyond its outlet. **T** slows the motion and shows the direction of the air. The readout changes from 6 ms RMS to signed values. An arrow can point inward while the player breathes out. The air oscillates in both directions.
-* On the open instrument, **From recordings** offers F4, B4 and E5. With a mute, **Hear rising fourths** plays a seven-note climb on a single breath. The [labelled comparisons](http://127.0.0.1:4181/listen/#compare) also let you download the gestures or open any of the six reconstructions on stage. Try **Attack**, **Sustain** or **Release** on a full Iowa note, or choose an individual pitch in a muted climb. **Repeat** alternates both takes when you use **Play both**.
+* On the open instrument, **From recordings** offers F4, B4 and E5. With a mute, **Hear rising fourths** plays a seven-note climb on a single breath. The [labelled comparisons](https://playtime.sh/vayu/listen#compare) also let you download the gestures or open any of the six reconstructions on stage. Try **Attack**, **Sustain** or **Release** on a full Iowa note, or choose an individual pitch in a muted climb. **Repeat** alternates both takes when you use **Play both**.
 
-For a quick listen without the browser, open [Four comparisons](http://127.0.0.1:4181/Four-comparisons.wav) or `build/breath/Four-comparisons.wav` after building the listening room. This 40-second sampler has eight cue points. Each pair puts the reference first. The online SWAM mix stays out of the file.
+For a quick listen, open [Four comparisons](https://playtime.sh/vayu/Four-comparisons.wav). This 40-second sampler has eight cue points. Each pair puts the reference first. The online SWAM mix stays out of the file.
 
 | Seconds from the start | Reference | VĀYU |
 | --- | ---: | ---: |
@@ -58,7 +58,7 @@ The new note disappears more like the recordings in both collections. Iowa entra
 
 ## Blind test
 
-The [listening room](http://127.0.0.1:4181/listen/) presents two recordings of the same concert pitch. Listen to both all the way through and choose the human. Repeats are allowed. Confidence is optional. The answer key, per-group counts and a downloadable JSON report appear at the end. The browser sends no answers anywhere, requests no microphone and makes no network requests during the test. Closing the tab or reloading discards the session.
+The [listening room](https://playtime.sh/vayu/listen) presents two recordings of the same concert pitch. Listen to both all the way through and choose the human. Repeats are allowed. Confidence is optional. The answer key, per-group counts and a downloadable JSON report appear at the end. The browser sends no answers anywhere, requests no microphone and makes no network requests during the test. Closing the tab or reloading discards the session.
 
 | Set | Trials | Material |
 | --- | ---: | --- |
@@ -96,15 +96,15 @@ To fit a performance, I varied the timing, air pressure, lip tension and opening
 
 | Play the pair | Reference | Pitch error from equal temperament, reference / VĀYU | Harmonic centre, reference / VĀYU |
 | --- | --- | ---: | ---: |
-| [B4](http://127.0.0.1:4181/listen/#compare/demo/71) | SWAM mix, 0.456–1.680 s | +4.46 / +4.24 cents | 728 / 723 Hz |
-| [E5](http://127.0.0.1:4181/listen/#compare/demo/76) | SWAM mix, 207.425–208.825 s | −4.83 / −4.69 cents | 1,640 / 1,624 Hz |
-| [F4](http://127.0.0.1:4181/listen/#compare/study/65) | Iowa, non-vibrato pp | −18.63 / −18.64 cents | 1,342 / 1,343 Hz |
+| [B4](https://playtime.sh/vayu/listen#compare/demo/71) | SWAM mix, 0.456–1.680 s | +4.46 / +4.24 cents | 728 / 723 Hz |
+| [E5](https://playtime.sh/vayu/listen#compare/demo/76) | SWAM mix, 207.425–208.825 s | −4.83 / −4.69 cents | 1,640 / 1,624 Hz |
+| [F4](https://playtime.sh/vayu/listen#compare/study/65) | Iowa, non-vibrato pp | −18.63 / −18.64 cents | 1,342 / 1,343 Hz |
 
 **SWAM is a listening reference only.** The two short windows come from the public 2025 mix of *Ostinato Largo*. Its orchestration, instrument settings, room and processing are unknown. A dominant harmonic series can include more than one source. These comparisons cannot isolate the dry SWAM instrument. In E5, the model's third harmonic is 3.19 dB weaker and the fourth is 4.59 dB stronger, even though the two centres are within 16 Hz.
 
 ### Listening to the F4
 
-Compare the [Iowa reconstruction](http://127.0.0.1:4181/listen/#compare/study/65) with the [standard F4](http://127.0.0.1:4181/listen/#compare/iowa/65). The first reconstruction was close in pitch and overall brightness, yet its fourth harmonic was about 14 dB too weak relative to the fundamental. It also approached the note from above. The recording rises into the pitch from below.
+Compare the [Iowa reconstruction](https://playtime.sh/vayu/listen#compare/study/65) with the [standard F4](https://playtime.sh/vayu/listen#compare/iowa/65). The first reconstruction was close in pitch and overall brightness, yet its fourth harmonic was about 14 dB too weak relative to the fundamental. It also approached the note from above. The recording rises into the pitch from below.
 
 For this take, the player pulls the main slide 1.77 mm, starts with less lip tension and briefly opens the aperture a further 0.059 mm as the oscillation settles. A quieter jet and a steadier jaw reduce extra vibration between harmonics. [The longer gesture](../../vayu/performance/echo-movements.json) marks changes to lip tension, distance, azimuth and pressure every 150 ms. The release begins before the sound has died away. Lip support shifts late in the fade to keep the pitch from falling as the air runs out.
 
@@ -143,9 +143,9 @@ In an earlier fit, the overall B4 pitch differed by 0.53 cents, yet the median g
 
 | Play the pair | Median absolute pitch difference | Median absolute harmonic-centre difference |
 | --- | ---: | ---: |
-| [Straight](http://127.0.0.1:4181/listen/#compare/fourths/straight) | 0.64 cents | 61 Hz |
-| [Cup](http://127.0.0.1:4181/listen/#compare/fourths/cup) | 0.56 cents | 32 Hz |
-| [Stemless Harmon](http://127.0.0.1:4181/listen/#compare/fourths/harmon) | 2.32 cents | 319 Hz |
+| [Straight](https://playtime.sh/vayu/listen#compare/fourths/straight) | 0.64 cents | 61 Hz |
+| [Cup](https://playtime.sh/vayu/listen#compare/fourths/cup) | 0.56 cents | 32 Hz |
+| [Stemless Harmon](https://playtime.sh/vayu/listen#compare/fourths/harmon) | 2.32 cents | 319 Hz |
 
 The medians conceal misses. The Harmon B♭3 and E♭4 sit 23.44 and 21.77 cents below the recordings. The straight B♭3 and G♭5 have centres 538 and 474 Hz too low. On the cup B5, the first attempt produced almost only the fundamental. Changing lip posture and air raised the centre from 996 to 1,870 Hz against 1,902 Hz in the recording. The third harmonic is still weak and the fifth is too strong.
 
@@ -225,6 +225,28 @@ The first command downloads missing sources, including a roughly 1.03 GB TinySOL
 * `npm run breath:listen` reruns the complete offline analysis from the source cache. Compare `build/breath/bench/summary.json` and `build/breath/bench/studies.json` with the checked [summary](summary.json) and [reconstructions](studies.json).
 * `npm run breath:listen -- --reuse` keeps the existing measurements and matched trials. It renders the six labelled fits again and rebuilds the two pages. Rerun the complete analysis after changing the engine or general playing instructions.
 * `npm run breath:listen -- --reuse --demo` optionally remeasures the Audius stream with FFmpeg in memory and updates [demo.json](demo.json). No SWAM installation is needed.
+
+### Publish both stages on one site
+
+Build the listening material once with `--fetch` to fill the local cache. Then run these commands.
+
+```sh
+npm run stage:breath
+npm run breath:serve -- --portal
+```
+
+The combined build writes both players and the listening room to `build/site/`. The staging script checks the asset names, references and SHA-256 digests. It copies only the public files to `build/publish/`. Use that directory for the `vayu` project on Vercel. The separate `npm run stage` command still stages only the original instrument.
+
+The [local site](http://127.0.0.1:4182/vayu#playlist) uses the same paths as the public site. Run these checks in a second terminal.
+
+```sh
+python3 tests/breath/artifacts.py
+node tests/breath/site.mjs
+LISTEN_URL=http://127.0.0.1:4182/vayu/listen node tests/breath/listening.mjs --full
+VAYU_URL=http://127.0.0.1:4182/vayu/breath node tests/breath/stage.mjs --samples
+```
+
+Each trial fetches one file with all the local takes for that note. Either button requests the same bytes. The fitted Iowa F4 and its blind pair share a file. Only the two labelled demo excerpts use an external stream. The [portable edition](https://playtime.sh/vayu/Vayu-One-Breath.zip) stores the same local audio in its HTML.
 
 ### Checks
 

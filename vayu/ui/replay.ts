@@ -68,6 +68,13 @@ export class Replay{
     },()=>{
        this.dismiss();this.pad.release()
     })
+    // A page change would discard a take still in the audio worklet.
+    if(VAYU_PORTAL)this.playlist.dialog.addEventListener('click',event=>{
+       if(!audio.recording||!(event.target instanceof Element)||!event.target.closest('a[href]'))return
+       event.preventDefault()
+       this.playlist.dialog.close()
+       this.show('Stop recording before leaving the stage')
+    })
     if(VAYU_BREATH)this.breath=new BreathPanel(this.playlist,score=>{
        enter()
        this.repeat=false

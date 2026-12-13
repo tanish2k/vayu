@@ -1,0 +1,9 @@
+#programme .other-stage{
+ display:flex;align-items:center;justify-content:space-between;
+ border-top:1px solid #ffe1ba42;margin-top:1.25em;padding:.96em 0 .12em;
+ color:var(--light);text-decoration:none;touch-action:pan-y
+}
+#programme .other-stage span{display:flex;align-items:center;gap:.28em;color:var(--aqua);font-size:.86em}
+#programme .other-stage .icon{width:1.04em;height:1.04em}
+#programme .other-stage:is(:hover,:focus-visible) span{text-decoration:underline;text-underline-offset:.23em}
+#programme.breath-open .other-stage{display:none}

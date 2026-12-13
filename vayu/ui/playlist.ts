@@ -45,7 +45,8 @@ export class Playlist{
      <div class="programme-end">
         <button type="button" id="playBoth">${icon('play')} Play both</button>
         <span>${duration(programme.reduce((sum,w)=>sum+w.seconds,0))} total</span>
-     </div>`
+     </div>
+     ${VAYU_PORTAL&&!VAYU_BREATH?`<a class="other-stage" href="/vayu/breath">One breath <span>Try the mutes ${icon('right')}</span></a>`:''}`
    document.body.appendChild(dialog)
    bind('playlist',()=>this.open())
    bind('closePlaylist',()=>dialog.close())

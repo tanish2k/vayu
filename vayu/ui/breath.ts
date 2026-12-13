@@ -29,7 +29,7 @@ function section(m?:Mute){
 }
 function listening(anchor=''){
   if(!VAYU_LISTEN)return ''
-  return (location.protocol==='file:'?'listen/index.html':'/listen/')+anchor
+  return (VAYU_PORTAL?'/vayu/listen':location.protocol==='file:'?'listen/index.html':'/listen/')+anchor
 }
 
 // Reuse the playlist's modal so focus, Escape, and the performance
@@ -86,7 +86,8 @@ export class BreathPanel{
           <a href="${listening()}">Blind test ${icon('right')}</a>
           <a id="toComparison" href="${listening('#compare')}">Compare recordings ${icon('right')}</a>
         </div>
-      </section>`)
+      </section>
+      ${VAYU_PORTAL?`<a class="other-stage" href="/vayu#playlist">Back to VĀYU <span>Original take library ${icon('right')}</span></a>`:''}`)
     this.panel=el('breathPanel')
     el('chapter').insertAdjacentHTML('beforeend','<button id="changeBreath" hidden type="button" aria-haspopup="dialog">Change breath '+icon('right')+'</button>')
     bind('changeBreath',()=>this.open('',this.byHand?undefined:this.performed))

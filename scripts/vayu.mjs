@@ -17,13 +17,16 @@ const fonts='@font-face{font-family:Manrope;src:url(data:font/woff2;base64,'+b64
 const extent='@font-face{font-family:Manrope;src:url(data:font/woff2;base64,'+b64('node_modules/@fontsource-variable/manrope/files/manrope-latin-ext-wght-normal.woff2')+') format("woff2");font-weight:200 800;font-display:swap;unicode-range:U+0100-02BA,U+1E00-1EFF}'
 const mono='@font-face{font-family:Plex;src:url(data:font/woff2;base64,'+b64('node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2')+') format("woff2");font-weight:400;font-display:swap}'
 import {journal} from './journal.mjs'
-import {entrance,frame,hosted} from './edition.mjs'
+import {entrance,frame,hosted,portal} from './edition.mjs'
+if(portal&&!process.argv.includes('--hosted'))throw Error('The two-stage site requires --hosted.')
 const [mark,paramsUI]=await Promise.all([entrance(),processors()])
 paramsUI.VAYU_BOOK=JSON.stringify(journal())
 paramsUI.VAYU_BREATH=String(breath)
 paramsUI.VAYU_LISTEN=String(breath&&existsSync('build/breath/listen/index.html'))
+paramsUI.VAYU_PORTAL=String(portal)
+if(portal&&breath&&paramsUI.VAYU_LISTEN!=='true')throw Error('Build the listening room first with npm run breath:listen.')
 if(breath)mkdirSync('build/breath',{recursive:true})
-const styles=fonts+extent+mono+text('vayu/style.css')+text('vayu/book/book.css')+(breath?text('vayu/breath.css'):'')
+const styles=fonts+extent+mono+text('vayu/style.css')+text('vayu/book/book.css')+(breath?text('vayu/breath.css'):'')+(portal?text('vayu/portal.css'):'')
 if(!process.argv.includes('--hosted')){
   const fields=breath?Object.fromEntries(['straight','cup','harmon'].map(kind=>[kind,b64('engine/bell/mutes/'+kind+'.gz')])):{}
   const js=await bundle('vayu/main.ts',{...paramsUI,VAYU_FIELDS:JSON.stringify(fields)})

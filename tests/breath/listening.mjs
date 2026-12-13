@@ -13,9 +13,17 @@ const base=process.env.LISTEN_URL??pathToFileURL(resolve('build/breath/listen/in
 const full=process.argv.includes('--full')
 const online=process.argv.includes('--demo')
 const page=await browser.newPage({viewport:{width:390,height:844},acceptDownloads:true})
-const failures=[],traffic=[]
+const failures=[],traffic=[],groups=[]
+const site=new URL(base)
+const portal=site.pathname==='/vayu/listen'
 page.on('pageerror',e=>failures.push(e.message))
-page.on('request',r=>{if(r.url()!==base&&r.url().startsWith('http'))traffic.push(r.url())})
+page.on('request',r=>{
+ if(r.url()===base||!r.url().startsWith('http'))return
+ const url=new URL(r.url())
+ if(portal&&url.origin===site.origin&&/^\/vayu\/a\/pair-[0-9a-f]{16}\.bin$/.test(url.pathname)
+    &&!url.search&&r.method()==='GET')groups.push(r.url())
+ else traffic.push(r.url())
+})
 page.setDefaultTimeout(18000)
 async function layout(label){
  const box=await page.evaluate(()=>[document.documentElement.scrollWidth,window.innerWidth])
@@ -126,12 +134,17 @@ async function test(mode,count){
 try{
  await page.goto(base)
  await page.waitForSelector('#begin')
+ assert.equal(groups.length,0,'unused comparisons fetched at startup')
  await page.click('#sources')
  assert.ok(await page.locator('dialog[open]').isVisible())
  await page.keyboard.press('Escape')
  await test('open',16)
  await test('muted',8)
  assert.equal(traffic.length,0,'unexpected external traffic during blind testing')
+ if(portal){
+    assert.equal(groups.length,full?24:2,'expected one request per trial including both takes')
+    assert.equal(new Set(groups).size,groups.length)
+ }
  await page.click('#compareLink')
  await page.waitForSelector('#example')
  assert.equal(await page.locator('#example option').count(),30)
@@ -176,7 +189,7 @@ try{
      if(key==='demo/76'){
        // Even the offline suite can test a missing public reference.
        // Refuse every external request before it leaves the browser.
-       const remote=/^https:\/\//i
+       const remote=url=>url.protocol==='https:'&&url.origin!==site.origin
        const block=route=>route.abort()
        await page.route(remote,block)
        await page.click('#both')
@@ -207,10 +220,23 @@ try{
    await layout(href)
    assert.equal(await page.locator('#intervalRows tr').count(),7)
    assert.equal(await page.locator('.focus-list button').count(),8)
+   if(portal&&mute==='cup'){
+      // A partial response must neither play nor poison a later attempt.
+      const paired=/\/vayu\/a\/pair-[0-9a-f]{16}\.bin$/
+      await page.route(paired,r=>r.fulfill({body:'invalid',contentType:'application/octet-stream'}),{times:1})
+      await page.click('#both')
+      await page.waitForFunction(()=>document.getElementById('notice').textContent.includes('could not load'))
+      assert.equal(await page.locator('.listen button.active').count(),0)
+      assert.equal(await page.getAttribute('#room','aria-busy'),null)
+   }
    await page.click('[data-part="7"]')
    await page.click('#both')
-   await page.waitForSelector('.listen:last-child button.active')
-   const marker=await page.getAttribute('#cursor','transform')
+   // Some intervals are shorter than a selector poll. Read the cursor
+   // during playback of the second clip, on the same animation frame.
+   const marker=await (await page.waitForFunction(()=>{
+      if(!document.querySelector('.listen:last-child button.active'))return false
+      return document.querySelector('#cursor[opacity="1"]')?.getAttribute('transform')
+   })).jsonValue()
    assert.ok(parseFloat(marker.slice(10))>225,marker)
    await page.click('[data-part="0"]')
    await page.click('[data-measure=cents]')

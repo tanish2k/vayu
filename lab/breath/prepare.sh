@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build a private listening room from gestures and locally cached references.
+# Build both listening rooms from gestures and locally cached references.
 # Only the explicit --fetch and --demo flags contact external services.
 set -eu
 cd "$(dirname "$0")/../.."

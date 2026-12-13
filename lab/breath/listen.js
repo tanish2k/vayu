@@ -1,14 +1,16 @@
-// data is inlined by listening.py. No network request is made until a
-// listener explicitly plays a comparison with the published demo.
+// The portable room embeds its audio. The site fetches one group at a
+// time. Only playing a published demo requests audio from another origin.
 const byId=id=>document.getElementById(id)
 const room=byId('room')
 const names={iowa:'Iowa · B♭ trumpet',sol:'TinySOL · C trumpet',straight:'VSCO · Straight',harmon:'VSCO · Harmon',demo:'SWAM · Public demo',study:'Iowa · Reconstruction'}
 const pitch=n=>['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'][n%12]+(Math.floor(n/12)-1)
-const route=location.protocol==='file:'?'../Vayu.html':'/vayu'
+const route=data.clips?'/vayu/breath':location.protocol==='file:'?'../Vayu.html':'/vayu'
+const downloads=data.clips?'/vayu':location.protocol==='file:'?'..':''
 byId('stage').href=route+'#breath'
+byId('portable').hidden=!data.clips
 const doc=byId('credits')
 byId('sources').onclick=()=>{stop();doc.showModal()}
-for(const link of doc.querySelectorAll('a')){link.target='_blank';link.rel='noreferrer'}
+for(const link of doc.querySelectorAll('a:not([download])')){link.target='_blank';link.rel='noreferrer'}
 const notice=message=>{byId('notice').textContent=message}
 const icon=shape=>`<svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20">${shape}</svg>`
 const playIcon=icon('<path fill="currentColor" d="M5 2L18 10L5 18Z"/>')
@@ -29,14 +31,28 @@ let generation=0,source,edge,frame,playing=-1,subsequent
 let windowStart=0,windowEnd=0,repeating=false
 let buttons=[],audio=[],listened=[],finished=()=>{},comparison=false
 const buffers=new WeakMap()
-function local(take){
- const encoded=atob(byId('pcm'+take.index).textContent)
+const groups=new Map()
+async function readGroup({url,integrity}){
+ const response=await fetch(url,{integrity,mode:'same-origin',credentials:'omit',
+    referrerPolicy:'no-referrer',signal:AbortSignal.timeout(30000)})
+ if(!response.ok)throw Error('Missing comparison')
+ return response.arrayBuffer()
+}
+async function local(take){
+ let raw
+ if(data.clips){
+    const clip=data.clips[take.index]
+    if(!groups.has(clip.url)){
+       groups.set(clip.url,readGroup(clip).catch(err=>{groups.delete(clip.url);throw err}))
+    }
+    raw=new DataView(await groups.get(clip.url),clip.offset,take.samples*2)
+ }else{
+    const encoded=atob(byId('pcm'+take.index).textContent)
+    raw=new DataView(Uint8Array.from(encoded,c=>c.charCodeAt(0)).buffer)
+ }
  const buf=ac.createBuffer(1,take.samples,data.rate)
  const y=buf.getChannelData(0)
- for(let i=0;i<y.length;i++){
-   const value=encoded.charCodeAt(2*i)+256*encoded.charCodeAt(2*i+1)
-   y[i]=(value>=32768?value-65536:value)/32768
- }
+ for(let i=0;i<y.length;i++)y[i]=raw.getInt16(2*i,true)/32768
  return buf
 }
 async function excerpts(){
@@ -60,6 +76,7 @@ async function excerpts(){
 }
 function stop(){
  generation++
+ room.removeAttribute('aria-busy')
  cancelAnimationFrame(frame)
  clearTimeout(subsequent)
  if(source){source.onended=null;source.stop();source.disconnect();source=null}
@@ -96,7 +113,12 @@ async function start(i,both=false){
    await ac.resume()
    if(generation!==ticket)return
    if(!buffers.has(item)){
-      if(item.index!==undefined)buffers.set(item,local(item))
+      if(item.index!==undefined){
+        if(data.clips)room.setAttribute('aria-busy','true')
+        buffers.set(item,await local(item))
+        if(generation!==ticket)return
+        room.removeAttribute('aria-busy')
+      }
       else{
         byId('streamError').textContent='Loading Audio Modeling’s public stream from Audius…'
         online??=excerpts().catch(err=>{online=undefined;throw err})
@@ -150,7 +172,8 @@ async function start(i,both=false){
    if(ticket!==generation)return
    stop()
    const message=item.index===undefined?
-     'The public demo could not load. Retry or open the linked recording at the time shown. VĀYU works offline.':
+     'The public demo could not load. Retry or open the linked recording at the time shown. You can still play VĀYU.':
+     data.clips&&!buffers.has(item)?'The recording could not load. Check your connection and try again.':
      'Audio could not start. Check your playback device and try again.'
    if(byId('streamError'))byId('streamError').textContent=message
    else notice(message)
@@ -485,7 +508,7 @@ function findings(){
    <p>Slow changes in level grew from ${median.before.slowLevel.toFixed(2)} to ${median.after.slowLevel.toFixed(2)} dB across the simulations. The corresponding medians were ${median['real-iowa'].slowLevel.toFixed(2)} dB for Iowa and ${median['real-sol'].slowLevel.toFixed(2)} dB for TinySOL.</p>
    <p>Across eight pitches per mute, the median difference in harmonic centre was ${Math.round(muted.straight.centroid)} Hz for the straight and ${Math.round(muted.harmon.centroid)} Hz for the Harmon. The insert shapes and recording conditions differ. These measurements use the regular gestures, excluding the fitted examples.</p>
  </details>
- <p class="meta"><a id="sampler" href="${location.protocol==='file:'?'..':''}/Four-comparisons.wav" download>Save four pairs as WAV ↓</a> &nbsp; 40 s · Open F4 and three muted climbs, real trumpet first.</p>`
+ <p class="meta"><a id="sampler" href="${downloads}/Four-comparisons.wav" download>Save four pairs as WAV ↓</a> &nbsp; 40 s · Open F4 and three muted climbs, real trumpet first.</p>`
 }
 const muteNames={straight:'Straight',cup:'Cup',harmon:'Stemless Harmon'}
 const pairName=p=>p.mute?muteNames[p.mute]+' · Rising fourths':names[p.source]+' · '+pitch(p.note)

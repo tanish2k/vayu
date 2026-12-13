@@ -1,5 +1,5 @@
 VĀYU    /    ONE BREATH
-A private listening experiment
+A listening experiment
 
 Unzip the folder before opening the two pages. Keep them together. Use a
 desktop browser with WebGL 2 and Web Audio. Start with headphones at a

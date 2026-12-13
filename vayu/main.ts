@@ -107,7 +107,7 @@ async function start(){
  await curtain.finish()
  ui.book.init()
  if(location.hash==='#playlist'){skip();ui.replay.playlist.open()}
- if(VAYU_BREATH&&/^#(?:breath|echo-(?:65|71|76)|fourths-(?:straight|cup|harmon))$/.test(location.hash)){
+ if(VAYU_BREATH&&((VAYU_PORTAL&&!location.hash)||/^#(?:breath|echo-(?:65|71|76)|fourths-(?:straight|cup|harmon))$/.test(location.hash))){
     skip();ui.replay.breath?.open(location.hash)
  }
  if(live){

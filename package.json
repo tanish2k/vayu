@@ -21,6 +21,7 @@
     "verify:wind": "node scripts/engine.mjs && node --test tests/wind/*.mjs",
     "release": "node scripts/vayu.mjs --all",
     "stage": "npm run web && node scripts/stage.mjs",
+    "stage:breath": "npm run breath:listen && npm run breath:pack && node scripts/vayu.mjs --hosted --portal && node scripts/vayu.mjs --hosted --portal --breath && node scripts/stage.mjs --portal",
     "verify:book": "node vayu/tools/journal.mjs",
     "verify:playlist": "node scripts/engine.mjs && node vayu/tools/playlist.mjs",
     "render:playlist": "node vayu/tools/lab.mjs sound && node vayu/tools/recital.mjs",

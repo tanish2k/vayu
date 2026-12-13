@@ -53,7 +53,11 @@ The [player](vayu/performance/player.ts) turns each score into timed changes of 
 
 ## One breath
 
-The [listening experiment](lab/breath/README.md) adds a quiet-note study, three physical mutes, a blind test and six playable reconstructions of recorded trumpet gestures. It lives in a separate edition. The release at playtime.sh and the two HTML files in the repository root remain the reference.
+[Listen blind](https://playtime.sh/vayu/listen) · [Play One breath](https://playtime.sh/vayu/breath) · [Compare recordings](https://playtime.sh/vayu/listen#compare) · [Get the desktop edition](https://playtime.sh/vayu/Vayu-One-Breath.zip)
+
+Choose **Playlist → One breath** to try a quiet note, three mutes and six live reconstructions of recorded trumpet gestures. Each stage keeps its own take library. Choose **Playlist → Back to VĀYU** to return to the original instrument and its saved takes.
+
+The [research notes](lab/breath/README.md) cover the recordings, the physical model, the limits of the comparisons and the checks for both editions.
 
 After installing the [experiment dependencies](lab/breath/README.md#reproduce-the-experiment), use `npm run breath` and `npm run breath:serve`. Open [One breath](http://127.0.0.1:4181/vayu#breath) or choose **Playlist → One breath**. For the listening room, build the comparison clips separately with `npm run breath:listen -- --fetch`.
 

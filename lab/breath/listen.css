@@ -44,6 +44,9 @@ svg{display:block;flex:none}
 .link,.footline button{font-size:.86rem;color:var(--pale);padding:.65rem 0}
 #notice{color:var(--gold);text-align:center;margin:0 auto .8rem;font-size:.89rem}
 #notice:empty{display:none}
+#room[aria-busy=true] button.active{cursor:progress}
+#room[aria-busy=true] .listen:has(button.active) .meta{color:var(--cold);font-size:0}
+#room[aria-busy=true] .listen:has(button.active) .meta::after{content:'Loading…';font-size:.8rem}
 .welcome{position:relative;isolation:isolate}
 .welcome p{max-width:54ch;font-size:1.03rem}
 .etching{width:40%;position:absolute;right:0;bottom:8%;opacity:.9;z-index:-1;mask-image:linear-gradient(90deg,transparent 13%,#000 54%)}
